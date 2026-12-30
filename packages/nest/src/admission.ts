@@ -12,6 +12,7 @@
  */
 import type {
   FormState,
+  OpenedRows,
   Operation,
   ResolveOptions,
   ResolveResult,
@@ -52,6 +53,8 @@ export interface Admission {
   readonly record: Row | null;
   /** A form about the record that a handler of its own receives. */
   readonly standalone?: true;
+  /** What a save says its form was opened on. Judged against the record. */
+  readonly opened?: OpenedRows;
   /**
    * Loads what a `.relationship()` declares. Admission itself does not need
    * options — neither stage 5 nor validation consults them — but the tree it
@@ -79,6 +82,7 @@ export async function admit(request: Admission): Promise<Admitted> {
     user: request.user,
     admitted: true as const,
     ...(request.standalone === undefined ? {} : { standalone: request.standalone }),
+    ...(request.opened === undefined ? {} : { opened: request.opened }),
     ...(request.record === null ? {} : { record: request.record }),
     ...(request.loadOptions === undefined ? {} : { loadOptions: request.loadOptions }),
     ...(request.fileUrl === undefined ? {} : { fileUrl: request.fileUrl }),

@@ -42,7 +42,7 @@ import { writeCell } from "./cell-write.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
 import { rowsFor } from "./form-plan.js";
-import { readState } from "./form-body.js";
+import { readOpened, readState } from "./form-body.js";
 import { withOptions } from "./relationship-options.js";
 import type { IncomingUrl } from "./panel-root.js";
 import { announce, createRecord, updateRecord } from "./handle-record.js";
@@ -294,12 +294,14 @@ export class PanelSaveController {
     record: Row | null,
   ): Promise<{ refused: SaveResponse } | { write: DehydratedWrite }> {
     const operation = record === null ? "create" : "edit";
+    const opened = readOpened(body);
     const { tree } = await admit({
       schema,
       state: readState(body),
       operation,
       user,
       record,
+      ...opened,
       ...withOptions(this.#data, resource.metadata.model),
       ...fileUrls(this.#disks),
     });
@@ -314,6 +316,7 @@ export class PanelSaveController {
       write: dehydrate(tree, {
         operation,
         user,
+        ...opened,
         ...(record === null ? {} : { record }),
       }),
     };

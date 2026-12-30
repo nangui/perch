@@ -383,9 +383,11 @@ describe("what a repeater writes", () => {
   const written = async (
     state: Record<string, unknown>,
     record?: Record<string, unknown>,
+    opened: Record<string, string[]> = {},
   ) => {
     const options = {
       operation: "edit" as const,
+      opened,
       ...(record === undefined ? {} : { record }),
     };
     const tree = await resolveSchema(Schema.make([made()]), state, options);
@@ -444,14 +446,16 @@ describe("what a repeater writes", () => {
     });
   });
 
-  it("deletes a row the record has and the list does not", async () => {
+  it("deletes a row the form was opened on and the list does not name", async () => {
     const record = {
       sections: [
         { id: 7, label: "Old" },
         { id: 8, label: "Other" },
       ],
     };
-    const out = await written({ items: ["7"], "items.7.label": "Old" }, record);
+    const out = await written({ items: ["7"], "items.7.label": "Old" }, record, {
+      items: ["7", "8"],
+    });
 
     expect(out.relations?.["sections"]).toEqual({
       update: [{ id: 7, data: { set: { label: "Old" } } }],
@@ -468,7 +472,6 @@ describe("what a repeater writes", () => {
 
     expect(out.relations?.["sections"]).toEqual({
       create: [{ set: { label: "Mine" } }],
-      delete: [99],
     });
   });
 

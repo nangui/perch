@@ -21,7 +21,7 @@ so there was nothing to do, and a section saying so would be a section about not
 
 ## 0.5 to 0.6
 
-One thing, about passwords, and the compiler sees none of it.
+Two things, about passwords and about the rows of a repeater. The compiler sees neither.
 
 ### A password field no longer opens on the stored value
 
@@ -44,6 +44,22 @@ required, no rule runs on it, and nothing is written. A create is unchanged.
 **Accounts edited before this may be locked out.** Where the save hook hashed whatever
 arrived, saving any other field hashed the stored hash again. Nothing can undo that: those
 accounts need their password reset.
+
+### A save deletes only the rows its form was opened on
+
+A repeater's save deleted every row the list did not name, including one somebody else had
+added while the form was open. The page now says which rows it opened on, in `opened`
+beside `state`, and gives them back with the save. A row goes only if it is in there and
+the list no longer names it. The panel does this by itself.
+
+- **A script that calls the save route** has to send `opened` to delete a row, as in
+  `{ "state": { "lines": ["1"] }, "opened": { "lines": ["1", "2"] } }`. Without it, rows are
+  added and edited and none is removed.
+- **A host that draws `PanelRelations` itself** gets the same value as the fourth argument
+  of `saveChild`, and has to put it in the body.
+- **A save is refused where a row it names was deleted by somebody else.** It used to come
+  back as a new row. The message is on the repeater, and removing the row lets the save
+  through.
 
 ## 0.4 to 0.5
 

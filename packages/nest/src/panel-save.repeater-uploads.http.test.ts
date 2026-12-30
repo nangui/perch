@@ -294,11 +294,13 @@ afterEach(async () => {
   await app.close();
 });
 
+/** With the rows the form was opened on, which the page gives back. */
 const save = async (state: Record<string, unknown>): Promise<number> => {
+  const opened = { items: ["10"] };
   const response = await fetch(`${url}/admin/api/posts/1`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ state }),
+    body: JSON.stringify({ state, opened }),
   });
   return response.status;
 };

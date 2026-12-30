@@ -3,7 +3,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { SchemaPayload } from "@perchjs/core";
-import type { StateRequest, StateResponse, Snapshot } from "./transport.js";
+import type {
+  SaveRequest,
+  SaveResponse,
+  Snapshot,
+  StateRequest,
+  StateResponse,
+} from "./transport.js";
 import { TransportClient } from "./transport.js";
 
 const INITIAL: SchemaPayload = {
@@ -398,5 +404,50 @@ describe("adopt against an answer still on its way", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(client.snapshot().payload.state["total"]).toBe(9);
+  });
+});
+
+describe("the rows a form was opened on", () => {
+  const OPENED = { rows: ["1", "2"] };
+
+  function opening(initial: SchemaPayload) {
+    const save = vi.fn<(request: SaveRequest) => Promise<SaveResponse>>();
+    const client = new TransportClient({
+      initial,
+      // A round trip does not say it again, and its answer replaces the rest.
+      send: () => Promise.resolve({ payload: INITIAL }),
+      save,
+      onSnapshot: () => undefined,
+    });
+    return { client, save };
+  }
+
+  it("go back with every save, whatever the server has answered since", async () => {
+    const { client, save } = opening({ ...INITIAL, opened: OPENED });
+    save.mockResolvedValue({ errors: { a: "No." }, payload: INITIAL });
+
+    client.change("a", "typed", { debounce: 0 });
+    await vi.waitFor(() => {
+      expect(client.snapshot().pending.size).toBe(0);
+    });
+    client.submit();
+    await vi.waitFor(() => {
+      expect(client.snapshot().submitting).toBe(false);
+    });
+    client.submit();
+
+    expect(save.mock.calls.map(([request]) => request.opened)).toEqual([
+      OPENED,
+      OPENED,
+    ]);
+  });
+
+  it("are left out where the form opened on none", () => {
+    const { client, save } = opening(INITIAL);
+    save.mockResolvedValue({});
+
+    client.submit();
+
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("opened");
   });
 });

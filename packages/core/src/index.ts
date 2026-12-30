@@ -302,6 +302,7 @@ export type {
   FormState,
   OptionsRequest,
   ResolvedNode,
+  OpenedRows,
   ResolveOptions,
   ResolveResult,
 } from "./resolve.js";

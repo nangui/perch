@@ -86,6 +86,14 @@ export interface ResolveOptions {
    */
   readonly standalone?: true;
   /**
+   * The rows each repeater was opened on, as the form gives them back.
+   *
+   * The record is read again for a save, and by then it may hold a row nobody
+   * showed this reader. Only a row named here can be one they removed, so
+   * without it a save deletes none.
+   */
+  readonly opened?: OpenedRows;
+  /**
    * Loads what a `.relationship()` declares.
    *
    * Core cannot query, so it says what it needs and the caller — which holds
@@ -112,6 +120,9 @@ export interface ResolveOptions {
    */
   readonly previous?: ResolveResult;
 }
+
+/** A repeater's path, and the keys of the rows it was given. */
+export type OpenedRows = Readonly<Record<string, readonly string[]>>;
 
 export interface ResolvedNode {
   readonly id: string;
@@ -192,6 +203,8 @@ export interface ResolveResult {
   /** The same nodes, flat, for lookup by id. */
   readonly nodes: readonly ResolvedNode[];
   readonly errors: FieldErrors;
+  /** The rows a form opens on. Absent from anything a client sent. */
+  readonly opened?: OpenedRows;
   readonly trace: DependencyTrace;
   readonly passes: number;
   /** Feeds the counter targeted re-evaluation is asserted on. */
@@ -369,9 +382,14 @@ export async function resolveSchema(
   );
 
   // VALIDATE — visible fields only.
-  const errors = await validate(nodes, finalState, options, held);
+  const errors = {
+    ...(await validate(nodes, finalState, options, held)),
+    ...vanished(root, nodes, finalState, options),
+  };
+  const opened = openedRows(nodes, finalState, options);
 
   return {
+    ...(opened === undefined ? {} : { opened }),
     state: finalState,
     root: resolved,
     nodes,
@@ -470,8 +488,9 @@ function branch(
  * inventing a key that resembles somebody else's id makes a row; it cannot
  * touch one.
  *
- * A child the record has and the list does not is gone, because the list is
- * the membership.
+ * A child the form was opened on and the list no longer names is one the
+ * reader removed. One the record has and the form never showed is somebody
+ * else's, and stays.
  */
 function rowsOf(
   field: Repeater,
@@ -516,8 +535,9 @@ function rowsOf(
     update.push({ id: id as Id, data });
   }
 
+  const opened = new Set(openedAt(options, node.path));
   const remove = [...existing]
-    .filter(([key]) => !kept.has(key))
+    .filter(([key]) => opened.has(key) && !kept.has(key))
     .map(([, row]) => row[field.state.rowKey ?? DEFAULT_ROW_KEY] as Id);
 
   return {
@@ -525,6 +545,77 @@ function rowsOf(
     ...(update.length === 0 ? {} : { update }),
     ...(remove.length === 0 ? {} : { delete: remove }),
   };
+}
+
+/** What the form was opened on at this path. An own key, never an inherited one. */
+function openedAt(options: ResolveOptions, path: string): readonly string[] {
+  const { opened } = options;
+  return opened !== undefined && Object.hasOwn(opened, path)
+    ? (opened[path] ?? [])
+    : [];
+}
+
+/**
+ * What a form opened on a record has to give back when it is saved.
+ *
+ * Only on the way out, and only where the record is what a save writes: a list
+ * that came from a client is the reader's own, and saying it back would lose
+ * the difference between the two.
+ */
+function openedRows(
+  nodes: readonly ResolvedNode[],
+  state: FormState,
+  options: ResolveOptions,
+): OpenedRows | undefined {
+  if (options.admitted === true || options.standalone === true) return undefined;
+  if (options.record === undefined) return undefined;
+
+  const rows = nodes.flatMap((node) => {
+    const listed = state[node.path];
+    return node.component instanceof Repeater && node.visible && isKeyList(listed)
+      ? [[node.path, listed] as const]
+      : [];
+  });
+  return rows.length === 0 ? undefined : Object.fromEntries(rows);
+}
+
+/**
+ * The repeaters naming a row that was deleted while the form was open.
+ *
+ * Its key is unknown to the record, which is what a new row looks like too, and
+ * written as one it would come back. Refused rather than dropped, because
+ * something may have been typed in it.
+ */
+function vanished(
+  root: Component,
+  nodes: readonly ResolvedNode[],
+  state: FormState,
+  options: ResolveOptions,
+): FieldErrors {
+  if (options.opened === undefined || options.record === undefined) return {};
+
+  const stored = seedRows(root, {}, options);
+  const errors: Record<string, string> = {};
+  for (const { component, path, visible } of nodes) {
+    if (!(component instanceof Repeater) || !visible) continue;
+    if (!component.state.dehydrated) continue;
+    const listed = state[path];
+    if (!isKeyList(listed)) continue;
+
+    const opened = new Set(openedAt(options, path));
+    const there = stored[path];
+    const known = new Set(isKeyList(there) ? there : []);
+    const gone = listed.flatMap((key, at) =>
+      opened.has(key) && !known.has(key) ? [at + 1] : [],
+    );
+    if (gone.length === 0) continue;
+    // By position, which is the number the reader sees on the row.
+    errors[path] =
+      gone.length === 1
+        ? `Row ${String(gone[0])} was deleted while this form was open. Remove it to save.`
+        : `Rows ${gone.join(", ")} were deleted while this form was open. Remove them to save.`;
+  }
+  return errors;
 }
 
 /** Where a loaded child keeps its key, unless the repeater says otherwise. */

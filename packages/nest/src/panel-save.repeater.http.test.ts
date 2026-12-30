@@ -233,11 +233,13 @@ afterEach(async () => {
   await app.close();
 });
 
+/** With the rows the form was opened on, which the page gives back. */
 const save = async (state: Record<string, unknown>): Promise<number> => {
+  const opened = { items: ["10", "11"] };
   const response = await fetch(`${url}/admin/api/posts/1`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ state }),
+    body: JSON.stringify({ state, opened }),
   });
   return response.status;
 };
@@ -360,6 +362,26 @@ describe("a write that fails partway", () => {
 
     await save({ title: "Post", items: ["b"], "items.b.label": "boom" });
 
+    expect(sections.map((s) => s.id)).toEqual([10, 11]);
+  });
+});
+
+describe("a body that says what it opened on in some other shape", () => {
+  it.each([
+    [null],
+    ["items"],
+    [["10", "11"]],
+    [{ items: "11" }],
+    [{ items: [11] }],
+    [{ items: { 0: "11" } }],
+  ])("%j deletes nothing", async (opened) => {
+    const response = await fetch(`${url}/admin/api/posts/1`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state: { title: "Post", items: ["10"] }, opened }),
+    });
+
+    expect(response.status).toBe(200);
     expect(sections.map((s) => s.id)).toEqual([10, 11]);
   });
 });

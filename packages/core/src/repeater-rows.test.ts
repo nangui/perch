@@ -11,6 +11,7 @@ import { TextInput } from "./fields/text-input.js";
 import { Grid, Schema, Section } from "./layout.js";
 import type { ResolveOptions } from "./resolve.js";
 import { dehydrate, resolveSchema } from "./resolve.js";
+import { serialise } from "./serialise.js";
 
 const ROWS = [
   { id: 1, title: "One" },
@@ -107,6 +108,7 @@ describe("which rows go", () => {
     operation: "edit",
     admitted: true,
     record: RECORD,
+    opened: { posts: ["1", "2"] },
   };
 
   it("deletes the one the list stopped naming, and no other", async () => {
@@ -137,5 +139,123 @@ describe("which rows go", () => {
     const saved = await resolveSchema(capped, {}, options);
 
     expect(dehydrate(saved, options).relations?.["posts"]?.delete).toBeUndefined();
+  });
+});
+
+describe("the rows a form was opened on", () => {
+  const nested = Schema.make([
+    Repeater.make("posts").schema([
+      TextInput.make("title"),
+      Repeater.make("notes").schema([TextInput.make("body")]),
+    ]),
+    Repeater.make("drafts")
+      .schema([TextInput.make("title")])
+      .hidden(),
+  ]);
+  const record = {
+    id: 9,
+    posts: [{ id: 1, title: "One", notes: [{ id: 5, body: "a" }] }],
+    drafts: [{ id: 7, title: "secret" }],
+  };
+  const opening: ResolveOptions = { operation: "edit", record };
+
+  it("are said once, for every repeater a reader can see", async () => {
+    const { opened } = serialise(await resolveSchema(nested, record, opening));
+
+    expect(opened).toEqual({ posts: ["1"], "posts.1.notes": ["5"] });
+  });
+
+  it("are not said on a round trip, whose list is the reader's", async () => {
+    const sent: ResolveOptions = { ...opening, admitted: true };
+
+    const again = serialise(await resolveSchema(nested, { posts: [] }, sent));
+
+    expect(again).not.toHaveProperty("opened");
+  });
+
+  it("are not said where there is no repeater, or no record", async () => {
+    const flat = Schema.make([TextInput.make("title")]);
+
+    expect(serialise(await resolveSchema(flat, record, opening))).not.toHaveProperty(
+      "opened",
+    );
+    expect(
+      serialise(await resolveSchema(nested, {}, { operation: "create" })),
+    ).not.toHaveProperty("opened");
+  });
+});
+
+describe("a record that moved while the form was open", () => {
+  const sent = (opened?: Record<string, string[]>): ResolveOptions => ({
+    operation: "edit",
+    admitted: true,
+    record: RECORD,
+    ...(opened === undefined ? {} : { opened }),
+  });
+
+  it("keeps a row the reader was never shown", async () => {
+    const options = sent({ posts: ["1"] });
+
+    const saved = await resolveSchema(plain, { posts: [] }, options);
+
+    expect(dehydrate(saved, options).relations?.["posts"]).toEqual({ delete: [1] });
+  });
+
+  it("deletes nothing for a request that does not say what it opened on", async () => {
+    const saved = await resolveSchema(plain, { posts: ["1"] }, sent());
+
+    expect(dehydrate(saved, sent()).relations?.["posts"]?.delete).toBeUndefined();
+  });
+
+  it("refuses to bring back a row somebody deleted", async () => {
+    const { errors } = await resolveSchema(
+      plain,
+      { posts: ["1", "8", "2"], "posts.8.title": "Gone" },
+      sent({ posts: ["1", "8", "2"] }),
+    );
+
+    expect(errors["posts"]).toBe(
+      "Row 2 was deleted while this form was open. Remove it to save.",
+    );
+  });
+
+  it("names every one of them", async () => {
+    const { errors } = await resolveSchema(
+      plain,
+      { posts: ["8", "1", "9"] },
+      sent({ posts: ["8", "1", "9"] }),
+    );
+
+    expect(errors["posts"]).toBe(
+      "Rows 1, 3 were deleted while this form was open. Remove them to save.",
+    );
+  });
+
+  it("says nothing once the reader removed it, and still creates new ones", async () => {
+    const options = sent({ posts: ["1", "8"] });
+
+    const saved = await resolveSchema(
+      plain,
+      { posts: ["1", "new"], "posts.new.title": "Three" },
+      options,
+    );
+
+    expect(saved.errors).toEqual({});
+    expect(dehydrate(saved, options).relations?.["posts"]?.create).toEqual([
+      { set: { title: "Three" } },
+    ]);
+  });
+
+  it("does not trip on a repeater named after something every object has", async () => {
+    const odd = Schema.make([
+      Repeater.make("constructor").schema([TextInput.make("title")]),
+    ]);
+    const options = { ...sent({}), record: { id: 9, constructor: ROWS } };
+
+    const saved = await resolveSchema(odd, { constructor: ["1"] }, options);
+
+    expect(dehydrate(saved, options).relations?.["constructor"]?.delete).toBe(
+      undefined,
+    );
   });
 });

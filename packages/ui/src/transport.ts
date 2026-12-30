@@ -30,6 +30,8 @@ export interface StateResponse {
 
 export interface SaveRequest {
   readonly state: Readonly<Record<string, unknown>>;
+  /** What the first payload said the form opened on, given back untouched. */
+  readonly opened?: SchemaPayload["opened"];
 }
 
 export interface SaveResponse {
@@ -124,6 +126,8 @@ export class TransportClient {
   #seen = new Set<string>();
   #disposed = false;
 
+  /** Held apart from the payload, which every answer replaces. */
+  readonly #opened: SchemaPayload["opened"];
   readonly #send: TransportOptions["send"];
   readonly #save: TransportOptions["save"];
   readonly #onSaved: TransportOptions["onSaved"];
@@ -133,6 +137,7 @@ export class TransportClient {
 
   constructor(options: TransportOptions) {
     this.#canonical = options.initial;
+    this.#opened = options.initial.opened;
     this.#send = options.send;
     this.#save = options.save;
     this.#onSaved = options.onSaved;
@@ -201,7 +206,10 @@ export class TransportClient {
     this.#failure = undefined;
     this.#emit();
 
-    void save({ state: this.snapshot().payload.state }).then(
+    void save({
+      state: this.snapshot().payload.state,
+      ...(this.#opened === undefined ? {} : { opened: this.#opened }),
+    }).then(
       (response) => {
         this.#finish(() => {
           if (

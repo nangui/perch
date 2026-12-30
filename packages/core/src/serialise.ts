@@ -14,7 +14,12 @@ import type { ColumnSpan } from "./component.js";
 import type { LiveConfig } from "./field.js";
 import { Field } from "./field.js";
 import type { Option } from "./option.js";
-import type { FieldErrors, ResolvedNode, ResolveResult } from "./resolve.js";
+import type {
+  FieldErrors,
+  OpenedRows,
+  ResolvedNode,
+  ResolveResult,
+} from "./resolve.js";
 
 export interface SchemaNode {
   readonly id: string;
@@ -70,6 +75,13 @@ export interface SchemaPayload {
   readonly schema: SchemaNode;
   readonly state: Readonly<Record<string, unknown>>;
   readonly errors: FieldErrors;
+  /**
+   * The rows each repeater opened on, for the save to give back untouched.
+   *
+   * On the answer that opens a form and on no other. A client holds it and has
+   * no reason to read it.
+   */
+  readonly opened?: OpenedRows;
 }
 
 /**
@@ -161,6 +173,7 @@ export function serialise(result: ResolveResult): SchemaPayload {
     errors: Object.fromEntries(
       Object.entries(result.errors).filter(([path]) => visible.has(path)),
     ),
+    ...(result.opened === undefined ? {} : { opened: result.opened }),
   };
 }
 

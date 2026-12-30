@@ -15,7 +15,12 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { PanelForm } from "./PanelForm.js";
 import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
 import { PanelList } from "./PanelList.js";
-import type { SaveResponse, StateRequest, StateResponse } from "./transport.js";
+import type {
+  SaveRequest,
+  SaveResponse,
+  StateRequest,
+  StateResponse,
+} from "./transport.js";
 import { TabStrip } from "./Tabs.js";
 
 export interface ManagedRelation {
@@ -95,6 +100,8 @@ export interface PanelRelationsProps {
     relation: string,
     childId: string | undefined,
     state: FormState,
+    /** To be sent beside the state. Without it a save removes no row. */
+    opened?: SaveRequest["opened"],
   ) => Promise<SaveResponse>;
   /** Stages a file for a field the manager's own form declares. */
   /**
@@ -440,13 +447,14 @@ export function PanelRelations({
                         state,
                       ),
                   })}
-              save={async ({ state }) => {
+              save={async ({ state, opened }) => {
                 setSaving(true);
                 try {
                   const answer = await saveChild(
                     editing.relation,
                     editing.childId,
                     state,
+                    opened,
                   );
                   if (answer.errors === undefined) {
                     written(editing.relation, answer.notification);

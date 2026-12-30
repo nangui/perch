@@ -16,7 +16,7 @@ import { dehydrate, resolveSchema, serialise } from "@perchjs/core";
 import { admit } from "./admission.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
-import { readState } from "./form-body.js";
+import { readOpened, readState } from "./form-body.js";
 import type { SaveResponse } from "./panel-save.controller.js";
 import { withOptions } from "./relationship-options.js";
 import type { RelationScope } from "./relation-scope.js";
@@ -58,12 +58,14 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   const record = found?.row ?? null;
   const operation = record === null ? "create" : "edit";
 
+  const opened = readOpened(request.body);
   const { tree } = await admit({
     schema: form,
     state: readState(request.body),
     operation,
     user: request.user,
     record,
+    ...opened,
     // Both read against the child's model, which is whose columns this form
     // declares. The parent's would offer a dropdown of the wrong table.
     ...withOptions(data, scope.model),
@@ -78,6 +80,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   const written = dehydrate(tree, {
     operation,
     user: request.user,
+    ...opened,
     ...(record === null ? {} : { record }),
   });
   // Files first, the row last: a failure between them leaves a file nobody

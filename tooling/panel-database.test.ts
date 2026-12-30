@@ -45,7 +45,7 @@ import {
   TextInput,
 } from "@perchjs/core";
 import { PrismaDataAdapter } from "@perchjs/prisma";
-import { PanelModule, PanelResource } from "@perchjs/nest";
+import { PanelModule, PanelResource, RelationManager } from "@perchjs/nest";
 
 const DATABASE_URL = process.env["DATABASE_URL"];
 const withDatabase = DATABASE_URL === undefined ? describe.skip : describe;
@@ -132,6 +132,27 @@ class WriterResource {
 
 PanelResource({ model: "Author", slug: "writers" })(WriterResource);
 
+/** The same rows beside the record, each opened in a form of its own. */
+class EditorResource {
+  form(): SchemaTree {
+    return Schema.make([TextInput.make("name")]);
+  }
+  relations(): readonly RelationManager[] {
+    return [
+      RelationManager.make("posts")
+        .table((table) => table.columns([TextColumn.make("title")]))
+        .form((schema) =>
+          schema.schema([
+            TextInput.make("title"),
+            Repeater.make("comments").schema([TextInput.make("body")]),
+          ]),
+        ),
+    ];
+  }
+}
+
+PanelResource({ model: "Author", slug: "editors" })(EditorResource);
+
 function assets(): {
   directory: string;
   entries: Record<string, string>;
@@ -170,7 +191,7 @@ beforeAll(async () => {
     imports: [
       PanelModule.forRoot({
         path: "/admin",
-        resources: [AuthorResource, WriterResource],
+        resources: [AuthorResource, WriterResource, EditorResource],
         dataAdapter: AppAdapter,
         assets: assets(),
       }),
@@ -328,25 +349,37 @@ withDatabase("a repeater, edited over the real adapter", () => {
   let first: string;
   let second: string;
 
-  /** The state the Edit page opens on, which is what a browser sends back. */
-  async function opened(slug: string): Promise<Record<string, unknown>> {
+  type Page = {
+    readonly state: Record<string, unknown>;
+    readonly opened?: Record<string, string[]>;
+  };
+
+  /** What the Edit page opens on, which is what a browser sends back. */
+  async function page(slug: string): Promise<Page> {
     const html = await (await fetch(`${url}/admin/${slug}/${author}/edit`)).text();
     const held = /data-payload="([^"]*)"/.exec(html)?.[1] ?? "{}";
-    const payload = JSON.parse(
+    return JSON.parse(
       held
         .replaceAll("&quot;", '"')
         .replaceAll("&lt;", "<")
         .replaceAll("&gt;", ">")
         .replaceAll("&amp;", "&"),
-    ) as { state: Record<string, unknown> };
-    return payload.state;
+    ) as Page;
   }
 
-  async function save(slug: string, state: Record<string, unknown>): Promise<Saved> {
+  async function opened(slug: string): Promise<Record<string, unknown>> {
+    return (await page(slug)).state;
+  }
+
+  async function save(
+    slug: string,
+    state: Record<string, unknown>,
+    from?: Page["opened"],
+  ): Promise<Saved> {
     const answer = await fetch(`${url}/admin/api/${slug}/${author}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ state }),
+      body: JSON.stringify({ state, opened: from }),
     });
     expect(answer.status).toBe(200);
     return (await answer.json()) as Saved;
@@ -406,14 +439,18 @@ withDatabase("a repeater, edited over the real adapter", () => {
   );
 
   it("edits, adds and removes rows laid out in a grid", async () => {
-    const state = await opened("writers");
+    const { state, opened: from } = await page("writers");
 
-    await save("writers", {
-      ...state,
-      articles: [second, "new"],
-      [`articles.${second}.title`]: "Two, again",
-      "articles.new.title": "Three",
-    });
+    await save(
+      "writers",
+      {
+        ...state,
+        articles: [second, "new"],
+        [`articles.${second}.title`]: "Two, again",
+        "articles.new.title": "Three",
+      },
+      from,
+    );
 
     const after = await titles();
     expect(after.map(([, title]) => title)).toEqual(["Two, again", "Three"]);
@@ -458,5 +495,62 @@ withDatabase("a repeater, edited over the real adapter", () => {
 
     expect(added.redirect).toBe(`/admin/authors/${author}/edit`);
     expect(edited.redirect).toBeUndefined();
+  });
+
+  it("keeps a row somebody else added while the form was open", async () => {
+    const { state, opened: from } = await page("authors");
+    await adapter.create("Post", {
+      set: { title: "Theirs", authorId: Number(author) },
+    });
+
+    await save("authors", { ...state, posts: [first] }, from);
+
+    // The one the reader removed is gone, and the one they never saw is not.
+    expect((await titles()).map(([, title]) => title)).toEqual(["One", "Theirs"]);
+  });
+
+  it("does not bring back a row somebody else deleted", async () => {
+    const { state, opened: from } = await page("authors");
+    await adapter.delete("Post", [Number(second)]);
+
+    const refused = await save("authors", { ...state, name: "Changed" }, from);
+
+    expect(refused.errors).toEqual({
+      posts: "Row 2 was deleted while this form was open. Remove it to save.",
+    });
+    expect(await titles()).toEqual([[first, "One"]]);
+
+    const saved = await save("authors", { ...state, posts: [first] }, from);
+    expect(saved.errors).toBeUndefined();
+    expect(await titles()).toEqual([[first, "One"]]);
+  });
+
+  it("follows the same rule in a relation manager's form", async () => {
+    const child = `${url}/admin/api/editors/${author}/relations/posts`;
+    const send = async (path: string, method: string, body: unknown): Promise<Page> => {
+      const answer = await fetch(`${child}${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(answer.status).toBe(200);
+      return (await answer.json()) as Page;
+    };
+    const left = async (): Promise<number> => {
+      const { total } = await adapter.findMany({
+        model: "Comment",
+        clauses: [{ path: "postId", operator: "equals", value: Number(first) }],
+      });
+      return total;
+    };
+
+    const form = await send("/form", "POST", { childId: first });
+    const state = { ...form.state, comments: [] };
+
+    await send(`/${first}`, "PATCH", { state });
+    expect(await left()).toBe(1);
+
+    await send(`/${first}`, "PATCH", { state, opened: form.opened });
+    expect(await left()).toBe(0);
   });
 });

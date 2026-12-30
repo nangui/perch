@@ -205,12 +205,12 @@ export function mount(element: HTMLElement): void {
             uploadChildFile={(relation, childId, path, file, state) =>
               sendFile(under(relation), childId, path, file, state)
             }
-            saveChild={(relation, childId, state) =>
+            saveChild={(relation, childId, state, opened) =>
               save(
                 under(relation),
                 childId === undefined ? "create" : "edit",
                 childId,
-                { state },
+                { state, ...(opened === undefined ? {} : { opened }) },
               )
             }
             detachChild={(relation, ids) => detach(under(relation), ids)}

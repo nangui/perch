@@ -357,6 +357,30 @@ describe("what a write does to the page", () => {
   });
 });
 
+describe("a form opened on a row that holds rows", () => {
+  it("gives back the ones it opened on", async () => {
+    const opened = { tags: ["4"] };
+    const write = writing();
+    write.childForm.mockResolvedValue({ ...FORM, opened });
+    render(
+      <PanelRelations
+        relations={[{ relation: "comments", label: "Comments", writable: true }]}
+        fetchPage={vi.fn().mockResolvedValue(page("First"))}
+        {...nothing}
+        {...write}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add to Comments" }));
+    await screen.findByLabelText("Body");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(write.saveChild).toHaveBeenCalled();
+    });
+    expect(write.saveChild.mock.calls[0]?.[3]).toEqual(opened);
+  });
+});
+
 describe("what a write says", () => {
   const WRITABLE = [
     { relation: "comments", label: "Comments", writable: true } as const,
