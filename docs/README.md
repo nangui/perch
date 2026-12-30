@@ -50,6 +50,7 @@ The structural decisions, with their context, the options set aside and **the ru
 | [0042](adr/0042-the-pointer-target-floor-has-two-forms.md) | A pointer target conforms by its size or by its spacing, and the panel uses both |
 | [0043](adr/0043-what-a-notification-carries.md) | A notification is a title, a body and a tone, and the renderer decides how long it stays |
 | [0044](adr/0044-what-a-password-field-holds.md) | A password field holds what was typed and never what is stored |
+| [0045](adr/0045-which-rows-a-save-may-delete.md) | A save deletes only the rows its form was opened on, and refuses one that somebody else deleted |
 
 ## Perch — a UI framework for NestJS
 

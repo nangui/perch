@@ -56,6 +56,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0042](0042-the-pointer-target-floor-has-two-forms.md) | The pointer-target floor is 2.5.8 and both its forms, the spacing one being what the radio's dot meets | accepted |
 | [0043](0043-what-a-notification-carries.md) | A notification carries a title, a body and a tone; how long it is shown is the renderer's; PRD 08 is corrected to match | accepted |
 | [0044](0044-what-a-password-field-holds.md) | A password field holds what was typed and never what is stored; on an edit, blank means unchanged | accepted |
+| [0045](0045-which-rows-a-save-may-delete.md) | A save deletes only the rows its form was opened on, and refuses one that somebody else deleted | accepted |
 
 ## Format
 
