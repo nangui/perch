@@ -115,9 +115,14 @@ function Widget({
       {...(asked.kind === "asking" ? { "aria-busy": true } : {})}
     >
       {asked.kind === "asking" ? (
-        <div className="perch-stat__root perch-stat__root--state_waiting">
+        <>
           <span className="perch-visually-hidden">Loading</span>
-        </div>
+          {/* As many as it has columns: the room its cards will take, which is
+              the only count known before it answers. */}
+          {Array.from({ length: card.columnSpan ?? 1 }, (_, at) => (
+            <WaitingCard key={at} />
+          ))}
+        </>
       ) : asked.kind === "failed" ? (
         // In its own box, which is the point: the others are still filling in
         // while this one says so.
@@ -159,6 +164,20 @@ function spanStyle(card: WidgetCard): Record<string, string> | undefined {
  * so a name outside them would be a class nothing draws.
  */
 const TONES = ["neutral", "success", "warning", "danger"] as const;
+
+/** A card's own lines, drawn grey, so the number lands where one stood. */
+function WaitingCard(): ReactNode {
+  return (
+    <div
+      className="perch-stat__root perch-stat__root--state_waiting"
+      aria-hidden="true"
+    >
+      <span className="perch-skeleton" />
+      <span className="perch-skeleton" />
+      <span className="perch-skeleton" />
+    </div>
+  );
+}
 
 function StatCard({ card }: { readonly card: StatNode }): ReactNode {
   // A name outside the four is dropped, and the card draws as a neutral one.

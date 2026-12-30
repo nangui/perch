@@ -3,8 +3,14 @@
  */
 @layer components {
   .perch-widgets__root {
-    @apply mb-(--perch-space-8) grid gap-(--perch-space-6);
+    @apply mb-(--perch-space-9) grid gap-(--perch-space-7);
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @variant middle {
+    .perch-widgets__root {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   /* One per row when there is no room for four. */
@@ -18,9 +24,18 @@
      answering three cards in two columns is three cards laid out two and one,
      rather than three stacked in a column two wide. */
   .perch-widgets__item {
-    @apply grid gap-(--perch-space-6);
+    @apply grid gap-(--perch-space-7);
     grid-column: span var(--perch-widget-span, 1);
     grid-template-columns: repeat(var(--perch-widget-span, 1), minmax(0, 1fr));
+  }
+
+  /* Never wider than the two there are, and as many across as fit: a widget
+     one wide keeps its single column, one of two keeps both. */
+  @variant middle {
+    .perch-widgets__item {
+      grid-column: span min(var(--perch-widget-span, 1), 2);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
   }
 
   /* The span stops being read here. A span of two in a grid one column wide
@@ -35,34 +50,41 @@
 
   /* One card with a number on it. */
   .perch-stat__root {
-    @apply flex flex-col gap-(--perch-space-3) rounded-lg bg-surface
-      p-(--perch-space-7);
+    @apply flex flex-col gap-(--perch-space-2) rounded-lg bg-surface
+      p-(--perch-space-9);
     border: 1px solid var(--perch-border);
     box-shadow: var(--perch-shadow-raised);
   }
 
   .perch-stat__head {
-    @apply flex items-center gap-(--perch-space-4);
+    /* Air under the label and none under the number: the quiet line below is
+       about the number, and reads as one with it. */
+    @apply flex items-center gap-(--perch-space-4) mb-(--perch-space-5);
   }
 
   .perch-stat__label {
-    @apply text-sm text-content-secondary;
+    @apply text-base text-content min-w-0;
+    font-weight: 500;
   }
 
   .perch-stat__icon {
-    @apply ml-auto text-content-muted;
+    @apply flex-none ml-auto text-content-muted;
   }
 
   /* Figures of one width, so a number that changes under a reader does not
      shift the ones beside it. */
   .perch-stat__value {
     @apply text-2xl text-content;
-    font-weight: 600;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 32px;
+    /* A long amount in a narrow card goes to a second line rather than out. */
+    overflow-wrap: anywhere;
   }
 
   .perch-stat__description {
-    @apply flex items-center gap-(--perch-space-2) text-sm text-content-secondary;
+    @apply flex items-center gap-(--perch-space-2) text-sm text-content-muted;
   }
 
   .perch-stat__trend {
@@ -72,7 +94,7 @@
   /* The tone colours the quiet line and the arrow on it, never the number: a
      figure printed in red says the figure is wrong rather than down. */
   .perch-stat__description--tone_neutral {
-    @apply text-content-secondary;
+    @apply text-content-muted;
   }
 
   .perch-stat__description--tone_success {
@@ -87,15 +109,28 @@
     @apply text-danger-content;
   }
 
-  /* What the card looks like before its number arrives. */
+  /* Before its number arrives: a card of the same height, its lines grey. */
   .perch-stat__root--state_waiting {
-    @apply min-h-[80px] bg-surface-skeleton;
-    box-shadow: none;
+    @apply gap-(--perch-space-7) min-h-[139px];
+  }
+
+  .perch-stat__root--state_waiting > .perch-skeleton {
+    @apply w-[45%];
+  }
+
+  .perch-stat__root--state_waiting > .perch-skeleton:nth-child(2) {
+    @apply w-[30%] h-[24px];
+  }
+
+  .perch-stat__root--state_waiting > .perch-skeleton:last-child {
+    @apply w-[60%];
   }
 
   .perch-stat__root--state_failed {
-    @apply flex-row items-center justify-between gap-(--perch-space-5)
-      bg-danger-surface text-danger-content;
+    /* The whole width of its widget: every card it holds is missing. */
+    @apply col-span-full flex-row flex-wrap items-center justify-between
+      gap-(--perch-space-5) bg-danger-surface text-danger-content text-base;
+    border-color: var(--perch-danger-border);
     box-shadow: none;
   }
 }

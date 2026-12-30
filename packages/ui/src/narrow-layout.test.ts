@@ -75,6 +75,18 @@ describe("a form in a narrow window", () => {
   });
 });
 
+describe("a dashboard between a phone and a desk", () => {
+  it("draws two columns, where the menu leaves no room for four", () => {
+    // At 768px the menu takes 256 and four cards were left 110 each, which is
+    // a number and its label on three lines.
+    const middle = blocksOf("(min-width: 40.0625rem) and (max-width: 64rem)")
+      .filter((block) => block.includes(".perch-widgets__root"))
+      .join("\n");
+
+    expect(middle).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+  });
+});
+
 /**
  * The navigation, which is what actually made the difference.
  *

@@ -51,6 +51,25 @@ describe("a roster the shell sent", () => {
     });
   });
 
+  it("holds the room its cards will take, so the page does not jump", () => {
+    // One card to a column is the shape a widget is laid out for, and the only
+    // count known before it answers. One grey box for a widget two wide left
+    // half the row empty, then filled it.
+    render(
+      <PanelWidgets
+        widgets={[card("wide", 2), card("plain")]}
+        load={() => new Promise<readonly StatNode[]>(() => undefined)}
+      />,
+    );
+
+    const waiting = boxes().map(
+      (box) => box.querySelectorAll(".perch-stat__root--state_waiting").length,
+    );
+    expect(waiting).toEqual([2, 1]);
+    // Said once a widget, however many boxes stand in for it.
+    expect(screen.getAllByText("Loading")).toHaveLength(2);
+  });
+
   it("draws nothing at all for an empty roster", () => {
     // No grid rather than an empty one: a page holding no card and a page whose
     // every card was refused are the same page.

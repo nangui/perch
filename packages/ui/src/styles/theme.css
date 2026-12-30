@@ -67,4 +67,6 @@
    apply at once. */
 @custom-variant narrow (@media (max-width: 40rem));
 @custom-variant wide (@media (min-width: 40.0625rem));
+/* Beside the menu, but with no room for a desk's worth of columns. */
+@custom-variant middle (@media (min-width: 40.0625rem) and (max-width: 64rem));
 @custom-variant coarse (@media (pointer: coarse));
