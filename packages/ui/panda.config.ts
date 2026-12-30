@@ -2496,6 +2496,28 @@ export default defineConfig({
       padding: "var(--perch-space-2) var(--perch-space-5)",
       borderBottom: "1px solid var(--perch-border)",
       background: "surface",
+      /* A height of its own, because the menu starts where it ends. */
+      _wide: {
+        position: "sticky",
+        top: "0",
+        zIndex: "15",
+        height: "var(--perch-topbar-height, 56px)",
+      },
+    },
+
+    ".perch-topbar + .perch-shell__body > .perch-nav": {
+      _wide: {
+        top: "var(--perch-topbar-height, 56px)",
+        height: "calc(100dvh - var(--perch-topbar-height, 56px))",
+      },
+    },
+
+    /* What the keyboard reaches is scrolled to under the bar, not behind it. */
+    "html:has(.perch-topbar)": {
+      _wide: {
+        scrollPaddingTop:
+          "calc(var(--perch-topbar-height, 56px) + var(--perch-space-7))",
+      },
     },
 
     ".perch-topbar__end": {
@@ -3087,6 +3109,16 @@ export default defineConfig({
         borderRight: "none",
         borderBottom: "1px solid var(--perch-border)",
         padding: "var(--perch-space-4) var(--perch-space-5)",
+      },
+      /* Stays in the window while the page scrolls, and scrolls on its own when
+         it is the longer of the two. The window still does the scrolling, so
+         coming back to a page finds it where it was left. */
+      _wide: {
+        position: "sticky",
+        top: "0",
+        alignSelf: "flex-start",
+        height: "100dvh",
+        overflowY: "auto",
       },
     },
 
