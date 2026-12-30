@@ -27,19 +27,55 @@
   .perch-checkbox-list__options {
     @apply grid;
     grid-template-columns: repeat(var(--perch-choices, 1), minmax(0, 1fr));
-    gap: var(--perch-space-3) var(--perch-space-6);
+    gap: var(--perch-space-4) var(--perch-space-6);
   }
 
   .perch-checkbox-list__option,
   .perch-checkbox-list__all {
-    @apply flex items-center gap-(--perch-space-3) min-w-0;
+    @apply flex items-center gap-(--perch-space-4) min-w-0;
   }
 
   /* Set apart from the choices it acts on: it is a control over them, not one. */
   .perch-checkbox-list__all {
-    @apply mb-(--perch-space-3) pb-(--perch-space-3) text-content-secondary
+    @apply mb-(--perch-space-4) pb-(--perch-space-4) text-content-secondary
       text-control;
     border-bottom: 1px solid var(--perch-border);
+  }
+
+  /* The box the lone checkbox draws, on the control itself: a list of the
+     browser's own beside it read as two products on one form. */
+  .perch-checkbox-list__option > input,
+  .perch-checkbox-list__all > input {
+    @apply appearance-none relative flex-none w-[18px] h-[18px] m-0 rounded-sm
+      bg-surface cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+  }
+
+  .perch-checkbox-list__option > input:checked,
+  .perch-checkbox-list__all > input:checked {
+    @apply border-accent bg-accent;
+  }
+
+  /* Two sides of a small rectangle, turned: the tick. */
+  .perch-checkbox-list__option > input:checked::after,
+  .perch-checkbox-list__all > input:checked::after {
+    @apply absolute w-[5px] h-[9px];
+    content: "";
+    top: 2px;
+    left: 5px;
+    border: solid var(--perch-content-inverse);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .perch-checkbox-list__option > input:disabled,
+  .perch-checkbox-list__all > input:disabled {
+    @apply border-border bg-surface-muted cursor-not-allowed;
+  }
+
+  .perch-checkbox-list__option > input:disabled:checked::after,
+  .perch-checkbox-list__all > input:disabled:checked::after {
+    border-color: var(--perch-content-muted);
   }
 
   .perch-checkbox-list__label {
@@ -69,14 +105,14 @@
   .perch-select-create {
     /* The control's own height, so the two are the same object seen twice rather
        than a button that happens to be nearby. */
-    @apply flex-none h-(--perch-control-height) w-(--perch-control-height) rounded-md
-      bg-surface-muted text-content-muted text-lg cursor-pointer;
-    border: 1px solid var(--perch-border);
-    line-height: 1;
+    @apply inline-flex items-center justify-center flex-none h-(--perch-control-height)
+      w-(--perch-control-height) rounded-md bg-surface text-content text-lg
+      cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
   }
 
   .perch-select-create:hover {
-    @apply text-content border-accent-border;
+    @apply bg-surface-muted;
   }
 
   .perch-select-create:focus-visible {
@@ -661,7 +697,7 @@
   }
 
   .perch-checkbox__input {
-    @apply absolute w-[20px] h-[20px] m-0 opacity-0 cursor-pointer;
+    @apply absolute w-[18px] h-[18px] m-0 opacity-0 cursor-pointer;
   }
 
   .perch-checkbox__input:disabled {
@@ -669,7 +705,7 @@
   }
 
   .perch-checkbox__box {
-    @apply inline-flex items-center justify-center w-[20px] h-[20px] flex-none
+    @apply inline-flex items-center justify-center w-[18px] h-[18px] flex-none
       rounded-sm bg-surface text-content-inverse text-sm;
     border: 1px solid var(--perch-border-strong);
     line-height: 1;

@@ -10,7 +10,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MarkdownEditor } from "./MarkdownEditor.js";
+import { MarkdownEditor, TOOLS } from "./MarkdownEditor.js";
 
 afterEach(cleanup);
 
@@ -271,5 +271,18 @@ describe("a link in the preview", () => {
 
     expect(shown?.querySelector("a")).toBeNull();
     expect(shown?.textContent).toContain("javascript:alert(1)");
+  });
+});
+
+describe("the toolbar", () => {
+  it("draws every button, and types none of them", () => {
+    draw({ toolbar: [...TOOLS] });
+
+    const buttons = screen.getByRole("toolbar").querySelectorAll("button");
+    expect(buttons).toHaveLength(TOOLS.length);
+    for (const button of buttons) {
+      expect(button.querySelector("svg"), button.ariaLabel ?? "").not.toBeNull();
+      expect(button.textContent).toBe("");
+    }
   });
 });

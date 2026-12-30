@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import type { FieldStatus } from "../field-state.js";
 import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
+import { IconMark } from "../icons.js";
 import { StatusMark } from "./TextInput.js";
 
 export interface CheckboxProps {
@@ -51,7 +52,7 @@ export function Checkbox({
         }}
       />
       <span className="perch-checkbox__box" aria-hidden="true">
-        {checked ? "✓" : ""}
+        {checked ? <IconMark name="check" className="perch-checkbox__mark" /> : null}
       </span>
       <StatusMark status={status} />
     </div>

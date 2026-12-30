@@ -21,6 +21,8 @@
  * own.
  */
 import type { ReactNode } from "react";
+import type { Tool } from "./fields/rich-document.js";
+import { IconMark } from "./icons.js";
 
 /** The arrow that says a control opens a list. */
 export function ChevronDown(): ReactNode {
@@ -112,19 +114,106 @@ export function MonthArrow({ back }: { readonly back: boolean }): ReactNode {
 /**
  * Which way a folding section is: shut, or open.
  *
- * The last character the panel typed for itself, and the one the guard could
- * not see — it looks for a literal between two tags, and this was an
- * expression choosing between two.
- *
- * Filled rather than stroked. It is drawn at eight pixels beside a heading, and
- * at that size two strokes meeting at a point read as a smudge rather than as a
- * direction. Two drawings rather than one rotated: a rotation is a rule about
- * which way a shape started, and the shape is four points either way.
+ * Two drawings rather than one rotated: a rotation is a rule about which way a
+ * shape started.
  */
 export function CaretMark({ folded }: { readonly folded: boolean }): ReactNode {
   return (
-    <svg aria-hidden="true" viewBox="0 0 8 8" width="8" height="8" fill="currentColor">
-      <path d={folded ? "M2.5 1l4 3-4 3z" : "M1 2.5l3 4 3-4z"} />
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={folded ? "M4.5 2.5L8 6l-3.5 3.5" : "M2.5 4.5L6 8l3.5-3.5"} />
+    </svg>
+  );
+}
+
+/** The arrow that moves a repeater's row by one place. */
+export function MoveMark({ up }: { readonly up: boolean }): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={up ? "M8 13V3M4.2 6.8L8 3l3.8 3.8" : "M8 3v10M4.2 9.2L8 13l3.8-3.8"} />
+    </svg>
+  );
+}
+
+/** What the two editors' buttons draw, on the grid the named set uses. */
+const TOOL_DRAWINGS: Readonly<Record<Exclude<Tool, "link">, ReactNode>> = {
+  bold: (
+    <path
+      strokeWidth="1.8"
+      d="M4.8 3h3.8a2.4 2.4 0 0 1 0 4.9H4.8zM4.8 7.9h4.5a2.55 2.55 0 0 1 0 5.1H4.8z"
+    />
+  ),
+  italic: <path d="M7.2 3h4.6M4.2 13h4.6M9.6 3L6.4 13" />,
+  underline: <path d="M4.4 2.6v4.6a3.6 3.6 0 0 0 7.2 0V2.6M3.4 13.6h9.2" />,
+  strike: (
+    <path d="M2.4 8h11.2M11 5.1C10.7 3.8 9.5 3 8 3 6.3 3 5 3.9 5 5.4c0 .6.2 1.1.6 1.5M5 10.8C5.3 12.2 6.4 13 8 13c1.8 0 3.1-.9 3.1-2.4 0-.3 0-.6-.1-.8" />
+  ),
+  code: <path d="M5.4 4.4L1.8 8l3.6 3.6M10.6 4.4L14.2 8l-3.6 3.6" />,
+  h2: (
+    <path d="M2 3.6v8.8M7.4 3.6v8.8M2 8h5.4M10.4 8.6a1.75 1.75 0 0 1 3.5.1c0 1.5-3.5 2.1-3.5 3.7h3.6" />
+  ),
+  h3: (
+    <path d="M2 3.6v8.8M7.4 3.6v8.8M2 8h5.4M10.6 7.2h3.2L12 9.4a1.55 1.55 0 1 1-1.6 2.3" />
+  ),
+  bulletList: (
+    <>
+      <path d="M6.4 4h7.4M6.4 8h7.4M6.4 12h7.4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="3" cy="4" r="1.1" />
+        <circle cx="3" cy="8" r="1.1" />
+        <circle cx="3" cy="12" r="1.1" />
+      </g>
+    </>
+  ),
+  orderedList: (
+    <path d="M7 4h6.8M7 8h6.8M7 12h6.8M2.4 3.2l1.1-.8v3.8M2.2 10.3a1.05 1.05 0 0 1 2.1.1c0 .9-2.1 1.4-2.1 2.8h2.2" />
+  ),
+  blockquote: <path d="M2.6 3.6v8.8M6 4.4h7.8M6 8h7.8M6 11.6h4.8" />,
+  codeBlock: (
+    <>
+      <rect x="2" y="2.6" width="12" height="10.8" rx="1.8" />
+      <path d="M6.5 5.9L4.4 8l2.1 2.1M9.5 5.9L11.6 8l-2.1 2.1" />
+    </>
+  ),
+  rule: <path d="M2.4 8h11.2M5 4.2h6M5 11.8h6" />,
+};
+
+/** One button of an editor's toolbar. The link's is the named mark. */
+export function ToolMark({ tool }: { readonly tool: Tool }): ReactNode {
+  if (tool === "link") return <IconMark name="link" className="perch-tool-mark" />;
+  return (
+    <svg
+      aria-hidden="true"
+      className="perch-tool-mark"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {TOOL_DRAWINGS[tool]}
     </svg>
   );
 }

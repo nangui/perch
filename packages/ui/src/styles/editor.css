@@ -6,6 +6,11 @@
  * move the text.
  */
 @layer components {
+  /* One size, whatever the text beside it is: a toolbar is a row of marks. */
+  .perch-tool-mark {
+    @apply block w-[16px] h-[16px];
+  }
+
   .perch-rich {
     @apply flex flex-col min-w-0 rounded-md bg-surface overflow-hidden;
     border: 1px solid var(--perch-border-strong);
@@ -14,6 +19,10 @@
   .perch-rich:focus-within {
     @apply border-accent;
     box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-rich[data-invalid="true"] {
+    @apply border-danger;
   }
 
   .perch-rich[data-disabled="true"] {
@@ -39,13 +48,13 @@
   }
 
   .perch-rich__toolbar {
-    @apply flex flex-wrap gap-(--perch-space-1) p-(--perch-space-2) bg-surface-muted;
+    @apply flex flex-wrap gap-(--perch-space-1) p-(--perch-space-2);
     border-bottom: 1px solid var(--perch-border);
   }
 
   .perch-rich__tool {
     /* The pointer target every other control here keeps. */
-    @apply min-w-(--perch-control-height-sm) min-h-(--perch-control-height-sm)
+    @apply inline-flex items-center justify-center min-w-(--perch-control-height-sm) min-h-(--perch-control-height-sm)
       px-(--perch-space-2) py-0 rounded-sm text-content-secondary text-control
       cursor-pointer;
     border: 1px solid transparent;
@@ -54,7 +63,7 @@
   }
 
   .perch-rich__tool:hover:not(:disabled) {
-    @apply bg-surface-sunken text-content;
+    @apply bg-surface-muted text-content;
   }
 
   .perch-rich__tool[aria-pressed="true"] {
@@ -75,7 +84,7 @@
   /* Where the address is asked for: on the page, under the buttons, rather
      than in a dialog the browser draws and a sandboxed frame refuses to. */
   .perch-rich__link {
-    @apply flex gap-(--perch-space-2) p-(--perch-space-2) bg-surface-muted;
+    @apply flex gap-(--perch-space-2) p-(--perch-space-2);
     border-bottom: 1px solid var(--perch-border);
   }
 
@@ -157,13 +166,16 @@
     box-shadow: var(--perch-focus-ring);
   }
 
+  .perch-markdown[data-invalid="true"] {
+    @apply border-danger;
+  }
+
   .perch-markdown[data-disabled="true"] {
     @apply border-border bg-surface-muted;
   }
 
   .perch-markdown__bar {
-    @apply flex items-center justify-between gap-(--perch-space-4) p-(--perch-space-2)
-      bg-surface-muted;
+    @apply flex items-center justify-between gap-(--perch-space-4) p-(--perch-space-2);
     border-bottom: 1px solid var(--perch-border);
   }
 
@@ -173,7 +185,7 @@
 
   .perch-markdown__tool {
     /* The pointer target every other control here keeps. */
-    @apply min-w-(--perch-control-height-sm) min-h-(--perch-control-height-sm)
+    @apply inline-flex items-center justify-center min-w-(--perch-control-height-sm) min-h-(--perch-control-height-sm)
       px-(--perch-space-2) py-0 rounded-sm text-content-secondary text-control
       cursor-pointer;
     border: 1px solid transparent;
@@ -182,7 +194,7 @@
   }
 
   .perch-markdown__tool:hover:not(:disabled) {
-    @apply bg-surface-sunken text-content;
+    @apply bg-surface-muted text-content;
   }
 
   .perch-markdown__tool:focus-visible {
@@ -251,7 +263,7 @@
   }
 
   .perch-markdown__count {
-    @apply ml-auto font-mono text-sm text-content-muted;
+    @apply ml-auto text-sm text-content-muted;
     font-variant-numeric: tabular-nums;
   }
 

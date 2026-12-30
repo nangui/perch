@@ -81,7 +81,9 @@ export function DateTimePicker({
             value={value.date}
             placeholder="YYYY-MM-DD"
             inputMode="numeric"
-            style={{ flex: "0 0 auto", width: "10ch" }}
+            // Ten digits' worth is not ten letters': the placeholder is capitals,
+            // which are wider than the figures `ch` measures.
+            style={{ flex: "0 0 auto", width: "12ch" }}
             onChange={(event) => {
               onChange({ ...value, date: event.target.value });
             }}

@@ -15,6 +15,7 @@ import { useId, useState } from "react";
 import type { FieldStatus } from "../field-state.js";
 import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
+import { IconMark } from "../icons.js";
 import { StatusMark } from "./TextInput.js";
 
 export interface TagsInputProps {
@@ -103,7 +104,7 @@ export function TagsInput({
                   onValueChange(value.filter((one) => one !== tag));
                 }}
               >
-                <span aria-hidden="true">×</span>
+                <IconMark name="close" className="perch-tags__mark" />
               </button>
             </li>
           ))}

@@ -63,7 +63,7 @@ describe("what a toolbar may name", () => {
     );
 
     for (const tool of TOOLS) {
-      expect(source, `${tool} has no button`).toContain(`  ${tool}: { label:`);
+      expect(source, `${tool} has no button`).toContain(`  ${tool}: "`);
       expect(source, `${tool} writes nothing`).toMatch(
         new RegExp(`\\n  ${tool}: \\{ (wrap|head|link)`),
       );

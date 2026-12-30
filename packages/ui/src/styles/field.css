@@ -101,32 +101,26 @@
     /* Only ever between the two, so an affix that is words alone — which is
        most of them — is spaced exactly as it was. */
     @apply flex items-center gap-(--perch-space-2) self-stretch flex-none
-      px-(--perch-space-4) py-0 font-mono text-sm text-content-muted bg-surface-muted;
+      px-(--perch-space-4) py-0 text-control text-content-muted;
   }
 
   .perch-control__affix--prefix {
-    margin-left: calc(-1 * var(--perch-space-5));
-    border-right: 1px solid var(--perch-border);
-    border-top-left-radius: calc(var(--perch-radius) - 1px);
-    border-bottom-left-radius: calc(var(--perch-radius) - 1px);
+    @apply px-0;
   }
 
   .perch-control__affix--suffix {
-    @apply ml-auto;
-    margin-right: calc(-1 * var(--perch-space-5));
-    border-left: 1px solid var(--perch-border);
-    border-top-right-radius: calc(var(--perch-radius) - 1px);
-    border-bottom-right-radius: calc(var(--perch-radius) - 1px);
+    @apply ml-auto px-0;
   }
 
   .perch-control__affix--ok {
-    @apply bg-accent-surface border-accent-border text-accent;
+    @apply text-accent;
   }
 
   .perch-control__affix--button {
-    @apply bg-surface-muted text-content-muted cursor-pointer font-mono text-sm;
+    /* Out to the frame's edge, so the whole end of the box is the target. */
+    @apply bg-transparent text-content-muted cursor-pointer text-sm;
+    margin-right: calc(-1 * var(--perch-space-5));
     border: none;
-    border-left: 1px solid var(--perch-border);
   }
 
   .perch-control__affix--button:hover {
@@ -190,7 +184,8 @@
   }
 
   .perch-datetime__segment {
-    @apply flex-none font-mono text-control text-content whitespace-nowrap;
+    @apply flex-none text-control text-content whitespace-nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   /* A note beside the field, in the voice the help line uses: it says which
@@ -215,19 +210,29 @@
   }
 
   .perch-upload__input {
-    @apply text-content text-control;
+    @apply max-w-full h-(--perch-control-height) px-(--perch-space-5) py-0 rounded-md
+      bg-surface text-content-muted font-sans text-control cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+  }
+
+  .perch-upload__input:disabled {
+    @apply border-border bg-surface-muted cursor-not-allowed;
+  }
+
+  .perch-upload[data-invalid="true"] .perch-upload__input {
+    @apply border-danger;
   }
 
   .perch-upload__input::file-selector-button {
-    @apply mr-(--perch-space-4) px-(--perch-space-5) py-0
-      h-(--perch-control-height-inner) rounded-sm bg-surface text-content
-      cursor-pointer;
-    border: 1px solid var(--perch-border-strong);
+    @apply mr-(--perch-space-4) p-0 h-(--perch-control-height-inner) bg-transparent
+      text-content cursor-pointer;
+    border: 0;
     font: inherit;
+    font-weight: 500;
   }
 
   .perch-upload__input:disabled::file-selector-button {
-    @apply border-border bg-surface-muted text-content-muted cursor-not-allowed;
+    @apply text-content-muted cursor-not-allowed;
   }
 
   /* Small, square, and only ever shown for a file the field is actually
@@ -278,7 +283,8 @@
 
   .perch-tags__remove {
     /* WCAG's pointer target, the floor every other control here keeps. */
-    @apply flex-none min-w-[24px] min-h-[24px] p-0 text-content-muted cursor-pointer;
+    @apply inline-flex items-center justify-center flex-none min-w-[24px] min-h-[24px]
+      p-0 text-content-muted cursor-pointer;
     border: 0;
     background: none;
     line-height: 1;
@@ -308,24 +314,24 @@
   }
 
   .perch-kv__rows {
-    @apply flex flex-col gap-(--perch-space-2) w-full;
+    @apply flex flex-col gap-(--perch-space-4) w-full;
   }
 
   .perch-kv__head,
   .perch-kv__row {
-    @apply grid items-center gap-(--perch-space-2);
+    @apply grid items-center gap-(--perch-space-4);
     grid-template-columns: 1fr 1fr var(--perch-space-9);
   }
 
   .perch-kv__head {
-    @apply text-content-subtle text-sm uppercase;
-    letter-spacing: 0.04em;
+    @apply text-content-muted text-sm;
   }
 
   .perch-kv__remove {
     /* WCAG's pointer target, the floor every other control here keeps, and the
        width the heading row reserves for this column. */
-    @apply w-(--perch-space-9) min-h-[24px] p-0 text-content-muted cursor-pointer;
+    @apply inline-flex items-center justify-center w-(--perch-space-9) min-h-[24px] p-0
+      rounded-sm text-content-muted cursor-pointer;
     border: 0;
     background: none;
     line-height: 1;
@@ -564,6 +570,11 @@
     grid-template-columns: auto 1fr;
   }
 
+  /* As tall as the switch it stands beside, so the two start on one line. */
+  .perch-field[data-inline="true"] .perch-checkbox {
+    @apply min-h-[24px];
+  }
+
   .perch-field[data-inline="true"] .perch-field__label {
     @apply order-2 m-0;
   }
@@ -681,7 +692,7 @@
   }
 
   .perch-textarea__count {
-    @apply ml-auto font-mono text-sm text-content-muted;
+    @apply ml-auto text-sm text-content-muted;
     font-variant-numeric: tabular-nums;
   }
 

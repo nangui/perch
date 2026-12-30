@@ -7,59 +7,69 @@
  */
 @layer components {
   .perch-layout--fieldset {
-    @apply min-w-0 m-0 rounded-md;
-    padding: var(--perch-space-4) var(--perch-space-5) var(--perch-space-5);
-    border: 1px solid var(--perch-border);
+    /* No frame: a legend standing in a gap of its own border is what a browser
+       draws when nobody has. The name over the fields is the grouping. */
+    @apply min-w-0 m-0 p-0;
+    border: 0;
   }
 
   .perch-layout__legend {
-    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-2) text-content
-      text-control;
-    font-weight: 500;
+    @apply flex items-center gap-(--perch-space-2) p-0 mb-(--perch-space-5)
+      text-content text-control;
+    font-weight: 600;
   }
 
   /* Under the title, above what the layout holds. */
   .perch-layout__description {
-    @apply text-content-secondary text-control;
-    margin: 0 0 var(--perch-space-4);
+    @apply text-content-muted text-control;
+    margin: 0 0 var(--perch-space-7);
   }
 
   /**
-   * A box that says something. Bordered on the leading edge rather than
-   * filled edge to edge: a panel of coloured blocks stops meaning anything,
-   * and the stripe reads as a tone at a glance without competing with the
-   * fields inside.
+   * A box that says something: one line round it, and its words inside.
    */
   .perch-layout--callout {
-    @apply px-(--perch-space-5) py-(--perch-space-4) rounded-md bg-surface;
+    @apply px-(--perch-space-7) py-(--perch-space-6) rounded-lg bg-surface;
     border: 1px solid var(--perch-border);
-    border-inline-start: 3px solid var(--perch-content-muted);
   }
 
   /**
-   * The tone on the stripe and on the words, never on the whole box: a filled
-   * panel behind a form's fields fights the controls it is warning about.
-   * Both, not the stripe alone — colour is not the only thing carrying it,
-   * but it should not be the only thing carrying it twice either.
+   * The tone is a tint behind the words and the colour of the title, which
+   * says in words what the colour says to whoever can see it.
    */
   .perch-layout--callout[data-tone="success"] {
     @apply bg-success-surface;
-    border-inline-start-color: var(--perch-success-content);
+    border-color: transparent;
   }
 
   .perch-layout--callout[data-tone="warning"] {
     @apply bg-warning-surface;
-    border-inline-start-color: var(--perch-warning-content);
+    border-color: transparent;
   }
 
   .perch-layout--callout[data-tone="danger"] {
-    @apply bg-danger-surface;
-    border-inline-start-color: var(--perch-danger-content);
+    @apply bg-danger-surface border-danger-border;
+  }
+
+  .perch-layout--callout > .perch-layout__title {
+    @apply mb-(--perch-space-1);
+  }
+
+  .perch-layout--callout[data-tone="success"] > .perch-layout__title {
+    @apply text-success-content;
+  }
+
+  .perch-layout--callout[data-tone="warning"] > .perch-layout__title {
+    @apply text-warning-content;
+  }
+
+  .perch-layout--callout[data-tone="danger"] > .perch-layout__title {
+    @apply text-danger-content;
   }
 
   /* Its own line of prose is the point of it, not an aside under a title. */
   .perch-layout--callout .perch-layout__description {
-    @apply mb-0 text-content;
+    @apply mb-0 text-content-secondary;
   }
 
   /* Only where it holds something: an empty body would push the box open. */
@@ -78,7 +88,9 @@
    * as a gap between unrelated things when everything is one column.
    */
   .perch-layout__body {
-    @apply grid gap-(--perch-space-7);
+    /* Closer down than across: each field keeps a line under it for its
+       message, which is most of the space between two already. */
+    @apply grid gap-x-(--perch-space-7) gap-y-(--perch-space-6);
     grid-template-columns: repeat(var(--perch-columns, 1), minmax(0, 1fr));
   }
 
@@ -101,7 +113,8 @@
      The gap between cards is a step coarser than the gap between fields
      inside one, so the grouping reads before the content does. */
   .perch-layout--section {
-    @apply p-(--perch-space-8) bg-surface rounded-lg;
+    /* Less under than over: the last field's own line is there already. */
+    @apply p-(--perch-space-8) pb-(--perch-space-6) bg-surface rounded-lg;
     border: 1px solid var(--perch-border);
     /* Lifted rather than outlined: a border was the only thing separating
        this from the page, and every other rectangle had the same one. */
@@ -125,13 +138,22 @@
     box-shadow: var(--perch-shadow-raised);
   }
 
-  /* Each field keeps a line under it for its message, which is most of the
-     space between two already. */
   .perch-shell__main
     .perch-form
     > .perch-layout--schema:not(:has(.perch-layout--section))
     > .perch-layout__body {
-    @apply gap-y-(--perch-space-4);
+    @apply gap-y-(--perch-space-6);
+  }
+
+  /* The same surface for tabs standing beside sections, whose fields lay on
+     the page's ground between two cards. */
+  .perch-shell__main
+    .perch-layout--schema:has(.perch-layout--section)
+    > .perch-layout__body
+    > .perch-layout--tabs {
+    @apply p-(--perch-space-8) pt-(--perch-space-5) pb-(--perch-space-6) bg-surface rounded-lg;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-raised);
   }
 
   .perch-layout__body > .perch-toggle-row {
@@ -163,7 +185,13 @@
   /* Beside the words, never in their place: it is hidden from a screen
      reader. */
   .perch-layout__caret {
-    @apply text-content-subtle;
+    @apply flex text-content-subtle;
+  }
+
+  /* At the end of a card's heading, where every card's title then starts at
+     the same place whether it folds or not. */
+  .perch-layout--section > .perch-layout__title--folds .perch-layout__caret {
+    @apply order-1 ml-auto;
   }
 
   .perch-layout__title {
@@ -172,21 +200,27 @@
     font-weight: 500;
   }
 
-  /* Only where the card gives it an edge to sit against. A layout with no
-     surface of its own has nothing for the rule to divide. */
   .perch-layout--section > .perch-layout__title {
-    @apply pb-(--perch-space-5) text-lg;
+    @apply text-lg;
     margin: 0 0 var(--perch-space-7);
-    border-bottom: 1px solid var(--perch-border-subtle);
     font-weight: 600;
   }
 
-  /* A folded section is its heading and nothing else. The rule above divides
-     the heading from what follows, and the space under it is for what
-     follows — with the body gone, both leave a card with a hole in it. */
+  /* The line of prose belongs to the title, so it stands close under it. */
+  .perch-layout--section > .perch-layout__title:has(+ .perch-layout__description) {
+    @apply mb-(--perch-space-2);
+  }
+
+  /* Folded, there is no last field to leave room for. */
+  .perch-layout--section:has(> .perch-layout__body[hidden]) {
+    @apply pb-(--perch-space-8);
+  }
+
+  /* A folded section is its heading and nothing else. The space under
+     the heading is for what follows: with the body gone it leaves a card with a
+     hole in it. */
   .perch-layout--section:has(> .perch-layout__body[hidden]) > .perch-layout__title {
-    @apply mb-0 pb-0;
-    border-bottom: 0;
+    @apply mb-0;
   }
 
   /**

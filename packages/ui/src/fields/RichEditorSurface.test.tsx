@@ -9,6 +9,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TOOLS } from "./rich-document.js";
 import { RichEditorSurface } from "./RichEditorSurface.js";
 
 afterEach(cleanup);
@@ -385,5 +386,69 @@ describe("a field nobody may write to", () => {
     expect(screen.getByRole("button", { name: "Bold" }).hasAttribute("disabled")).toBe(
       true,
     );
+  });
+});
+
+describe("the toolbar", () => {
+  it("draws every button, and types none of them", async () => {
+    draw({ toolbar: [...TOOLS] });
+    await screen.findByLabelText("Bold");
+
+    // A character is whatever the reader's font decided, and the link's was an
+    // emoji: a colour picture in a row of grey letters.
+    const buttons = screen.getByRole("toolbar").querySelectorAll("button");
+    expect(buttons).toHaveLength(TOOLS.length);
+    for (const button of buttons) {
+      expect(button.querySelector("svg"), button.ariaLabel ?? "").not.toBeNull();
+      expect(button.textContent).toBe("");
+    }
+  });
+});
+
+describe("a document the server refused", () => {
+  it("says so on the frame and on the page written on", async () => {
+    const { container } = draw({
+      status: { lifecycle: "rest", error: "Too short" },
+      binding: { ...binding, "aria-invalid": true },
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector("#body")?.getAttribute("aria-invalid")).toBe(
+        "true",
+      );
+    });
+    expect(container.querySelector(".perch-rich")?.getAttribute("data-invalid")).toBe(
+      "true",
+    );
+  });
+
+  it("says so when the refusal arrives after the editor, and stops when it goes", async () => {
+    const page = (error?: string) => (
+      <RichEditorSurface
+        value={null}
+        onValueChange={vi.fn()}
+        toolbar={["bold"]}
+        status={{ lifecycle: "rest", ...(error === undefined ? {} : { error }) }}
+        binding={{ ...binding, "aria-invalid": error !== undefined }}
+        label="Body"
+      />
+    );
+    const { container, rerender } = render(page());
+    const invalid = (): string | null | undefined =>
+      container.querySelector("#body")?.getAttribute("aria-invalid");
+    await waitFor(() => {
+      expect(container.querySelector("#body")).not.toBeNull();
+    });
+    expect(invalid()).not.toBe("true");
+
+    rerender(page("Too short"));
+    await waitFor(() => {
+      expect(invalid()).toBe("true");
+    });
+
+    rerender(page());
+    await waitFor(() => {
+      expect(invalid()).not.toBe("true");
+    });
   });
 });

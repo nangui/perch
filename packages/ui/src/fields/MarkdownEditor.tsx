@@ -17,6 +17,7 @@ import type { FieldStatus } from "../field-state.js";
 import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
 import { countGraphemes } from "../graphemes.js";
+import { ToolMark } from "../marks.js";
 import type { Block, Span } from "./markdown.js";
 import { parse } from "./markdown.js";
 import { StatusMark } from "./TextInput.js";
@@ -56,21 +57,19 @@ export interface MarkdownEditorProps {
   readonly placeholder?: string;
 }
 
-/** What each button says, and what it writes. */
-const BUTTONS: Readonly<
-  Record<Tool, { readonly label: string; readonly glyph: string }>
-> = {
-  bold: { label: "Bold", glyph: "B" },
-  italic: { label: "Italic", glyph: "I" },
-  strike: { label: "Strikethrough", glyph: "S" },
-  code: { label: "Code", glyph: "‹›" },
-  h2: { label: "Heading", glyph: "H2" },
-  h3: { label: "Subheading", glyph: "H3" },
-  bulletList: { label: "Bulleted list", glyph: "•" },
-  orderedList: { label: "Numbered list", glyph: "1." },
-  blockquote: { label: "Quote", glyph: "❝" },
-  codeBlock: { label: "Code block", glyph: "{ }" },
-  link: { label: "Link", glyph: "🔗" },
+/** What each button says. */
+const LABELS: Readonly<Record<Tool, string>> = {
+  bold: "Bold",
+  italic: "Italic",
+  strike: "Strikethrough",
+  code: "Code",
+  h2: "Heading",
+  h3: "Subheading",
+  bulletList: "Bulleted list",
+  orderedList: "Numbered list",
+  blockquote: "Quote",
+  codeBlock: "Code block",
+  link: "Link",
 };
 
 /** What goes on either side of the selection, or at the head of the line. */
@@ -160,7 +159,7 @@ export function MarkdownEditor({
                 key={tool}
                 type="button"
                 className="perch-markdown__tool"
-                aria-label={BUTTONS[tool].label}
+                aria-label={LABELS[tool]}
                 disabled={locked || showing === "preview"}
                 // The selection is the editor's, and a button takes the focus
                 // away the moment it is pressed.
@@ -172,7 +171,7 @@ export function MarkdownEditor({
                   if (box instanceof HTMLTextAreaElement) apply(tool, box);
                 }}
               >
-                <span aria-hidden="true">{BUTTONS[tool].glyph}</span>
+                <ToolMark tool={tool} />
               </button>
             ))}
           </div>

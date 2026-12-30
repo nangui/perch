@@ -30,7 +30,8 @@ import type {
   ReactNode,
 } from "react";
 import { useRef, useState } from "react";
-import { CaretMark, GripMark } from "../marks.js";
+import { IconMark } from "../icons.js";
+import { CaretMark, GripMark, MoveMark } from "../marks.js";
 
 export interface RepeaterItem {
   readonly id: string;
@@ -235,7 +236,8 @@ export function Repeater<T extends RepeaterItem>({
           data-disabled={atMax ? "true" : "false"}
           {...(atMax ? { title: `At most ${String(max)} items.` } : {})}
         >
-          + {addLabel}
+          <IconMark name="plus" className="perch-repeater__add" />
+          {addLabel}
         </button>
       </div>
 
@@ -304,7 +306,7 @@ export function Repeater<T extends RepeaterItem>({
                     the fifth. */}
                 <Direction
                   label={`Move item ${String(index + 1)} up`}
-                  glyph="↑"
+                  up
                   spent={index === 0}
                   onMove={() => {
                     move(item.id, -1);
@@ -312,7 +314,7 @@ export function Repeater<T extends RepeaterItem>({
                 />
                 <Direction
                   label={`Move item ${String(index + 1)} down`}
-                  glyph="↓"
+                  up={false}
                   spent={index === items.length - 1}
                   onMove={() => {
                     move(item.id, 1);
@@ -326,7 +328,7 @@ export function Repeater<T extends RepeaterItem>({
                     onRemove(item.id);
                   }}
                 >
-                  ×
+                  <IconMark name="trash" className="perch-repeater__remove" />
                 </button>
               </div>
             </div>
@@ -380,12 +382,12 @@ export function Repeater<T extends RepeaterItem>({
  */
 function Direction({
   label,
-  glyph,
+  up,
   spent,
   onMove,
 }: {
   readonly label: string;
-  readonly glyph: string;
+  readonly up: boolean;
   readonly spent: boolean;
   readonly onMove: () => void;
 }): ReactNode {
@@ -398,7 +400,7 @@ function Direction({
       data-disabled={spent ? "true" : "false"}
       onClick={onMove}
     >
-      {glyph}
+      <MoveMark up={up} />
     </button>
   );
 }

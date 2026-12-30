@@ -177,7 +177,9 @@ function LayoutRenderer({ node, renderChild }: NodeProps): ReactNode {
             setFolded((was) => !was);
           }}
         >
-          <CaretMark folded={folded} />
+          <span className="perch-layout__caret">
+            <CaretMark folded={folded} />
+          </span>
           {mark}
           {title}
         </button>
@@ -523,7 +525,7 @@ function SelectRenderer({
       // and a bare `+` on a form with four selects says nothing.
       aria-label={`Create a new ${label.toLowerCase()}`}
     >
-      +
+      <IconMark name="plus" className="perch-select-create__mark" />
     </button>
   );
 

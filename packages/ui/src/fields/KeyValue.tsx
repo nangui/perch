@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import type { FieldStatus } from "../field-state.js";
 import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
+import { IconMark } from "../icons.js";
 import { StatusMark } from "./TextInput.js";
 
 export type Pair = readonly [key: string, value: string];
@@ -124,7 +125,7 @@ export function KeyValue({
                   onValueChange(value.filter((_, index) => index !== at));
                 }}
               >
-                <span aria-hidden="true">×</span>
+                <IconMark name="close" className="perch-kv__mark" />
               </button>
             </div>
           ))}

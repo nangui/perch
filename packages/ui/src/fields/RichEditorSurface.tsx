@@ -15,8 +15,9 @@ import type { Editor, JSONContent } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { FieldStatus } from "../field-state.js";
-import { isLocked } from "../field-state.js";
+import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
+import { ToolMark } from "../marks.js";
 import type { RichDocument, Tool } from "./rich-document.js";
 
 export interface RichEditorSurfaceProps {
@@ -46,23 +47,6 @@ const BUTTONS: Readonly<
   codeBlock: { label: "Code block", mark: "codeBlock" },
   link: { label: "Link", mark: "link" },
   rule: { label: "Divider", mark: "horizontalRule" },
-};
-
-/** What the button draws. Words, not icons: a glyph set is a later decision. */
-const GLYPHS: Readonly<Record<Tool, string>> = {
-  bold: "B",
-  italic: "I",
-  underline: "U",
-  strike: "S",
-  code: "‹›",
-  h2: "H2",
-  h3: "H3",
-  bulletList: "•",
-  orderedList: "1.",
-  blockquote: "❝",
-  codeBlock: "{ }",
-  link: "🔗",
-  rule: "—",
 };
 
 export function RichEditorSurface({
@@ -201,6 +185,15 @@ export function RichEditorSurface({
     editor.setEditable(!locked && !unreadable);
   }, [editor, locked, unreadable]);
 
+  // The editor owns its element and keeps the attributes it was built with, so
+  // a refusal that arrives later is written on it rather than rendered.
+  const invalid = binding["aria-invalid"];
+  useEffect(() => {
+    if (editor === null) return;
+    if (invalid) editor.view.dom.setAttribute("aria-invalid", "true");
+    else editor.view.dom.removeAttribute("aria-invalid");
+  }, [editor, invalid]);
+
   /**
    * What the server last said, put back into the editor.
    *
@@ -238,7 +231,11 @@ export function RichEditorSurface({
   }
 
   return (
-    <div className="perch-rich" data-disabled={locked ? "true" : "false"}>
+    <div
+      className="perch-rich"
+      {...statusAttributes(status)}
+      data-disabled={locked ? "true" : "false"}
+    >
       {toolbar.length === 0 ? null : (
         <div
           className="perch-rich__toolbar"
@@ -273,7 +270,7 @@ export function RichEditorSurface({
                 setAsking({ from, to, address: "" });
               }}
             >
-              <span aria-hidden="true">{GLYPHS[tool]}</span>
+              <ToolMark tool={tool} />
             </button>
           ))}
         </div>
