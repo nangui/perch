@@ -247,7 +247,8 @@ describe("reading a page", () => {
 
     expect(argsOf(calls.findMany)["include"]).toEqual({
       author: true,
-      comments: { include: { author: true } },
+      // Rows come back in an order nobody chose unless one is asked for.
+      comments: { orderBy: { id: "asc" }, include: { author: true } },
     });
   });
 });

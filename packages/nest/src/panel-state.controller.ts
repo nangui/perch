@@ -33,6 +33,7 @@ import type {
 } from "@perchjs/core";
 import { declaredActions, resolveSchema, serialise } from "@perchjs/core";
 import { fileUrls } from "./file-urls.js";
+import { rowsFor } from "./form-plan.js";
 import { withOptions } from "./relationship-options.js";
 import { admit } from "./admission.js";
 import { authorize, permissionFor } from "./authorization.js";
@@ -91,7 +92,8 @@ export class PanelStateController {
 
     const decoded = decode(body);
     const user = this.#users.resolve(request);
-    const record = await loadRecord(this.#data, resource.metadata.model, decoded);
+    const form = this.#registry.formFor(resource);
+    const record = await loadRecord(this.#data, resource.metadata.model, decoded, form);
 
     // A modal's schema belongs to its action, so the action's permission is
     // what gates it — not the operation the request named. Otherwise a caller
@@ -112,8 +114,7 @@ export class PanelStateController {
     // dependent `Select` work on a page works inside one. Which schema is read
     // off the declaration, never off the request: a name nobody declared, or an
     // action with no form, reaches nothing.
-    const schema =
-      named === undefined ? this.#registry.formFor(resource) : formOf(named);
+    const schema = named === undefined ? form : formOf(named);
 
     // One loader for both resolutions: memoised, so the admission passes and
     // the answer share a single query rather than repeating it.
@@ -199,7 +200,7 @@ export class PanelStateController {
     const record =
       wanted !== undefined || decoded.id === undefined
         ? null
-        : (await childOf(data, scope, owner, String(decoded.id))).row;
+        : (await childOf(data, scope, owner, String(decoded.id), schema)).row;
 
     // Read against the child's model, which is whose columns these fields
     // declare. The parent's would offer a dropdown of the wrong table.
@@ -235,6 +236,7 @@ async function loadRecord(
   data: DataAdapter | null,
   model: string,
   request: StateRequest,
+  form: Schema,
 ): Promise<Row | null> {
   if (request.operation === "create") return null;
   if (data === null || request.id === undefined) throw new NotFoundException();
@@ -242,7 +244,7 @@ async function loadRecord(
   const key = recordId(data, model, request.id);
   if (key === null) throw new NotFoundException();
 
-  const row = await data.findOne(model, key);
+  const row = await data.findOne(model, key, rowsFor(data.ir(), model, form));
   if (row === null) throw new NotFoundException();
   return row;
 }

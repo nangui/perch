@@ -25,6 +25,7 @@ import { resolveSchema, serialise } from "@perchjs/core";
 import { admit } from "./admission.js";
 import { authorize, mayReach } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
+import { rowsFor } from "./form-plan.js";
 import { recordId } from "./record-id.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import type { PanelResourcePage } from "./resource-page.js";
@@ -167,7 +168,13 @@ export class ResourcePageController {
 
     const key = recordId(this.#data, resource.metadata.model, id);
     if (key === null) throw new NotFoundException();
-    const record = await this.#data.findOne(resource.metadata.model, key, {});
+    const page = this.#registry.pageInstance(declared);
+    const { model } = resource.metadata;
+    const record = await this.#data.findOne(
+      model,
+      key,
+      rowsFor(this.#data.ir(), model, page.schema()),
+    );
     if (record === null) throw new NotFoundException();
 
     // After the row, never before it: the policy is asked about a record, and
@@ -177,7 +184,6 @@ export class ResourcePageController {
       throw new NotFoundException();
     }
 
-    const page = this.#registry.pageInstance(declared);
     // The page's own gate, on top of the record's. For one narrower than the
     // record it belongs to — an audit trail only an administrator reads.
     if (!(await mayReach(page.can, user))) throw new NotFoundException();

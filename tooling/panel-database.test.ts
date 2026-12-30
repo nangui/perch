@@ -26,7 +26,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { SCHEMAS } from "./schemas.ts";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type {
   DataAdapter,
   Ir,
@@ -35,6 +35,7 @@ import type {
   Table as TableTree,
 } from "@perchjs/core";
 import {
+  Grid,
   Repeater,
   Schema,
   Section,
@@ -114,6 +115,23 @@ class AuthorResource {
 
 PanelResource({ model: "Author", slug: "authors" })(AuthorResource);
 
+/** Rows laid out in a grid, holding rows of their own. */
+class WriterResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name").required(),
+      Repeater.make("articles")
+        .relationship("posts")
+        .schema([
+          Grid.make(2).schema([TextInput.make("title").required()]),
+          Repeater.make("comments").schema([TextInput.make("body")]),
+        ]),
+    ]);
+  }
+}
+
+PanelResource({ model: "Author", slug: "writers" })(WriterResource);
+
 function assets(): {
   directory: string;
   entries: Record<string, string>;
@@ -152,7 +170,7 @@ beforeAll(async () => {
     imports: [
       PanelModule.forRoot({
         path: "/admin",
-        resources: [AuthorResource],
+        resources: [AuthorResource, WriterResource],
         dataAdapter: AppAdapter,
         assets: assets(),
       }),
@@ -172,6 +190,7 @@ afterAll(async () => {
 /** Unique to this file, so the filter below cannot reach another one's rows. */
 const READER = "ada.panel@example.com";
 const WRITER = "grace.panel@example.com";
+const EDITED = "joan.panel@example.com";
 
 /**
  * Every list here is filtered to this file's own rows.
@@ -195,6 +214,7 @@ async function clear(): Promise<void> {
   for (const [model, path, value] of [
     ["Author", "email", READER],
     ["Author", "email", WRITER],
+    ["Author", "email", EDITED],
     ["Country", "name", COUNTRY],
   ] as const) {
     const page = await adapter.findMany({
@@ -296,5 +316,147 @@ withDatabase("the panel over the real adapter", () => {
       "On bugs",
       "On compilers",
     ]);
+  });
+});
+
+withDatabase("a repeater, edited over the real adapter", () => {
+  interface Saved {
+    readonly errors?: unknown;
+    readonly redirect?: string;
+  }
+  let author: string;
+  let first: string;
+  let second: string;
+
+  /** The state the Edit page opens on, which is what a browser sends back. */
+  async function opened(slug: string): Promise<Record<string, unknown>> {
+    const html = await (await fetch(`${url}/admin/${slug}/${author}/edit`)).text();
+    const held = /data-payload="([^"]*)"/.exec(html)?.[1] ?? "{}";
+    const payload = JSON.parse(
+      held
+        .replaceAll("&quot;", '"')
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&"),
+    ) as { state: Record<string, unknown> };
+    return payload.state;
+  }
+
+  async function save(slug: string, state: Record<string, unknown>): Promise<Saved> {
+    const answer = await fetch(`${url}/admin/api/${slug}/${author}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state }),
+    });
+    expect(answer.status).toBe(200);
+    return (await answer.json()) as Saved;
+  }
+
+  async function titles(): Promise<readonly [string, unknown][]> {
+    const { rows } = await adapter.findMany({
+      model: "Post",
+      clauses: [{ path: "authorId", operator: "equals", value: Number(author) }],
+    });
+    return rows.map((row) => [String(row["id"]), row["title"]]);
+  }
+
+  beforeEach(async () => {
+    await clear();
+    const row = await adapter.create("Author", {
+      set: { email: EDITED, name: "Joan" },
+      relations: {
+        posts: {
+          create: [
+            {
+              set: { title: "One" },
+              relations: { comments: { create: [{ set: { body: "Nice" } }] } },
+            },
+            { set: { title: "Two" } },
+          ],
+        },
+      },
+    });
+    author = String(row["id"]);
+    const rows = await titles();
+    [first, second] = [rows[0]?.[0] ?? "", rows[1]?.[0] ?? ""];
+  });
+
+  it.each([
+    ["authors", "posts"],
+    ["writers", "articles"],
+  ])("opens %s on the rows there are", async (slug, path) => {
+    const state = await opened(slug);
+
+    expect(state[path]).toEqual([first, second]);
+    expect(state[`${path}.${first}.title`]).toBe("One");
+    expect(state[`${path}.${second}.title`]).toBe("Two");
+  });
+
+  it.each(["authors", "writers"])(
+    "changes nothing when %s is saved as it was opened",
+    async (slug) => {
+      await save(slug, await opened(slug));
+      await save(slug, await opened(slug));
+
+      expect(await titles()).toEqual([
+        [first, "One"],
+        [second, "Two"],
+      ]);
+    },
+  );
+
+  it("edits, adds and removes rows laid out in a grid", async () => {
+    const state = await opened("writers");
+
+    await save("writers", {
+      ...state,
+      articles: [second, "new"],
+      [`articles.${second}.title`]: "Two, again",
+      "articles.new.title": "Three",
+    });
+
+    const after = await titles();
+    expect(after.map(([, title]) => title)).toEqual(["Two, again", "Three"]);
+    expect(after[0]?.[0]).toBe(second);
+  });
+
+  it("carries the rows a row holds", async () => {
+    const state = await opened("writers");
+    const [comment] = state[`articles.${first}.comments`] as string[];
+    const path = `articles.${first}.comments.${String(comment)}.body`;
+    expect(state[path]).toBe("Nice");
+
+    await save("writers", { ...state, [path]: "Very nice" });
+
+    const { rows } = await adapter.findMany({
+      model: "Comment",
+      clauses: [{ path: "postId", operator: "equals", value: Number(first) }],
+    });
+    expect(rows.map((row) => [String(row["id"]), row["body"]])).toEqual([
+      [comment, "Very nice"],
+    ]);
+  });
+
+  it("keeps the order the rows were added in, whichever was written last", async () => {
+    // PostgreSQL gives back an updated row after the others, unless asked.
+    await adapter.update("Post", Number(first), { set: { title: "One!" } });
+
+    expect((await opened("authors"))["posts"]).toEqual([first, second]);
+  });
+
+  it("opens the form again once a row has a key of its own", async () => {
+    // The page still holds the key it invented. Saved a second time under it,
+    // the row would be deleted and written again.
+    const state = await opened("authors");
+
+    const added = await save("authors", {
+      ...state,
+      posts: [first, second, "new"],
+      "posts.new.title": "Three",
+    });
+    const edited = await save("authors", await opened("authors"));
+
+    expect(added.redirect).toBe(`/admin/authors/${author}/edit`);
+    expect(edited.redirect).toBeUndefined();
   });
 });

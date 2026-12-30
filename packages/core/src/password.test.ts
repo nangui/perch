@@ -44,8 +44,7 @@ describe("opening a form on a row", () => {
   });
 
   it("leaves it out of rows handed over as they were loaded", async () => {
-    // What a hook spreading the row gives back: the relation's own objects,
-    // under the path of the list, where no field's path reaches inside them.
+    // What a hook spreading the row gives back: the relation's own objects.
     const team = Schema.make([
       Repeater.make("teams").schema([
         Repeater.make("users").schema([
@@ -57,7 +56,8 @@ describe("opening a form on a row", () => {
 
     const opened = await resolveSchema(team, state, { operation: "edit" });
 
-    expect(opened.state["teams"]).toEqual([{ id: 3, users: [{ id: 1, name: "Ada" }] }]);
+    expect(opened.state["teams.3.users"]).toEqual(["1"]);
+    expect(JSON.stringify(serialise(opened))).not.toContain("STORED");
   });
 
   it("does not fill the blank from a default", async () => {

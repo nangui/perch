@@ -38,6 +38,7 @@ import { listRecords, resourcePath } from "./records.js";
 import { resolveSchema, serialise } from "@perchjs/core";
 import { includeFor } from "./infolist-plan.js";
 import { fileUrls } from "./file-urls.js";
+import { rowsFor } from "./form-plan.js";
 import { withOptions } from "./relationship-options.js";
 import type { PanelAssets } from "./panel-assets.js";
 import { PANEL_ASSETS, PANEL_SCRIPTS, PANEL_STYLES } from "./panel-assets.js";
@@ -241,7 +242,12 @@ export class PanelPageController {
     const key = recordId(this.#data, model, id);
     if (key === null) throw new NotFoundException();
 
-    const record = await this.#data.findOne(model, key);
+    const schema = this.#registry.formFor(resource);
+    const record = await this.#data.findOne(
+      model,
+      key,
+      rowsFor(this.#data.ir(), model, schema),
+    );
     if (record === null) throw new NotFoundException();
 
     const user = this.#users.resolve(request);
@@ -251,7 +257,7 @@ export class PanelPageController {
 
     return await this.#render({
       resource,
-      schema: this.#registry.formFor(resource),
+      schema,
       request,
       suffix: `${slug}/${id}/edit`,
       operation: "edit",
@@ -368,7 +374,13 @@ export class PanelPageController {
 
     const key = recordId(this.#data, resource.metadata.model, id);
     if (key === null) throw new NotFoundException();
-    const record = await this.#data.findOne(resource.metadata.model, key, {});
+    const page = this.#registry.pageInstance(declared);
+    const { model } = resource.metadata;
+    const record = await this.#data.findOne(
+      model,
+      key,
+      rowsFor(this.#data.ir(), model, page.schema()),
+    );
     if (record === null) throw new NotFoundException();
 
     const user = this.#users.resolve(request);
@@ -376,7 +388,6 @@ export class PanelPageController {
       throw new NotFoundException();
     }
 
-    const page = this.#registry.pageInstance(declared);
     if (!(await mayReach(page.can, user))) throw new NotFoundException();
 
     const metadata = resourcePageMetadata(declared);

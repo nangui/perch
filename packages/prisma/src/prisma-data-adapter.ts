@@ -419,7 +419,8 @@ export class PrismaDataAdapter implements DataAdapter {
     const relations = this.meta(model).relations;
     const map: Record<string, unknown> = {};
     for (const [name, nested] of Object.entries(plan)) {
-      const target = relations.find((one) => one.name === name)?.targetModel;
+      const relation = relations.find((one) => one.name === name);
+      const target = relation?.targetModel;
       // A relation the IR does not carry is the boot's to complain about; here
       // it is loaded plainly rather than filtered against a model nobody found.
       const where = target === undefined ? {} : this.#liveness(target, deleted);
@@ -430,6 +431,11 @@ export class PrismaDataAdapter implements DataAdapter {
 
       const branch = {
         ...(Object.keys(where).length === 0 ? {} : { where }),
+        // PostgreSQL promises no order, and gives an updated row back last: the
+        // rows of a form would change places every time one was saved.
+        ...(target === undefined || relation?.isList !== true
+          ? {}
+          : { orderBy: { [this.meta(target).primaryKey.name]: "asc" } }),
         ...(inner === undefined ? {} : { include: inner }),
       };
       map[name] = Object.keys(branch).length === 0 ? true : branch;

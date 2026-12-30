@@ -223,9 +223,7 @@ export async function resolveSchema(
   // rows from it. Nothing else in the cycle has an order that matters; this one
   // does, and getting it wrong is not subtle: the form shows no rows, so the
   // client sends none, so the save reads that as "delete them all".
-  const given =
-    options.admitted === true ? clientState : withoutStored(root, clientState);
-  const seeded = seedRows(root, given, options);
+  const seeded = seedRows(root, clientState, options);
 
   // With the record, because a repeatable entry's rows come from it rather
   // than from anything a client sent.
@@ -487,14 +485,17 @@ function rowsOf(
   const existing = loadedRows(record, field);
   const create: WriteTree[] = [];
   const update: { id: Id; data: WriteTree }[] = [];
-  const kept = new Set<string>();
+  // The list is the membership, whatever is drawn in the rows it names: a row
+  // with nothing to write, or past the limit the tree stops at, is still there.
+  const listed = result.state[node.path];
+  const kept = new Set(isKeyList(listed) ? listed : []);
 
   // Grouped by the key in the path, which is what the walk put there. The
   // walk flattens the rows — its children are every field of every row — so
   // the grouping happens here or a row with two fields becomes two rows.
   const byRow = new Map<string, ResolvedNode[]>();
   for (const child of node.children) {
-    const key = rowKeyOf(node.path, child.path);
+    const key = rowKeyOf(node, child);
     if (key === undefined) continue;
     const group = byRow.get(key);
     if (group === undefined) byRow.set(key, [child]);
@@ -512,7 +513,6 @@ function rowsOf(
       create.push(data);
       continue;
     }
-    kept.add(key);
     update.push({ id: id as Id, data });
   }
 
@@ -630,12 +630,23 @@ function isEmptyRow(data: WriteTree): boolean {
   return true;
 }
 
-/** `items.r1.label` under `items` is `r1`. */
-function rowKeyOf(parent: string, path: string): string | undefined {
-  if (!path.startsWith(`${parent}.`)) return undefined;
-  const rest = path.slice(parent.length + 1);
-  const dot = rest.indexOf(".");
-  return dot === -1 ? undefined : rest.slice(0, dot);
+/**
+ * Which row a node is in: `items.r1.label` under `items` is `r1`.
+ *
+ * A layout has no path, so it is read off its id, which the walk builds from
+ * the same key: `items/r1/0`.
+ */
+function rowKeyOf(parent: ResolvedNode, child: ResolvedNode): string | undefined {
+  return child.path === ""
+    ? segmentAfter(`${parent.id}/`, child.id, "/")
+    : segmentAfter(`${parent.path}.`, child.path, ".");
+}
+
+function segmentAfter(prefix: string, whole: string, end: string): string | undefined {
+  if (!whole.startsWith(prefix)) return undefined;
+  const rest = whole.slice(prefix.length);
+  const at = rest.indexOf(end);
+  return at === -1 ? undefined : rest.slice(0, at);
 }
 
 /**
@@ -656,7 +667,14 @@ function seedRows(
   clientState: FormState,
   options: ResolveOptions,
 ): FormState {
-  const record = options.record;
+  // State nobody sent is a row itself, as it was loaded or as a hook left it,
+  // so the rows it holds are the ones to open on. A list of keys is not rows,
+  // and says nothing the record does not say better.
+  const given = Object.entries(clientState).filter(([, value]) => !isKeyList(value));
+  const record =
+    options.admitted === true
+      ? options.record
+      : { ...options.record, ...Object.fromEntries(given) };
   if (record === undefined) return clientState;
 
   const seeded: Record<string, unknown> = { ...clientState };
@@ -699,7 +717,7 @@ function seedInto(
     // they removed, and seeding those back would put state on a row the tree
     // builds no node for.
     const sent = seeded[path];
-    const kept = Array.isArray(sent) ? new Set(sent.map(String)) : undefined;
+    const kept = isKeyList(sent) ? new Set(sent) : undefined;
 
     const key = repeater.state.rowKey ?? DEFAULT_ROW_KEY;
     const keys: string[] = [];
@@ -723,41 +741,12 @@ function seedInto(
   }
 }
 
+/** A repeater's own value, rather than the rows it is about to be made from. */
+function isKeyList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((one) => typeof one === "string");
+}
+
 /** The repeaters at one level: a layout is transparent, a repeater is the end. */
-/**
- * A row without what its withheld fields hold, at any depth.
- *
- * A relation arrives as a list of rows under one path, and no path the tree
- * knows reaches inside it: the list would go out whole.
- */
-function withoutStored(schema: Component, row: Row): Row {
-  const names = new Set(
-    fieldsIn(schema)
-      .filter((field) => field.withholdsStored)
-      .map((field) => field.name),
-  );
-  const cut = Object.fromEntries(
-    Object.entries(row).filter(([name]) => !names.has(name)),
-  );
-  for (const repeater of repeatersIn(schema)) {
-    const rows = cut[repeater.name];
-    if (!Array.isArray(rows)) continue;
-    cut[repeater.name] = rows.map((one: unknown) =>
-      typeof one === "object" && one !== null
-        ? withoutStored(repeater, one as Row)
-        : one,
-    );
-  }
-  return cut;
-}
-
-/** This level's fields: a repeater's own are its rows', and stop there. */
-function fieldsIn(component: Component): readonly Field[] {
-  return component.children.flatMap((child) =>
-    child instanceof Field ? [child] : fieldsIn(child),
-  );
-}
-
 function repeatersIn(component: Component): readonly Repeater[] {
   return component.children.flatMap((child) =>
     child instanceof Repeater ? [child] : repeatersIn(child),

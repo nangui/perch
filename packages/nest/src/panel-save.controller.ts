@@ -28,6 +28,7 @@ import type {
   Row,
   Schema,
   SchemaPayload,
+  WriteTree,
 } from "@perchjs/core";
 import type { DehydratedWrite } from "@perchjs/core";
 import { dehydrate, serialise } from "@perchjs/core";
@@ -40,6 +41,7 @@ import type { CellWriteResponse } from "./cell-write.js";
 import { writeCell } from "./cell-write.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
+import { rowsFor } from "./form-plan.js";
 import { readState } from "./form-body.js";
 import { withOptions } from "./relationship-options.js";
 import type { IncomingUrl } from "./panel-root.js";
@@ -189,21 +191,21 @@ export class PanelSaveController {
     @Param("resource") slug: string,
     @Param("id") id: string,
     @Body() body: unknown,
-    @Req() request: unknown,
+    @Req() request: IncomingUrl,
   ): Promise<SaveResponse> {
     const { resource, data, user } = this.#context(slug, request);
     const model = resource.metadata.model;
 
     const key = recordId(data, model, id);
     if (key === null) throw new NotFoundException();
-    const record = await data.findOne(model, key);
+    const form = this.#registry.formFor(resource);
+    const record = await data.findOne(model, key, rowsFor(data.ir(), model, form));
     if (record === null) throw new NotFoundException();
 
     if ((await authorize(resource.instance.can, "edit", user, record)) !== "allowed") {
       throw new NotFoundException();
     }
 
-    const form = this.#registry.formFor(resource);
     const written = await this.#write(resource, form, body, user, record);
     if ("refused" in written) return written.refused;
 
@@ -228,8 +230,16 @@ export class PanelSaveController {
     await dropReplaced(committed, this.#disks);
     await announce(resource, "afterSave", updated);
 
+    // A row added to a repeater has a key now, and the page holds the one it
+    // invented: under that, the next save would delete the row and write it
+    // again. So the form is opened again, on what was written.
+    const again = addsRows(write)
+      ? resourcePath(rootOf(request, `api/${slug}/${id}`), `${slug}/${id}/edit`)
+      : undefined;
+
     return {
       record: identity(data, model, updated),
+      ...(again === undefined ? {} : { redirect: again }),
       notification: saved(resource, "saved"),
     };
   }
@@ -325,6 +335,15 @@ export class PanelSaveController {
  */
 function identity(data: DataAdapter, model: string, row: Row): Row {
   return projectOne(row, new Set([data.meta(model).primaryKey.name]));
+}
+
+/** Whether a write creates a row under the one it is about, at any depth. */
+function addsRows(write: WriteTree): boolean {
+  return Object.values(write.relations ?? {}).some(
+    (one) =>
+      (one.create ?? []).length > 0 ||
+      (one.update ?? []).some(({ data }) => addsRows(data)),
+  );
 }
 
 /** What a save says when it worked. Named after the resource, not the model. */

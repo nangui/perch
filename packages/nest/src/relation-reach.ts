@@ -11,9 +11,10 @@
  * that stopped narrowing.
  */
 import { NotFoundException } from "@nestjs/common";
-import type { DataAdapter, Id, Row } from "@perchjs/core";
+import type { DataAdapter, Id, Row, Schema } from "@perchjs/core";
 import type { Permission } from "./authorization.js";
 import { authorize } from "./authorization.js";
+import { rowsFor } from "./form-plan.js";
 import { recordId } from "./record-id.js";
 import type { RelationManager } from "./relation-manager.js";
 import type { RelationScope } from "./relation-scope.js";
@@ -98,17 +99,25 @@ export async function reachManager(request: {
  * somebody else's child is a matter of typing their id into the address. Here
  * rather than in one caller, because reading a form, taking its round trips and
  * writing it are three doors onto the same row.
+ *
+ * With the form that is about to be filled from it, where there is one: its
+ * repeaters need the rows they edit.
  */
 export async function childOf(
   data: DataAdapter,
   scope: RelationScope,
   owner: unknown,
   childId: string,
+  form?: Schema,
 ): Promise<{ readonly row: Row; readonly key: Id }> {
   const key = recordId(data, scope.model, childId);
   if (key === null) throw new NotFoundException();
 
-  const row = await data.findOne(scope.model, key);
+  const row = await data.findOne(
+    scope.model,
+    key,
+    rowsFor(data.ir(), scope.model, form),
+  );
   if (row === null) throw new NotFoundException();
   // Reaching one child is what an edit or a row action does, and the boot
   // refuses both on a manager over a join — there is no column to narrow a

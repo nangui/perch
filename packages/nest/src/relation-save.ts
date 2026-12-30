@@ -54,7 +54,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   const found =
     request.childId === undefined
       ? null
-      : await childOf(data, scope, owner, request.childId);
+      : await childOf(data, scope, owner, request.childId, form);
   const record = found?.row ?? null;
   const operation = record === null ? "create" : "edit";
 
@@ -170,7 +170,7 @@ export async function childForm(request: {
   const record =
     request.childId === undefined
       ? null
-      : (await childOf(data, scope, owner, request.childId)).row;
+      : (await childOf(data, scope, owner, request.childId, form)).row;
 
   // Resolved, never admitted. Admission is the boundary client state crosses,
   // and it drops what a read-only or invisible field carries — which is right

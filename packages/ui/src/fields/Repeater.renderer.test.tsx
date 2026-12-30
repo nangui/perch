@@ -8,7 +8,7 @@
  * into rows and writing the one value that says which rows there are.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { SchemaPayload } from "@perchjs/core";
+import type { SchemaNode, SchemaPayload } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerBuiltInComponents } from "../renderers.js";
 import { resetRegistry } from "../registry.js";
@@ -66,6 +66,25 @@ function draw(
   return onChange;
 }
 
+/** The same, with the row's own nodes given rather than two fields each. */
+function drawNodes(
+  keys: readonly string[],
+  children: readonly SchemaNode[],
+  state: Record<string, unknown>,
+  errors: Record<string, string> = {},
+): ReturnType<typeof render> {
+  const payload: SchemaPayload = {
+    schema: {
+      id: "0",
+      type: "Schema",
+      children: [{ id: "items", type: "Repeater", path: "items", children }],
+    },
+    state: { items: [...keys], ...state },
+    errors,
+  };
+  return render(<SchemaRenderer payload={payload} onChange={vi.fn()} />);
+}
+
 describe("the rows a payload describes", () => {
   it("groups a row's fields together rather than listing them flat", () => {
     draw(["r1", "r2"], {
@@ -95,6 +114,40 @@ describe("the rows a payload describes", () => {
     draw([]);
 
     expect(screen.queryByLabelText("Label")).toBeNull();
+  });
+});
+
+describe("a row whose fields sit in a layout", () => {
+  const laidOut = (key: string): SchemaNode => ({
+    id: `items/${key}/0`,
+    type: "Grid",
+    children: [field(key, "label", "Label"), field(key, "note", "Note")],
+  });
+
+  it("draws them, in the row they belong to", () => {
+    drawNodes(["r2", "r1"], [laidOut("r1"), laidOut("r2")], {
+      "items.r1.label": "First",
+      "items.r2.label": "Second",
+    });
+
+    const labels = screen.getAllByLabelText("Label");
+    expect(labels.map((one) => (one as HTMLInputElement).value)).toEqual([
+      "Second",
+      "First",
+    ]);
+  });
+
+  it("reads what is typed in them, and what was refused", () => {
+    const { container } = drawNodes(
+      ["r1"],
+      [laidOut("r1")],
+      { "items.r1.label": "First" },
+      { "items.r1.note": "Too short." },
+    );
+
+    const row = container.querySelector(".perch-repeater__item");
+    expect(row?.getAttribute("data-pending")).toBe("false");
+    expect(row?.getAttribute("data-invalid")).toBe("true");
   });
 });
 

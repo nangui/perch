@@ -1541,7 +1541,7 @@ function RepeaterRenderer({
 
   const rows = new Map<string, SchemaNode[]>();
   for (const child of node.children ?? []) {
-    const key = rowKeyOf(path, child.path);
+    const key = rowKeyOf(node, child);
     if (key === undefined) continue;
     const group = rows.get(key);
     if (group === undefined) rows.set(key, [child]);
@@ -1620,7 +1620,7 @@ function firstError(
   fields: readonly SchemaNode[] | undefined,
   errorAt: (path: string) => string | undefined,
 ): string | undefined {
-  for (const node of fields ?? []) {
+  for (const node of fieldsIn(fields)) {
     const said = node.path === undefined ? undefined : errorAt(node.path);
     if (said !== undefined) return said;
   }
@@ -1632,7 +1632,7 @@ function isBlankRow(
   fields: readonly SchemaNode[] | undefined,
   valueAt: (path: string) => unknown,
 ): boolean {
-  return (fields ?? []).every((node) => {
+  return fieldsIn(fields).every((node) => {
     const held = node.path === undefined ? undefined : valueAt(node.path);
     return held === undefined || held === null || held === "";
   });
@@ -1642,16 +1642,30 @@ function isKey(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
 
-/** `items.r1.label` under `items` is `r1`. */
-function rowKeyOf(
-  parent: string | undefined,
-  path: string | undefined,
-): string | undefined {
-  if (parent === undefined || path === undefined) return undefined;
-  if (!path.startsWith(`${parent}.`)) return undefined;
-  const rest = path.slice(parent.length + 1);
-  const dot = rest.indexOf(".");
-  return dot === -1 ? undefined : rest.slice(0, dot);
+/** The fields of a row, out of whatever layouts they were put in. */
+function fieldsIn(nodes: readonly SchemaNode[] | undefined): readonly SchemaNode[] {
+  return (nodes ?? []).flatMap((node) =>
+    node.path === undefined ? fieldsIn(node.children) : [node],
+  );
+}
+
+/**
+ * Which row a node is in: `items.r1.label` under `items` is `r1`.
+ *
+ * A layout has no path, so it is read off its id, which carries the same key:
+ * `items/r1/0`.
+ */
+function rowKeyOf(parent: SchemaNode, child: SchemaNode): string | undefined {
+  return child.path === undefined
+    ? segmentAfter(`${parent.id}/`, child.id, "/")
+    : segmentAfter(`${parent.path ?? ""}.`, child.path, ".");
+}
+
+function segmentAfter(prefix: string, whole: string, end: string): string | undefined {
+  if (!whole.startsWith(prefix)) return undefined;
+  const rest = whole.slice(prefix.length);
+  const at = rest.indexOf(end);
+  return at === -1 ? undefined : rest.slice(0, at);
 }
 
 /**
