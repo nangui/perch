@@ -404,7 +404,12 @@ function offered(
       const own = forms.get(one.name);
       return own?.tree === undefined
         ? one
-        : { ...one, schema: own.tree, state: own.state ?? {} };
+        : {
+            ...one,
+            schema: own.tree,
+            state: own.state ?? {},
+            ...(own.clauses === undefined ? {} : { narrows: true as const }),
+          };
     }),
   };
 }

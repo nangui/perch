@@ -32,6 +32,7 @@ import {
   DateRangeFilter,
   NumberRangeFilter,
   ReplicateAction,
+  SchemaFilter,
   TextEntry,
   ViewAction,
   TernaryFilter,
@@ -561,6 +562,65 @@ describe("asking to see what was removed", () => {
     const columns = body["columns"] as { filters: { type: string }[] };
 
     expect(columns.filters.map((one) => one.type)).toEqual(["TrashedFilter"]);
+  });
+});
+
+describe("a filter with a form of its own", () => {
+  @PanelResource({ model: "Post", slug: "formed" })
+  class FormedResource {
+    form(): Schema {
+      return Schema.make([TextInput.make("title")]);
+    }
+    table(): Table {
+      return Table.make()
+        .columns([TextColumn.make("title")])
+        .filters([
+          SchemaFilter.make("named")
+            .schema([TextInput.make("term"), TextInput.make("how").default("contains")])
+            .query(({ get }) => {
+              const term = get("term");
+              return typeof term === "string" && term !== ""
+                ? [{ path: "title", operator: "contains" as const, value: term }]
+                : [];
+            }),
+        ]);
+    }
+  }
+
+  const drawn = async (query: string): Promise<Record<string, unknown>> => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        PanelModule.forRoot({
+          path: "/admin",
+          resources: [FormedResource],
+          dataAdapter: MemoryAdapter,
+          assets: assets(),
+        }),
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    await app.listen(0);
+    const response = await fetch(
+      `${await app.getUrl()}/admin/api/formed/records${query}`,
+    );
+    const body = (await response.json()) as {
+      columns: { filters: Record<string, unknown>[] };
+    };
+    await app.close();
+    return body.columns.filters[0] ?? {};
+  };
+
+  it("says when it narrows the rows", async () => {
+    expect(await drawn("?filter.named.term=ada")).toMatchObject({ narrows: true });
+  });
+
+  it("does not say so over a default that asked for nothing", async () => {
+    // Its fields settle on their defaults whether or not anybody used them, so
+    // holding a value is not the same as being at work.
+    const filter = await drawn("");
+
+    expect(filter["state"]).toMatchObject({ how: "contains" });
+    expect(filter).not.toHaveProperty("narrows");
   });
 });
 

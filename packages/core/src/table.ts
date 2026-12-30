@@ -165,6 +165,13 @@ export interface FilterNode {
   readonly schema?: SchemaNode;
   /** What its fields hold, as the server settled them. */
   readonly state?: Readonly<Record<string, unknown>>;
+  /**
+   * That a filter with a form of its own has a hand in which rows are here.
+   *
+   * Its fields hold their defaults before anybody touches them, so `state` does
+   * not say it, and what its query asked for is known to the server alone.
+   */
+  readonly narrows?: true;
 }
 
 /** What a row action looks like on the wire. */
