@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const STYLES = readFileSync(new URL("./panda.css", import.meta.url), "utf8");
+const STYLES = readFileSync(new URL("./atlas.css", import.meta.url), "utf8");
 
 /** Every rule the wide condition holds, by selector. */
 function wide(selector: string): string {

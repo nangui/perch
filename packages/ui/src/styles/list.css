@@ -1,0 +1,479 @@
+/**
+ * The list page: its header, the filters, the bulk strip, the table's card and the
+ * pager, with the relation manager that reuses them.
+ */
+@layer components {
+  /* The shell's main already holds the page off the edges, and a list
+     padding itself inside it as well put its content 24px further in than
+     every other page's, so the table jumped sideways on the way from the
+     dashboard to a list. One gutter, the shell's, at every width. */
+  .perch-list {
+    @apply flex-1 min-w-0;
+  }
+
+  .perch-list__header {
+    /* The space under every page's title, so what follows a list's starts
+       where a dashboard's cards and a form's first field do. */
+    @apply flex gap-(--perch-space-5) items-baseline justify-between
+      mb-(--perch-space-8);
+  }
+
+  .perch-list__actions {
+    @apply flex gap-(--perch-space-4);
+  }
+
+  /* A heading's own margin is the browser's, and nothing asked for it.
+     Wide, the space above a page's title, so a list's title sits where the
+     dashboard's and a form's do; on a phone, none, the gutter is the
+     spacing there. Below it the header's own margin. */
+  .perch-list__title {
+    @apply text-2xl text-content;
+    margin: var(--perch-space-4) 0 0;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  @variant narrow {
+    .perch-list__title {
+      @apply m-0;
+    }
+  }
+
+  /* The count at the start of the bar under the table, and everything that
+     changes it pushed to the far end. */
+  .perch-list__total {
+    @apply text-sm text-content-muted;
+    margin: 0 auto 0 0;
+  }
+
+  /* The menu sits beside whatever the header already offered. */
+  .perch-list__tools {
+    @apply flex items-center gap-(--perch-space-3) ml-auto;
+  }
+
+  /**
+   * The search sits above the table, not in its header: it acts on the whole
+   * result set rather than on a column.
+   *
+   * A grid rather than a wrapping row, and not as a matter of taste. In a
+   * wrapping row every item on a line takes that line's height, so one tall
+   * filter — a schema filter is a whole fieldset — pushed every short one
+   * beside it to the bottom of a 250px line. The bar took a third of the page
+   * to hold eight boxes, with the short ones adrift in it. Each filter gets a
+   * cell of its own and sits at the top of it, so a tall one grows downward
+   * without moving anything else.
+   */
+  .perch-list__search {
+    /* On the page rather than in a card: the controls carry their own frames,
+       and a card round them competed with the one holding the rows. */
+    @apply grid mb-(--perch-space-7);
+    /* Ten rem and not eleven, so that a search, a choice, a range and one more
+       leave Apply a cell on their own line at a laptop's width. */
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    align-items: start;
+    gap: var(--perch-space-6) var(--perch-space-5);
+  }
+
+  /* Apply in the next cell after the last filter, on the line of the
+     controls it confirms. A row of its own left a band of empty panel under
+     two boxes and a button stranded at the far end of it. Against the foot
+     of its cell, where a box sits under its name, and only as wide as its
+     word. On a phone, where every filter is a line, it is a line too. */
+  .perch-list__search > button[type="submit"] {
+    align-self: end;
+    justify-self: start;
+  }
+
+  @variant narrow {
+    .perch-list__search > button[type="submit"] {
+      @apply justify-self-stretch;
+    }
+  }
+
+  /* A field is taller than a button everywhere else in the panel, because a
+     button is not a field. Side by side in one form they have to agree, and
+     the button is the one that cannot grow: its size is a pointer target. */
+  .perch-list__search .perch-control {
+    @apply h-(--perch-control-height-sm);
+  }
+
+  .perch-list__search .perch-button {
+    @apply h-(--perch-control-height-sm);
+  }
+
+  /**
+   * A filter carrying a schema is several controls, so it is given the room
+   * of two — and the whole width where there is only room for one.
+   *
+   * Its controls side by side rather than stacked: a schema renders in one
+   * column by default, which is right in a form and wrong in a filter bar.
+   * Two boxes one above the other made the fieldset 250px tall and every row
+   * of the bar as tall as it.
+   *
+   * The two widths below are a hundredth of a rem apart and therefore never
+   * both apply, which is what keeps the row layout and the narrow stacking
+   * from fighting. That used to rest on which was written later in one file
+   * as well; it does not any more, and it never needed to.
+   */
+  .perch-list__form {
+    /* A fieldset's own padding is a browser default meant for a page-sized
+       form, and inside a filter bar it left a hand's width of nothing under
+       the controls — which made the whole row of the grid as tall as the gap. */
+    @apply m-0 rounded-md;
+    grid-column: span 2;
+    padding: 0 var(--perch-space-4) var(--perch-space-4);
+    border: 1px solid var(--perch-border);
+  }
+
+  @variant narrow {
+    .perch-list__form {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @variant wide {
+    .perch-list__form .perch-layout__body {
+      @apply gap-(--perch-space-4);
+      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    }
+  }
+
+  /* Between the filters and the rows, where the reader's eye already is after
+     ticking something. Not a floating bar: it must not cover a row. */
+  .perch-list__bulk {
+    @apply flex flex-wrap items-center gap-(--perch-space-5) mb-(--perch-space-6)
+      px-(--perch-space-6) py-(--perch-space-5) bg-accent-surface rounded-lg;
+    border: 1px solid var(--perch-accent-border);
+  }
+
+  .perch-list__bulk-count {
+    @apply m-0 mr-auto text-control text-content;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-list__bulk-group {
+    @apply relative;
+  }
+
+  .perch-list__bulk-group > summary {
+    @apply inline-flex items-center gap-(--perch-space-2) cursor-pointer;
+    list-style: none;
+  }
+
+  .perch-list__bulk-group > summary::-webkit-details-marker {
+    @apply hidden;
+  }
+
+  .perch-list__bulk-menu {
+    /* Anchored to its right edge, because the bar puts its buttons on the
+       right and a menu opening rightward from one of them runs off the
+       window — measured at 1280 wide, 25px past it. */
+    @apply absolute z-20 right-0 flex flex-col items-stretch min-w-[10rem]
+      p-(--perch-space-2) gap-(--perch-space-1) bg-surface rounded-md;
+    bottom: calc(100% + var(--perch-space-2));
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+  }
+
+  /**
+   * Its own card rather than a lid on the table's. Seaming the two meant a
+   * rule that only holds while nothing comes between them — and something
+   * does: the failure line is rendered right there, between the filters and
+   * the rows, whenever a round trip fails.
+   */
+  .perch-list__table {
+    @apply overflow-x-auto bg-surface rounded-lg;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-panel);
+  }
+
+  /* Each row is a card of its own there, and this was a frame round them. */
+  @variant narrow {
+    .perch-list__table {
+      @apply rounded-none;
+      background: none;
+      border: 0;
+      box-shadow: none;
+    }
+  }
+
+  .perch-list__failure {
+    @apply mb-(--perch-space-5) text-danger-content;
+  }
+
+  /* Each control under its own name. A row of boxes all reading "Any" is
+     three identical controls to anybody reading the page by eye. */
+  .perch-list__narrow {
+    @apply flex flex-col gap-(--perch-space-2);
+  }
+
+  /* The same treatment a field's label gets, because it is the same thing:
+     the name of the control under it. */
+  .perch-list__narrow-name {
+    @apply text-content-secondary text-sm;
+    font-weight: 500;
+  }
+
+  /**
+   * Two dates under one name, laid along the row rather than stacked, so the
+   * pair reads as one control and the bar keeps its height.
+   *
+   * Two cells of the bar, for the reason the schema filter takes two: the bar
+   * hands every filter one cell sized for one control, and this holds two
+   * with a dash between. Sharing one cell left each box at about 79px, under
+   * what a native date control needs — so the browser clipped it, taking the
+   * calendar button off the end and leaving no way to open the picker by
+   * clicking.
+   *
+   * Room to sit at their own width, not to be stretched across. The trailing
+   * `1fr` is what keeps them their own size: with a track to take the free
+   * space, the three that hold something size to what they hold.
+   */
+  .perch-list__range {
+    /* Both are the browser's, two pixels each, off the line of every other. */
+    @apply grid items-center gap-(--perch-space-2) min-w-0 m-0 p-0;
+    grid-column: span 2;
+    grid-template-areas: "name name name name" "from dash to .";
+    grid-template-columns: auto auto auto 1fr;
+    border: 0;
+  }
+
+  @variant narrow {
+    .perch-list__range {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .perch-list__range > .perch-list__narrow-name {
+    @apply p-0;
+    grid-area: name;
+  }
+
+  .perch-list__range-end {
+    @apply block min-w-0;
+  }
+
+  .perch-list__range-end:first-of-type {
+    grid-area: from;
+  }
+
+  .perch-list__range-end:last-of-type {
+    grid-area: to;
+  }
+
+  .perch-list__range-end > .perch-control {
+    @apply w-full;
+  }
+
+  .perch-list__range-to {
+    @apply text-content-muted;
+    grid-area: dash;
+  }
+
+  /* The count, the page size and the pager on one line: they are the same
+     question asked three ways, and a reader looking for one finds the
+     others. */
+  .perch-list__foot {
+    @apply flex items-center flex-wrap mt-(--perch-space-4);
+    gap: var(--perch-space-4) var(--perch-space-6);
+  }
+
+  .perch-list__size {
+    @apply inline-flex items-center gap-(--perch-space-2) text-sm text-content-muted;
+  }
+
+  /* Turning a page is a button, not a link: it replaces the rows in place rather
+     than going anywhere the browser knows about. */
+
+  /* On a phone the pair cannot share the count's line and wraps under it;
+     there it takes the whole line, halved, rather than huddling at its
+     start. */
+  .perch-pagination {
+    @apply flex gap-(--perch-space-2);
+  }
+
+  @variant narrow {
+    .perch-pagination {
+      flex-basis: 100%;
+    }
+
+    .perch-pagination > * {
+      @apply flex-1;
+    }
+  }
+
+  /* The rows a record could be joined to, offered one per line. Buttons rather
+     than a list with a control beside each: the whole line is the target, which
+     is what people aim at. */
+  .perch-attach {
+    @apply m-0 p-0 flex flex-col gap-(--perch-space-1) max-h-[60vh] overflow-y-auto;
+    list-style: none;
+  }
+
+  .perch-attach__row {
+    @apply w-full text-left p-(--perch-space-2) rounded-md bg-surface text-content
+      cursor-pointer;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-attach__row:hover {
+    @apply border-accent-border bg-surface-muted;
+  }
+
+  .perch-attach__row:focus-visible {
+    outline: 2px solid var(--perch-accent);
+    outline-offset: 2px;
+  }
+
+  /* Which columns a reader keeps: a button that opens a menu of the columns
+     that may be taken off, each one checked while it is shown. */
+  .perch-columns__button {
+    @apply inline-flex items-center gap-(--perch-space-3) h-(--perch-control-height)
+      px-(--perch-space-4) py-0 rounded-md bg-surface text-content cursor-pointer;
+    border: 1px solid var(--perch-border);
+    font: inherit;
+    font-size: var(--perch-text-sm);
+  }
+
+  .perch-columns__button:hover,
+  .perch-columns__button[data-state="open"] {
+    @apply border-accent-border;
+  }
+
+  .perch-columns__chevron {
+    @apply inline-flex text-content-muted;
+  }
+
+  /* Over the table rather than pushing it down: a menu that moved the rows would
+     move the one the reader was reading. Drawn as a row's menu is. */
+  .perch-columns__menu {
+    @apply z-20 flex flex-col items-stretch min-w-[12rem] p-(--perch-space-2)
+      gap-(--perch-space-1) bg-surface rounded-md;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  /* The ground is where the keyboard is, as in a row's menu, so the floor's
+     ring is quieted rather than drawn round it as well. */
+  .perch-columns__menu .perch-columns__item {
+    @apply flex items-center gap-(--perch-space-3) px-(--perch-space-4)
+      py-(--perch-space-3) rounded-sm text-content text-sm cursor-pointer select-none;
+    box-shadow: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-columns__menu .perch-columns__item[data-highlighted] {
+    @apply bg-surface-muted;
+  }
+
+  /* A fixed width whether ticked or not, so the names stay in one column. */
+  .perch-columns__check {
+    @apply w-[12px] flex-none text-accent;
+  }
+
+  /* A reading, in the shape of a control: it sits in a column of fields and the
+     eye reads that column as a column. Not a control, so nothing here suggests
+     there is something to do to it. */
+
+  /* ------------------------------------------------------------------- tabs */
+
+  .perch-relations__head .perch-tabs__list {
+    border-bottom: 0;
+  }
+
+  /* -------------------------------------------------------------- relations */
+
+  /*
+   * The managers under a form. Separated from it by a rule rather than a gap:
+   * what is above is the record, what is below is what hangs off it, and the two
+   * are edited by different requests.
+   */
+  .perch-relations {
+    @apply mt-(--perch-space-6) pt-(--perch-space-5);
+    border-top: 1px solid var(--perch-border);
+  }
+
+  /* The strip and the add button on one line, the button pushed to the end. */
+  .perch-relations__head {
+    @apply flex items-end justify-between gap-(--perch-space-4);
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-relations__body {
+    @apply pt-(--perch-space-4);
+  }
+
+  /* Already inside a page, so it brings no page padding of its own. */
+  .perch-relations .perch-list {
+    @apply p-0;
+  }
+
+  .perch-relations__waiting,
+  .perch-relations__failed {
+    @apply m-0 px-0 py-(--perch-space-4) text-content-secondary text-control;
+  }
+
+  .perch-relations__failed {
+    @apply text-danger;
+  }
+
+  /* Every native control the panel draws, given the one look the rest has.
+     The select left is a table cell's: a filter and the page size open the
+     Radix list a form's field does, because the platform's menu is drawn
+     where no stylesheet reaches. A cell stays native, because a Radix select
+     is a component with state and context, and a cell is a render function. */
+
+  /* A control that already carries its own frame is left alone. A select filter
+     is one: it carries the class, so the control's own rules frame it, size it
+     and grey it out, and this rule would undo all three. */
+  .perch-list__search select:not(.perch-control),
+  .perch-list__search
+    input:not([type="checkbox"]):not([type="radio"]):not(.perch-control):not(
+      .perch-control__input
+    ),
+  .perch-table__cell select {
+    @apply h-(--perch-control-height) px-(--perch-space-5) py-0 rounded-md bg-surface
+      text-content font-sans text-control;
+    border: 1px solid var(--perch-border-strong);
+  }
+
+  .perch-list__search select:not(.perch-control):hover,
+  .perch-table__cell select:hover {
+    @apply border-border-hover;
+  }
+
+  /* The same ring every other control answers focus with. A browser's own outline
+     is a different shape on every platform, which is the inconsistency this rule
+     exists to remove. */
+  .perch-list__search select:not(.perch-control):focus-visible,
+  .perch-list__search
+    input:not(.perch-control):not(.perch-control__input):focus-visible,
+  .perch-table__cell select:focus-visible {
+    @apply border-accent;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  /* A select may hold nothing but options, so the mark that says it opens a
+     list sits over a wrapper rather than inside the control. */
+  .perch-picker {
+    @apply relative inline-flex items-center min-w-0;
+  }
+
+  .perch-picker > select {
+    @apply appearance-none w-full pr-(--perch-space-8);
+  }
+
+  .perch-picker > svg {
+    /* The control underneath takes the click: the mark is decoration, and a
+       reader aiming at it means to open the list. */
+    /* Named, not inherited: a mark inherits from its wrapper rather than from the
+       control beside it, which gave one shape three weights on one screen. */
+    @apply absolute right-(--perch-space-4) pointer-events-none text-content-muted;
+  }
+}

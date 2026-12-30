@@ -20,16 +20,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** Both sheets, while the stylesheet is being moved a surface at a time. */
-const STYLES = ["panda.css", "styles.css"]
+/** The compiled sheet and the door it is served through. */
+const STYLES = ["atlas.css", "styles.css"]
   .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"))
   .join("\n");
 
 /**
  * The body of a rule, wherever it is declared.
  *
- * Leading space allowed on both braces: a generated rule sits inside a cascade
- * layer and is therefore indented, where a hand-written one is not.
+ * Leading space allowed on both braces: a rule sits inside a cascade layer
+ * and is therefore indented.
  */
 function ruleFor(selector: string): string | undefined {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

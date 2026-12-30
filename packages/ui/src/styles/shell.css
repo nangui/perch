@@ -1,0 +1,364 @@
+/**
+ * The frame round every page: the bar, the menu, the trail and the title.
+ */
+@layer components {
+  .perch-page__title {
+    @apply text-2xl text-content text-balance;
+    margin: var(--perch-space-4) 0 var(--perch-space-8);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /**
+   * The bar across the top, and who is signed in.
+   *
+   * Drawn only when something is in it — the component decides that, not this
+   * file, because an empty bar that is merely invisible still takes its space.
+   */
+  .perch-topbar {
+    @apply flex items-center gap-(--perch-space-3) px-(--perch-space-5)
+      py-(--perch-space-2) bg-surface;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  /* A height of its own, because the menu starts where it ends. */
+  @variant wide {
+    .perch-topbar {
+      @apply sticky top-0 z-15;
+      height: var(--perch-topbar-height, 56px);
+    }
+
+    .perch-topbar + .perch-shell__body > .perch-nav {
+      top: var(--perch-topbar-height, 56px);
+      height: calc(100dvh - var(--perch-topbar-height, 56px));
+    }
+  }
+
+  /* What the keyboard reaches is scrolled to under the bar, not behind it. */
+  @variant wide {
+    html:has(.perch-topbar) {
+      scroll-padding-top: calc(var(--perch-topbar-height, 56px) + var(--perch-space-7));
+    }
+  }
+
+  .perch-topbar__end {
+    /* Pushed to the far end, which is where a reader looks for their own name. */
+    @apply flex items-center gap-(--perch-space-3) ml-auto;
+  }
+
+  /**
+   * The pages one record has.
+   *
+   * A row of links under the heading, above whatever the page is showing. Not
+   * tabs: these are addresses, and a control that looks like it holds state and
+   * does not is worse than a plain link.
+   */
+  .perch-record-pages {
+    @apply mb-(--perch-space-5);
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-record-pages__list {
+    /* Narrow windows scroll the strip rather than wrapping it: a second row of
+       links under the first reads as a second kind of thing. */
+    @apply flex gap-(--perch-space-1) m-0 p-0 overflow-x-auto;
+    list-style: none;
+  }
+
+  .perch-record-pages__link {
+    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-3)
+      py-(--perch-space-2) mb-[-1px] text-content-subtle whitespace-nowrap;
+    /* On the border the strip draws, so the current page joins the page below
+       it rather than sitting on a line that crosses under it. */
+    border-bottom: 2px solid transparent;
+    text-decoration: none;
+  }
+
+  .perch-record-pages__link:hover {
+    @apply text-content;
+  }
+
+  .perch-record-pages__link[aria-current="page"] {
+    @apply text-content;
+    border-bottom-color: var(--perch-accent);
+    font-weight: 500;
+  }
+
+  .perch-record-pages__icon {
+    @apply flex-none;
+  }
+
+  .perch-shell__main > .perch-breadcrumb {
+    /* The page supplies the margin there. Left alone the trail was indented
+       past the cards it sits above. */
+    @apply p-0;
+  }
+
+  .perch-breadcrumb {
+    padding: var(--perch-space-5) var(--perch-space-7) 0;
+  }
+
+  .perch-breadcrumb__list {
+    @apply flex gap-(--perch-space-4) m-0 p-0 text-sm text-content-muted;
+    list-style: none;
+  }
+
+  .perch-breadcrumb__list li + li::before {
+    @apply mr-(--perch-space-4);
+    content: "/";
+  }
+
+  .perch-breadcrumb__link {
+    @apply text-accent;
+    text-decoration: none;
+  }
+
+  .perch-breadcrumb__link:hover {
+    text-decoration: underline;
+  }
+
+  .perch-shell {
+    /* A column now, the bar across the top spanning the navigation as well as
+       the page. Laid out as a row, it became a third column beside them. */
+    @apply flex flex-col min-h-[100vh];
+  }
+
+  /* Stacked below the width where a row stops being a row. The navigation
+     holds a fixed fifteen rems, which on a phone is most of the page —
+     measured at 390px, the form was left 134 and a field 22. It becomes a
+     strip above the content instead: it is a short list of links, and a
+     list reads across as readily as down.
+
+     Written after what it undoes: the two weigh the same, so order decides. */
+  @variant narrow {
+    .perch-shell {
+      @apply block;
+    }
+  }
+
+  .perch-shell__body {
+    /* Stretch, not flex-start: the nav is a column of the page, and left to its
+       content height it stopped under the last link with the page ground showing
+       through beneath it. */
+    @apply flex items-stretch flex-1 min-w-0;
+  }
+
+  /* The row the navigation and the page share, and the one the stacking
+     has to undo. Stacking `.perch-shell` alone did nothing once the
+     topbar moved the two into this element: on a phone the navigation
+     stayed a column beside the page, as wide as its longest link. */
+  @variant narrow {
+    .perch-shell__body {
+      @apply block;
+    }
+  }
+
+  .perch-shell__main {
+    @apply flex-1 min-w-0;
+    padding: var(--perch-space-8) var(--perch-space-9) var(--perch-space-10);
+  }
+
+  /* The 16px a phone's own apps keep from the edge, on every side but the
+     foot, which leaves room to scroll the last row clear of the thumb. */
+  @variant narrow {
+    .perch-shell__main {
+      padding: var(--perch-space-7) var(--perch-space-7) var(--perch-space-10);
+    }
+  }
+
+  .perch-nav {
+    @apply flex-none w-[15rem] px-(--perch-space-6) py-(--perch-space-8) bg-surface;
+    /* Against the page ground, `border-subtle` was the same value as the ground
+       itself: an edge nobody could see. */
+    border-right: 1px solid var(--perch-border);
+  }
+
+  @variant narrow {
+    .perch-nav {
+      @apply w-auto px-(--perch-space-5) py-(--perch-space-4);
+      border-right: none;
+      border-bottom: 1px solid var(--perch-border);
+    }
+  }
+
+  /* Stays in the window while the page scrolls, and scrolls on its own when
+     it is the longer of the two. The window still does the scrolling, so
+     coming back to a page finds it where it was left. */
+  @variant wide {
+    .perch-nav {
+      @apply sticky top-0 self-start h-[100dvh] overflow-y-auto;
+    }
+  }
+
+  /**
+   * The menu folded behind one button where there is no room for a column.
+   *
+   * Stacked open above the page, a panel of five resources put three hundred
+   * pixels of links between a reader and the page they opened. Folded, it is
+   * one line naming the page they are on. Wider than the fold the button is
+   * not drawn and the list is always there.
+   */
+  .perch-nav__toggle {
+    @apply hidden;
+  }
+
+  @variant narrow {
+    .perch-nav__toggle {
+      @apply flex items-center gap-(--perch-space-4) w-full h-(--perch-control-height)
+        px-(--perch-space-4) py-0 rounded-md text-content text-start cursor-pointer;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--perch-text-base);
+      font-weight: 500;
+    }
+
+    .perch-nav__toggle:hover {
+      @apply bg-surface-muted;
+    }
+
+    .perch-nav__toggle:focus-visible {
+      outline: 2px solid var(--perch-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .perch-nav__toggle > svg {
+    @apply flex-none text-content-muted;
+  }
+
+  .perch-nav__toggle > svg:last-child {
+    @apply ml-auto;
+    transition: transform 120ms ease;
+  }
+
+  .perch-nav[data-open="true"] .perch-nav__toggle > svg:last-child {
+    transform: rotate(180deg);
+  }
+
+  .perch-nav__toggle-label {
+    @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  @variant narrow {
+    .perch-nav__groups {
+      @apply hidden;
+    }
+
+    .perch-nav[data-open="true"] .perch-nav__groups {
+      @apply block mt-(--perch-space-4);
+    }
+  }
+
+  /* The page's own margins were sized for a desk. Kept, but a step in: a form
+     with eight pixels of air either side reads as one that overflowed. */
+  .perch-nav__group + .perch-nav__group {
+    @apply mt-(--perch-space-8);
+  }
+
+  .perch-nav__heading {
+    @apply px-(--perch-space-4) py-0 text-sm text-content-muted;
+    /* On the line its links' words start on. */
+    margin: 0 0 var(--perch-space-2);
+    font-weight: 500;
+  }
+
+  .perch-nav__list {
+    @apply m-0 p-0;
+    list-style: none;
+  }
+
+  .perch-nav__link {
+    @apply flex gap-(--perch-space-4) items-center px-(--perch-space-4)
+      py-(--perch-space-3) rounded-md text-content text-base;
+    text-decoration: none;
+  }
+
+  /* The count beside a name. Pushed to the far end, because the name is what a
+     reader scans down and a number in the middle of that column breaks the line
+     they are reading. Tabular figures so 9 and 10 sit in the same width and the
+     column does not shift as counts change. */
+  .perch-nav__badge {
+    @apply ml-auto px-(--perch-space-3) py-0 bg-surface-muted text-content-secondary
+      text-sm;
+    border-radius: var(--perch-radius-full, 999px);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-nav__link:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-nav__link[aria-current="page"] {
+    @apply bg-accent-surface text-accent;
+    font-weight: 500;
+  }
+
+  .perch-user {
+    @apply relative;
+  }
+
+  .perch-user__button,
+  .perch-user--plain {
+    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-2)
+      py-(--perch-space-1) rounded-sm cursor-pointer;
+    /* The marker a `summary` draws by default: the chevron says the same thing
+       at the weight the rest of the panel is drawn in. */
+    list-style: none;
+  }
+
+  .perch-user__button::-webkit-details-marker {
+    @apply hidden;
+  }
+
+  /* After the pair above and not before it: both carry one class, so which
+     cursor applies is settled by which is written second. */
+  .perch-user--plain {
+    @apply cursor-default;
+  }
+
+  .perch-user__button:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-user__who {
+    @apply flex flex-col min-w-0;
+  }
+
+  .perch-user__name {
+    /* A long name shortens rather than pushing the bar wider than the page. */
+    @apply text-content overflow-hidden text-ellipsis whitespace-nowrap;
+    font-weight: 500;
+  }
+
+  .perch-user__description {
+    @apply text-content-subtle text-sm overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  .perch-user__mark {
+    @apply flex flex-none text-content-subtle;
+  }
+
+  .perch-user__panel {
+    @apply absolute right-0 z-10 min-w-[12rem] p-(--perch-space-1) rounded-md
+      bg-surface;
+    margin: var(--perch-space-1) 0 0;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+    list-style: none;
+  }
+
+  .perch-user__link {
+    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-3)
+      py-(--perch-space-2) rounded-sm text-content;
+    text-decoration: none;
+  }
+
+  .perch-user__link:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-user__icon {
+    @apply flex-none text-content-subtle;
+  }
+}

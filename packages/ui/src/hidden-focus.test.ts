@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const STYLES = [
-  readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+  readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
 ]
   .join("\n")
@@ -36,7 +36,7 @@ function rules(): readonly (readonly [string, string])[] {
  * before a decimal point, and the first version of this read every disabled
  * state in the panel as invisible.
  */
-const INVISIBLE = [/opacity:\s*0\s*(?:;|$)/, /clip-path:\s*inset\(50%\)/];
+const INVISIBLE = [/opacity:\s*0%?\s*(?:;|$)/, /clip-path:\s*inset\(50%\)/];
 
 /**
  * Whether a rule body draws something a reader can see at all.
@@ -55,10 +55,7 @@ function marks(body: string): boolean {
     const value = piece.slice(colon + 1).trim();
     if (property === "outline" && value !== "none" && !value.startsWith("0"))
       return true;
-    if (
-      property === "box-shadow" &&
-      /var\(--perch-(?:shadows-)?focus-ring\)/.test(value)
-    ) {
+    if (property === "box-shadow" && /var\(--perch-focus-ring\)/.test(value)) {
       return true;
     }
   }

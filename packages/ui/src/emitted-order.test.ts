@@ -1,96 +1,120 @@
 /**
- * Where the engine puts a conditional rule, measured rather than assumed.
+ * A rule for a narrow window comes after the rule it undoes.
  *
  * A table that stacks on a phone undoes the table's own rules at the same
- * specificity, so order alone decides. The config no longer controls it: the
- * engine does, and a release that reordered them would take the narrow layout
- * apart with nothing failing, every rule still present and still saying what it
- * says. Two orders matter — conditions after plain rules, and the rules inside
- * one condition as written.
+ * specificity, so order alone decides. Written the other way round the narrow
+ * rule is present, right, and does nothing — every rule still saying what it
+ * says. Read off the compiled sheet rather than the source, because it is the
+ * order the engine writes that a browser follows.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SHEET = readFileSync(resolve("packages/ui/src/panda.css"), "utf8");
+const SHEET = readFileSync(resolve("packages/ui/src/atlas.css"), "utf8");
 
-/** The rules of one layer, at its top level, in the order they are written. */
-function topLevel(
-  layer: string,
-): readonly { readonly head: string; readonly line: number }[] {
-  const opened = SHEET.indexOf(`@layer ${layer} {`);
-  expect(opened, `the sheet declares no @layer ${layer}`).toBeGreaterThan(-1);
+interface Rule {
+  readonly condition: string;
+  readonly selector: string;
+  readonly declares: ReadonlyMap<string, string>;
+}
 
-  const out: { head: string; line: number }[] = [];
-  let depth = 0;
-  let head = "";
-  let line = SHEET.slice(0, opened).split("\n").length;
-  for (let at = SHEET.indexOf("{", opened) + 1; at < SHEET.length; at += 1) {
-    const character = SHEET[at] ?? "";
-    if (character === "\n") line += 1;
-    if (character === "{") {
-      if (depth === 0) out.push({ head: head.trim().replace(/\s+/g, " "), line });
-      depth += 1;
-      head = "";
+/** Every rule of the sheet, one per selector, in the order they are written. */
+function rules(css: string): readonly Rule[] {
+  const out: Rule[] = [];
+  const open: string[] = [];
+  for (const [, head = "", body, close] of css.matchAll(
+    /([^{};]+)\{(?:([^{}]*)\})?|(\})/g,
+  )) {
+    if (close !== undefined) {
+      open.pop();
       continue;
     }
-    if (character === "}") {
-      if (depth === 0) break;
-      depth -= 1;
-      head = "";
+    const named = head.trim().replace(/\s+/g, " ");
+    if (body === undefined) {
+      open.push(named);
       continue;
     }
-    if (depth === 0) head += character;
+    const declares = new Map(
+      [...body.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]*)/g)].map(
+        (one) => [one[1] ?? "", (one[2] ?? "").trim()] as const,
+      ),
+    );
+    const condition = open.filter((one) => one.startsWith("@media")).join(" ");
+    for (const selector of named.split(/,\s*(?![^(]*\))/)) {
+      out.push({ condition, selector, declares });
+    }
   }
   return out;
 }
 
-describe("the generated sheet", () => {
-  it("writes every plain rule before any conditional one, in each layer", () => {
-    for (const layer of ["base", "recipes.slots"]) {
-      const rules = topLevel(layer);
-      expect(rules.length, `@layer ${layer} came back empty`).toBeGreaterThan(0);
+/** What a selector weighs: classes, attributes and states, then elements. */
+function weight(selector: string): string {
+  const bare = selector.replace(/:where\([^)]*\)/g, "");
+  const elements = bare.match(/::[\w-]+|(?:^|[\s>+~])[a-z]\w*/g) ?? [];
+  const classes =
+    bare.replace(/::[\w-]+/g, "").match(/\.[\w-]+|\[[^\]]*\]|:(?!not|is|has)[\w-]+/g) ??
+    [];
+  return `${String(classes.length)},${String(elements.length)}`;
+}
 
-      const first = rules.findIndex((rule) => rule.head.startsWith("@"));
-      if (first === -1) continue;
-      const late = rules.slice(first).filter((rule) => !rule.head.startsWith("@"));
-      expect(
-        late.map((rule) => `${layer}:${String(rule.line)} ${rule.head}`),
-        "a plain rule is written after a condition, so a conditional rule that " +
-          "undoes it at equal specificity no longer wins",
-      ).toEqual([]);
-    }
+/** The element a selector lands on: its class without a modifier, its part. */
+function lands(selector: string): string {
+  const last = selector.split(/[\s>+~]+/).at(-1) ?? "";
+  const named = /\.[\w-]+/.exec(last)?.[0].replace(/--[\w-]+$/, "") ?? last;
+  return named + (/::[\w-]+/.exec(last)?.[0] ?? "");
+}
+
+/** Every plain rule written after a conditional one it then silently beats. */
+function overruled(all: readonly Rule[]): readonly string[] {
+  return all.flatMap((narrow, at) =>
+    narrow.condition === ""
+      ? []
+      : all
+          .slice(at + 1)
+          .filter(
+            (plain) =>
+              plain.condition === "" &&
+              lands(plain.selector) === lands(narrow.selector) &&
+              weight(plain.selector) === weight(narrow.selector) &&
+              [...plain.declares].some(
+                ([name, value]) =>
+                  narrow.declares.has(name) && narrow.declares.get(name) !== value,
+              ),
+          )
+          .map((plain) => `${plain.selector} beats ${narrow.selector}`),
+  );
+}
+
+describe("the compiled sheet", () => {
+  it("writes a conditional rule after every plain one it undoes", () => {
+    const all = rules(SHEET);
+    expect(all.length).toBeGreaterThan(500);
+    expect(all.filter((rule) => rule.condition !== "").length).toBeGreaterThan(30);
+
+    expect(overruled(all)).toEqual([]);
   });
 
-  it("keeps the rules inside one condition in the order they were written", () => {
-    const narrow = topLevel("base").find(
-      (rule) => rule.head === "@media (max-width: 40rem)",
-    );
-    expect(narrow, "no rule stacks the panel at 40rem").toBeDefined();
+  it("would say so of one that did not", () => {
+    // Otherwise the rule above passes by reading nothing.
+    const wrong = `@layer components {
+      @media (max-width: 40rem) { .perch-cell { text-align: right; } }
+      .perch-cell--end { text-align: end; }
+    }`;
 
-    const opened = SHEET.indexOf(
-      "{",
-      SHEET.indexOf(narrow?.head ?? "@media (max-width: 40rem)"),
-    );
-    let depth = 1;
-    let at = opened + 1;
-    while (at < SHEET.length && depth > 0) {
-      if (SHEET[at] === "{") depth += 1;
-      else if (SHEET[at] === "}") depth -= 1;
-      at += 1;
-    }
-    const block = SHEET.slice(opened + 1, at - 1);
+    expect(overruled(rules(wrong))).toEqual([".perch-cell--end beats .perch-cell"]);
+  });
 
-    // Both are `.perch-table__cell` at one class, so the second has to come
-    // second.
-    const stacks = block.indexOf(".perch-table, .perch-table tbody");
-    const lays = block.indexOf("\n    .perch-table__cell {");
+  it("stacks the table before it lays a stacked cell out", () => {
+    // Both reach a cell inside the same condition, so the second has to come
+    // second, or the heading and the value stop sitting side by side.
+    const narrow = rules(SHEET).filter(
+      (rule) => rule.condition === "@media (max-width: 40rem)",
+    );
+    const stacks = narrow.findIndex((rule) => rule.selector === ".perch-table tbody");
+    const lays = narrow.findIndex((rule) => rule.selector === ".perch-table__cell");
+
     expect(stacks, "nothing turns the table into a stack").toBeGreaterThan(-1);
-    expect(lays, "nothing lays a stacked cell out as a row").toBeGreaterThan(-1);
-    expect(
-      lays,
-      "the cell is laid out before the table is stacked, so `display: block` " +
-        "lands on it last and the heading and the value stop sitting side by side",
-    ).toBeGreaterThan(stacks);
+    expect(lays, "nothing lays a stacked cell out as a row").toBeGreaterThan(stacks);
   });
 });

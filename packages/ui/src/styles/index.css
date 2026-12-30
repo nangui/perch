@@ -1,0 +1,33 @@
+/**
+ * The panel's stylesheet, as it is written.
+ *
+ * Tailwind reads this file and writes `../atlas.css`, one plain sheet with no
+ * utility in it: utilities are applied here, under the panel's own classes, and
+ * never written in a component. Those classes are what a reader overrides, and
+ * `flex h-9 w-full rounded-md border` is a thing nobody can override.
+ *
+ * Its default theme and its reset are not imported. The first is a palette that
+ * is not this one's; the second would decide how the rest of somebody's page
+ * looks.
+ *
+ * The order is load-bearing where two surfaces meet at one specificity: a table
+ * cell quiets a field's frame, so the table comes after the fields.
+ */
+@layer base, components;
+
+@import "./theme.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./button.css";
+@import "./editor.css";
+@import "./field.css";
+@import "./choice.css";
+@import "./repeater.css";
+@import "./layout.css";
+@import "./entry.css";
+@import "./list.css";
+@import "./table.css";
+@import "./shell.css";
+@import "./modal.css";
+@import "./toast.css";
+@import "./widgets.css";

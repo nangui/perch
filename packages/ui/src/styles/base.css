@@ -1,0 +1,207 @@
+/**
+ * What belongs to no one surface: the ground, the focus ring, small shared marks.
+ */
+@layer components {
+  /* The focus ring nothing else claimed, and the icon box.
+
+     Both are `:where()` and carry no specificity at all: they are designed to
+     lose to every rule wanting the same property. */
+
+  /* A floor, not a list. Twenty-six focusable things had no ring of their own
+     and fell back to the browser's outline — a blue ring in a panel that has a
+     green one — and a list of them is a list somebody forgets. Matched on the
+     class prefix rather than under `.perch-shell`, because a dialog and a
+     popover are drawn against the body and are outside it. */
+  :where([class^="perch-"], [class*=" perch-"]):focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  /* Sized in `em` because the surface has already decided how big its words
+     are, and a mark beside a word is the size of the word. `block` because an
+     inline SVG sits on a text baseline, which in a line box of its own drew a
+     mark three pixels high; every surface carrying one lays its children out
+     with flex, so a block child is centred rather than starting a line. */
+  :where(.perch-icon) {
+    @apply block flex-none w-[1em] h-[1em];
+  }
+
+  .perch-badge {
+    @apply inline-flex items-center px-(--perch-space-3) py-(--perch-space-1)
+      rounded-sm text-sm;
+    font-weight: 500;
+  }
+
+  .perch-badge--success {
+    @apply text-success-content bg-success-surface;
+  }
+
+  .perch-badge--neutral {
+    @apply text-content-secondary bg-surface-skeleton-strong;
+  }
+
+  .perch-badge--warning {
+    @apply text-warning-content bg-warning-surface;
+  }
+
+  .perch-badge--danger {
+    @apply text-danger-content bg-danger-surface;
+  }
+
+  .perch-skeleton {
+    @apply block h-[9px] rounded-sm bg-surface-skeleton;
+  }
+
+  .perch-loading-note {
+    @apply ml-auto flex-none text-sm text-content-muted;
+  }
+
+  .perch-placeholder {
+    @apply flex items-center min-h-(--perch-control-height) m-0 text-content-secondary
+      text-control;
+  }
+
+  .perch-kbd {
+    @apply px-(--perch-space-3) py-[1px] rounded-sm bg-surface-muted text-content
+      font-mono text-sm;
+    border: 1px solid var(--perch-border);
+  }
+
+  /* Screen-reader-only text. Used for the label of a control whose visible label
+     sits elsewhere, and for live status announcements. */
+  .perch-sr-only {
+    @apply absolute w-px h-px p-0 m-[-1px] overflow-hidden whitespace-nowrap;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  /* Development only: a node whose type has no registered renderer. */
+  .perch-unknown {
+    @apply p-(--perch-space-5) rounded-md text-danger-content font-mono text-base;
+    border: 1px dashed var(--perch-danger-border);
+  }
+
+  /* Available to a screen reader, and to nothing else. Used by the table caption
+     and by the word an icon cell says out loud. */
+  .perch-visually-hidden {
+    @apply absolute w-px h-px m-[-1px] p-0 overflow-hidden whitespace-nowrap;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  /* A request that failed, announced rather than swallowed, in the flow
+     beside the form it failed for. What an action answered is a toast. */
+  .perch-notice {
+    @apply flex flex-wrap items-center gap-(--perch-space-4) mb-(--perch-space-5)
+      px-(--perch-space-5) py-(--perch-space-4) rounded-md bg-danger-surface
+      text-danger-content text-base text-pretty;
+    border: 1px solid var(--perch-danger-border);
+  }
+
+  .perch-empty {
+    @apply flex flex-1 flex-col items-center justify-center gap-(--perch-space-4)
+      px-(--perch-space-7) py-(--perch-space-8) text-center;
+  }
+
+  .perch-empty__glyph {
+    @apply w-[40px] h-[40px] rounded-lg;
+    border: 1px dashed var(--perch-border-strong);
+    background: repeating-linear-gradient(
+      45deg,
+      var(--perch-surface-muted),
+      var(--perch-surface-muted) 5px,
+      var(--perch-surface-sunken) 5px,
+      var(--perch-surface-sunken) 10px
+    );
+  }
+
+  .perch-empty__glyph--wide {
+    @apply w-full h-[56px];
+  }
+
+  .perch-empty__title {
+    @apply text-control text-content;
+    font-weight: 600;
+  }
+
+  .perch-empty__body {
+    @apply max-w-[280px] text-base text-content-muted text-pretty;
+  }
+
+  /* ------------------------------------------------------------------ prime */
+
+  .perch-prime--text {
+    @apply m-0 text-content-secondary text-control;
+  }
+
+  .perch-prime--text[data-tone="success"] {
+    @apply text-success-content;
+  }
+
+  .perch-prime--text[data-tone="warning"] {
+    @apply text-warning-content;
+  }
+
+  .perch-prime--text[data-tone="danger"] {
+    @apply text-danger-content;
+  }
+
+  /* Bounded by the column it sits in, never wider than it. */
+  .perch-prime--image {
+    @apply block max-w-full h-auto rounded-md;
+  }
+
+  .perch-prime--icon {
+    @apply text-2xl;
+    line-height: 1;
+  }
+
+  .perch-prime--icon[data-tone="success"] {
+    @apply text-success-content;
+  }
+
+  .perch-prime--icon[data-tone="warning"] {
+    @apply text-warning-content;
+  }
+
+  .perch-prime--icon[data-tone="danger"] {
+    @apply text-danger-content;
+  }
+
+  /* The panel's own ground.
+
+     The reset is scoped to `.perch-root` rather than the document, which is why
+     Tailwind's own is not imported: this package resets what it owns and nothing
+     else. */
+  .perch-root {
+    /* The shell puts this class on `<body>`, and a body's eight pixels of
+       margin are a browser default nothing reset: the navigation stopped
+       short of the window's edge on every side, a frame round the panel in
+       the page ground's colour. */
+    @apply m-0 font-sans text-content;
+    /* Nothing set one, `preflight` being off, so text sat at the browser's
+       `normal` — about 1.2, which is what made every row and label read as
+       cramped. 1.5 is what every component library assumes beneath it. */
+    line-height: 1.5;
+    background: var(--perch-surface-page);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .perch-root *,
+  .perch-root *::before,
+  .perch-root *::after {
+    @apply box-border;
+  }
+
+  /* The only two `!important` declarations in the panel: motion somebody asked
+     their machine not to show is not a matter for specificity. */
+  @variant motion-reduce {
+    .perch-root *,
+    .perch-root *::before,
+    .perch-root *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}

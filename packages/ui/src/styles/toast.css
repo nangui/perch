@@ -1,0 +1,82 @@
+/**
+ * What an action answered, over the page.
+ */
+@layer components {
+  /* What an action answered, over the page in its top corner rather than in
+     the flow above the table, so it moves no row while it is up. Over the
+     page's own popovers; a modal dialog is in the top layer, above anything
+     a z-index reaches, and a toast waits for it to close. */
+  .perch-toasts {
+    /* The corner is empty most of the time, and an empty box over the page
+       would still take the clicks meant for what is under it. */
+    @apply fixed z-60 top-0 right-0 flex flex-col gap-(--perch-space-3) max-w-[100vw]
+      m-0 p-(--perch-space-7) pointer-events-none;
+    width: min(24rem, 100vw);
+    list-style: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  /* On a phone the top is the menu bar, and a toast there covered the
+     button that opens the menu. At the foot, the width of the screen,
+     where a phone's own apps say these things. */
+  @variant narrow {
+    .perch-toasts {
+      @apply top-auto bottom-0 w-full;
+    }
+  }
+
+  .perch-toast {
+    @apply flex items-start gap-(--perch-space-4) rounded-md bg-danger-surface
+      text-danger-content text-base text-pretty pointer-events-auto;
+    padding: var(--perch-space-5) var(--perch-space-5) var(--perch-space-5)
+      var(--perch-space-6);
+    border: 1px solid var(--perch-danger-border);
+    box-shadow: var(--perch-shadow-popover);
+  }
+
+  /* Each tone in the colours the strip it replaces used, so a theme that
+     chose them chose these. */
+  .perch-toast--success {
+    @apply border-accent-border bg-success-surface text-success-content;
+  }
+
+  .perch-toast--warning {
+    @apply border-pending-border bg-warning-surface text-warning-content;
+  }
+
+  .perch-toast--info {
+    @apply border-border bg-surface text-content-secondary;
+  }
+
+  /* Followed under a finger, and put back if it is let go short of the edge. */
+  .perch-toast[data-swipe="move"] {
+    transform: translateX(var(--radix-toast-swipe-move-x));
+  }
+
+  .perch-toast[data-swipe="cancel"] {
+    transform: translateX(0);
+    transition: transform 200ms ease-out;
+  }
+
+  .perch-toast__text {
+    @apply flex flex-1 flex-col gap-(--perch-space-1) min-w-0;
+  }
+
+  .perch-toast__title {
+    font-weight: 600;
+  }
+
+  .perch-toast__close {
+    /* WCAG's pointer target, the floor every control here keeps. */
+    @apply inline-flex flex-none items-center justify-center min-w-[24px] min-h-[24px]
+      p-0 rounded-sm cursor-pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .perch-toast__close:hover {
+    @apply bg-surface-skeleton-strong;
+  }
+}

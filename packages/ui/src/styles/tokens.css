@@ -1,0 +1,138 @@
+/**
+ * The design: every colour, size, radius and shadow, declared here and once.
+ *
+ * These names are public. A theme is a stylesheet that redefines them, so none
+ * is renamed to suit a tool, and `:where()` keeps them without specificity: a
+ * theme wins without a fight, wherever it is written.
+ *
+ * The light ramp and the dark one name the same colours in the same order. A
+ * colour given a light value and no dark one is a light colour on a dark page,
+ * so a test holds the two lists level.
+ */
+@layer base {
+  /* What does not change with the ramp: the type, the scales, the sizes. */
+  :where(:root) {
+    --perch-control-height-inner: 34px;
+    --perch-control-height-sm: 32px;
+    --perch-control-height: 36px;
+    --perch-focus-ring:
+      0 0 0 1px var(--perch-surface), 0 0 0 3px var(--perch-accent-ring);
+    --perch-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --perch-font-sans:
+      system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --perch-help-line-height: 20px;
+    --perch-modal-width: 28rem;
+    --perch-radius-lg: 12px;
+    --perch-radius-sm: 6px;
+    --perch-radius: 8px;
+    --perch-space-1: 2px;
+    --perch-space-2: 4px;
+    --perch-space-3: 6px;
+    --perch-space-4: 8px;
+    --perch-space-5: 10px;
+    --perch-space-6: 12px;
+    --perch-space-7: 16px;
+    --perch-space-8: 20px;
+    --perch-space-9: 24px;
+    --perch-space-10: 32px;
+    --perch-text-2xl: 24px;
+    --perch-text-base: 14px;
+    --perch-text-control: 14px;
+    --perch-text-lg: 16px;
+    --perch-text-sm: 12px;
+    --perch-text-xl: 20px;
+    --perch-text-xs: 11px;
+  }
+
+  :where(:root),
+  :where([data-perch-theme="light"]) {
+    --perch-accent-border: #d4d4d8;
+    --perch-accent-hover: #3f3f46;
+    --perch-accent-ring: rgb(113 113 122 / 0.45);
+    --perch-accent-surface: #f1f1f3;
+    --perch-accent-track-border: #8f8f98;
+    --perch-accent-track: #a1a1aa;
+    --perch-accent: #18181b;
+    --perch-border-hover: #6b6b74;
+    --perch-border-strong: #92929a;
+    --perch-border-subtle: #f1f1f3;
+    --perch-border: #e4e4e7;
+    --perch-content-inverse: #ffffff;
+    --perch-content-muted: #6b6b74;
+    --perch-content-secondary: #3f3f46;
+    --perch-content-subtle: #71717a;
+    --perch-content: #09090b;
+    --perch-danger-border: #f5c6c6;
+    --perch-danger-content: #991b1b;
+    --perch-danger-surface-strong: #fee2e2;
+    --perch-danger-surface: #fef2f2;
+    --perch-danger: #c81e1e;
+    --perch-overlay-scrim: rgb(9 9 11 / 0.5);
+    --perch-pending-border: #e2d9b5;
+    --perch-pending-surface: #fefcf3;
+    --perch-shadow-dragging: 0 8px 18px rgb(9 9 11 / 0.14);
+    --perch-shadow-overlay: 0 12px 32px rgb(9 9 11 / 0.14);
+    --perch-shadow-panel: 0 1px 3px rgb(9 9 11 / 0.06), 0 1px 2px rgb(9 9 11 / 0.04);
+    --perch-shadow-popover: 0 6px 16px rgb(9 9 11 / 0.1);
+    --perch-shadow-raised: 0 1px 2px rgb(9 9 11 / 0.05);
+    --perch-success-content: #166534;
+    --perch-success-surface: #e9f9ef;
+    --perch-surface-muted: #f4f4f5;
+    --perch-surface-page: #f1f1f3;
+    --perch-surface-raised: #ffffff;
+    --perch-surface-skeleton-strong: #eeeef0;
+    --perch-surface-skeleton: #e4e4e7;
+    --perch-surface-sunken: #eeeef0;
+    --perch-surface: #ffffff;
+    --perch-warning-content: #854d0e;
+    --perch-warning-surface: #fef6dc;
+  }
+
+  /* Stamped by a host that wants it, never read off the machine.
+     `color-scheme` beside the ramp, so what the browser draws itself follows
+     it: a date box's calendar was black on black. */
+  :where([data-perch-theme="dark"]) {
+    color-scheme: dark;
+
+    --perch-accent-border: #3f3f46;
+    --perch-accent-hover: #d4d4d8;
+    --perch-accent-ring: rgb(161 161 170 / 0.45);
+    --perch-accent-surface: #27272a;
+    --perch-accent-track-border: #8b8b94;
+    --perch-accent-track: #71717a;
+    --perch-accent: #fafafa;
+    --perch-border-hover: #a1a1aa;
+    --perch-border-strong: #6c6c76;
+    --perch-border-subtle: #26262a;
+    --perch-border: #2e2e33;
+    --perch-content-inverse: #18181b;
+    --perch-content-muted: #a1a1aa;
+    --perch-content-secondary: #d4d4d8;
+    --perch-content-subtle: #8b8b94;
+    --perch-content: #fafafa;
+    --perch-danger-border: #5b2323;
+    --perch-danger-content: #fca5a5;
+    --perch-danger-surface-strong: #3a1a1a;
+    --perch-danger-surface: #2a1515;
+    --perch-danger: #f87171;
+    --perch-overlay-scrim: rgb(0 0 0 / 0.65);
+    --perch-pending-border: #4a4430;
+    --perch-pending-surface: #201e16;
+    --perch-shadow-dragging: 0 8px 18px rgb(0 0 0 / 0.6);
+    --perch-shadow-overlay: 0 14px 36px rgb(0 0 0 / 0.6);
+    --perch-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px rgb(0 0 0 / 0.45);
+    --perch-shadow-popover: 0 6px 16px rgb(0 0 0 / 0.5);
+    --perch-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3);
+    --perch-success-content: #86efac;
+    --perch-success-surface: #12261a;
+    --perch-surface-muted: #242428;
+    --perch-surface-page: #09090b;
+    --perch-surface-raised: #232327;
+    --perch-surface-skeleton-strong: #27272a;
+    --perch-surface-skeleton: #2a2a2f;
+    --perch-surface-sunken: #1f1f23;
+    --perch-surface: #18181b;
+    --perch-warning-content: #fcd34d;
+    --perch-warning-surface: #2b210c;
+  }
+}

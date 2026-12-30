@@ -1,0 +1,101 @@
+/**
+ * The dashboard's grid, and the card with a number on it.
+ */
+@layer components {
+  .perch-widgets__root {
+    @apply mb-(--perch-space-8) grid gap-(--perch-space-6);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* One per row when there is no room for four. */
+  @variant narrow {
+    .perch-widgets__root {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* As wide as it asked, and as many columns across inside itself: a widget
+     answering three cards in two columns is three cards laid out two and one,
+     rather than three stacked in a column two wide. */
+  .perch-widgets__item {
+    @apply grid gap-(--perch-space-6);
+    grid-column: span var(--perch-widget-span, 1);
+    grid-template-columns: repeat(var(--perch-widget-span, 1), minmax(0, 1fr));
+  }
+
+  /* The span stops being read here. A span of two in a grid one column wide
+     would make itself a second column nothing else is in, and the page would
+     scroll sideways. */
+  @variant narrow {
+    .perch-widgets__item {
+      grid-column: auto;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* One card with a number on it. */
+  .perch-stat__root {
+    @apply flex flex-col gap-(--perch-space-3) rounded-lg bg-surface
+      p-(--perch-space-7);
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-raised);
+  }
+
+  .perch-stat__head {
+    @apply flex items-center gap-(--perch-space-4);
+  }
+
+  .perch-stat__label {
+    @apply text-sm text-content-secondary;
+  }
+
+  .perch-stat__icon {
+    @apply ml-auto text-content-muted;
+  }
+
+  /* Figures of one width, so a number that changes under a reader does not
+     shift the ones beside it. */
+  .perch-stat__value {
+    @apply text-2xl text-content;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-stat__description {
+    @apply flex items-center gap-(--perch-space-2) text-sm text-content-secondary;
+  }
+
+  .perch-stat__trend {
+    flex-shrink: 0;
+  }
+
+  /* The tone colours the quiet line and the arrow on it, never the number: a
+     figure printed in red says the figure is wrong rather than down. */
+  .perch-stat__description--tone_neutral {
+    @apply text-content-secondary;
+  }
+
+  .perch-stat__description--tone_success {
+    @apply text-success-content;
+  }
+
+  .perch-stat__description--tone_warning {
+    @apply text-warning-content;
+  }
+
+  .perch-stat__description--tone_danger {
+    @apply text-danger-content;
+  }
+
+  /* What the card looks like before its number arrives. */
+  .perch-stat__root--state_waiting {
+    @apply min-h-[80px] bg-surface-skeleton;
+    box-shadow: none;
+  }
+
+  .perch-stat__root--state_failed {
+    @apply flex-row items-center justify-between gap-(--perch-space-5)
+      bg-danger-surface text-danger-content;
+    box-shadow: none;
+  }
+}

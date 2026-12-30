@@ -17,10 +17,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const HERE = new URL("./", import.meta.url);
-// Both sheets, in the order the panel serves them. A writing surface may be
-// declared in either while the stylesheet is being moved a surface at a time.
+// The compiled sheet and the door it is served through.
 const STYLES = [
-  readFileSync(new URL("./panda.css", HERE), "utf8"),
+  readFileSync(new URL("./atlas.css", HERE), "utf8"),
   readFileSync(new URL("./styles.css", HERE), "utf8"),
 ].join("\n");
 

@@ -1,0 +1,691 @@
+/**
+ * The fields a reader types into, and the frame they share.
+ */
+@layer components {
+  .perch-control {
+    @apply flex items-center gap-(--perch-space-4) min-w-0 h-(--perch-control-height)
+      px-(--perch-space-5) py-0 rounded-md bg-surface text-content font-sans
+      text-control;
+    border: 1px solid var(--perch-border-strong);
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .perch-control:hover:not([data-disabled="true"]):not([data-readonly="true"]) {
+    @apply border-border-hover bg-surface-raised;
+  }
+
+  /* `:focus-within` rather than `:focus`, so the wrapper lights up for the
+     inner input, the combobox trigger and the segmented date control alike. */
+  .perch-control:focus-within {
+    @apply border-accent;
+    box-shadow: var(--perch-focus-ring);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-control:focus-within .perch-select__chevron {
+    @apply text-accent;
+  }
+
+  .perch-control[data-state="draft"] {
+    @apply border-accent bg-accent-surface;
+  }
+
+  .perch-control[data-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .perch-control[data-disabled="true"],
+  .perch-control[data-readonly="true"] {
+    @apply border-border bg-surface-muted text-content-muted;
+  }
+
+  .perch-control[data-empty="true"] {
+    @apply bg-surface-muted text-content-subtle;
+    border-style: dashed;
+  }
+
+  .perch-control--mono .perch-control__input {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-control--tracked {
+    @apply relative overflow-hidden;
+  }
+
+  /* The control owns the frame; the input is transparent inside it. Border
+     and ring live in one place, so every field type lines up to the pixel. */
+
+  /* The text a reader types into, inside a box that lights up round it.
+     The box draws the ring, by `:focus-within`; the floor reached the text
+     inside as well, and a square ring drawn within a rounded one left two
+     straight strokes standing inside the box on every field. Named under
+     the box, because the floor and a bare class tie on specificity and the
+     floor is written later. */
+  .perch-control .perch-control__input,
+  .perch-textarea .perch-textarea__input,
+  .perch-markdown .perch-markdown__box,
+  .perch-rich .perch-rich__page {
+    box-shadow: none;
+  }
+
+  .perch-control__input {
+    @apply flex-auto min-w-0 h-full p-0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-control__input::placeholder {
+    @apply text-content-subtle;
+  }
+
+  .perch-control__input:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .perch-control__input[data-mono="true"] {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Affixes: a fixed scheme, a unit, a verification mark. Part of the frame
+     and not of the value — they are never typed into. */
+  .perch-control__affix {
+    /* Only ever between the two, so an affix that is words alone — which is
+       most of them — is spaced exactly as it was. */
+    @apply flex items-center gap-(--perch-space-2) self-stretch flex-none
+      px-(--perch-space-4) py-0 font-mono text-sm text-content-muted bg-surface-muted;
+  }
+
+  .perch-control__affix--prefix {
+    margin-left: calc(-1 * var(--perch-space-5));
+    border-right: 1px solid var(--perch-border);
+    border-top-left-radius: calc(var(--perch-radius) - 1px);
+    border-bottom-left-radius: calc(var(--perch-radius) - 1px);
+  }
+
+  .perch-control__affix--suffix {
+    @apply ml-auto;
+    margin-right: calc(-1 * var(--perch-space-5));
+    border-left: 1px solid var(--perch-border);
+    border-top-right-radius: calc(var(--perch-radius) - 1px);
+    border-bottom-right-radius: calc(var(--perch-radius) - 1px);
+  }
+
+  .perch-control__affix--ok {
+    @apply bg-accent-surface border-accent-border text-accent;
+  }
+
+  .perch-control__affix--button {
+    @apply bg-surface-muted text-content-muted cursor-pointer font-mono text-sm;
+    border: none;
+    border-left: 1px solid var(--perch-border);
+  }
+
+  .perch-control__affix--button:hover {
+    @apply text-content;
+  }
+
+  /* Status marks: Unsaved, Saving…, and the error badge. */
+  .perch-control__mark {
+    @apply flex-none ml-auto text-sm text-content-muted whitespace-nowrap;
+    font-weight: 600;
+  }
+
+  .perch-control__mark--draft {
+    @apply text-accent;
+  }
+
+  .perch-control__mark--error {
+    @apply flex items-center justify-center w-[16px] h-[16px] rounded-md bg-danger
+      text-content-inverse text-sm;
+    font-weight: 700;
+  }
+
+  /* The round-trip hairline. Three pixels inside the control's own frame, so
+     showing it costs no layout — the field does not grow when a patch is in
+     flight. */
+  .perch-control__track {
+    @apply absolute h-[3px] bg-surface-skeleton-strong overflow-hidden;
+    inset: auto 0 0 0;
+  }
+
+  .perch-control__track[data-state="draft"] {
+    @apply bg-accent-border;
+  }
+
+  .perch-control__track-fill {
+    @apply h-full bg-border-strong;
+    transition: width 160ms ease;
+  }
+
+  .perch-control__track-fill--draft {
+    @apply bg-accent;
+  }
+
+  /* Sizes for the two drawings a component takes from the named set. Both are
+     what those components already drew — 14 and 13 — and they say it here because
+     `.perch-icon` sizes in `em` and these two want a fixed mark in a fixed box. */
+  .perch-date__calendar {
+    @apply w-[14px] h-[14px];
+  }
+
+  /* ----------------------------------------------------------- date and time */
+
+  /* The box is the width of what it holds. Stretched across a column it read as
+     an empty field with some text loose at one end. */
+  .perch-datetime {
+    @apply flex items-center gap-(--perch-space-4) flex-wrap;
+  }
+
+  .perch-datetime > .perch-control {
+    @apply flex-none w-auto;
+  }
+
+  .perch-datetime__segment {
+    @apply flex-none font-mono text-control text-content whitespace-nowrap;
+  }
+
+  /* A note beside the field, in the voice the help line uses: it says which
+     clock you are reading, and it is not something to type into. */
+  .perch-datetime__zone {
+    @apply flex-none text-sm text-content-subtle;
+  }
+
+  .perch-datetime__divider {
+    @apply flex-none w-px h-[16px] bg-border;
+  }
+
+  /* The input is real and keeps the dialog the platform owns. The note under it
+     is always rendered, so the field does not change height as it goes from
+     empty to sending to holding a file. */
+  .perch-upload {
+    @apply flex flex-wrap items-center gap-(--perch-space-4);
+  }
+
+  .perch-upload__control {
+    @apply flex items-center gap-(--perch-space-4) min-h-(--perch-control-height);
+  }
+
+  .perch-upload__input {
+    @apply text-content text-control;
+  }
+
+  .perch-upload__input::file-selector-button {
+    @apply mr-(--perch-space-4) px-(--perch-space-5) py-0
+      h-(--perch-control-height-inner) rounded-sm bg-surface text-content
+      cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+    font: inherit;
+  }
+
+  .perch-upload__input:disabled::file-selector-button {
+    @apply border-border bg-surface-muted text-content-muted cursor-not-allowed;
+  }
+
+  /* Small, square, and only ever shown for a file the field is actually
+     holding — so it goes when the value goes. */
+  .perch-upload__preview {
+    @apply w-[56px] h-[56px] flex-none rounded-sm object-cover bg-surface-muted;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-upload__note {
+    /* Long filenames are the rule, not the exception. Left to itself the note
+       pushed the Remove button off the end of the row. */
+    @apply m-0 min-w-0 wrap-anywhere min-h-(--perch-help-line-height)
+      text-content-subtle text-sm;
+  }
+
+  /* Real inputs sharing a name, so the browser gives the group its arrow keys
+     and its single tab stop. Out of sight, not out of the layout: `display: none`
+     would take them out of the tab order along with everything else. */
+
+  /* ------------------------------------------------------------------- tags */
+
+  /*
+   * The tags already made, above the box that makes them. Stacked rather than
+   * wrapped around the input: a box that moves as tags are added is one the
+   * reader loses track of mid-sentence.
+   */
+  .perch-tags {
+    @apply flex flex-col gap-(--perch-space-3) min-w-0;
+  }
+
+  .perch-tags__list {
+    @apply flex flex-wrap gap-(--perch-space-2) m-0 p-0;
+    list-style: none;
+  }
+
+  .perch-tags__tag {
+    @apply inline-flex items-center gap-(--perch-space-2) max-w-full rounded-md
+      bg-surface-skeleton-strong text-content-secondary text-control;
+    padding: var(--perch-space-1) var(--perch-space-2) var(--perch-space-1)
+      var(--perch-space-3);
+  }
+
+  /* A long tag is cut rather than allowed to push the row sideways. */
+  .perch-tags__text {
+    @apply overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  .perch-tags__remove {
+    /* WCAG's pointer target, the floor every other control here keeps. */
+    @apply flex-none min-w-[24px] min-h-[24px] p-0 text-content-muted cursor-pointer;
+    border: 0;
+    background: none;
+    line-height: 1;
+  }
+
+  .perch-tags__remove:hover:not(:disabled) {
+    @apply text-content;
+  }
+
+  .perch-tags__remove:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* -------------------------------------------------------------- key value */
+
+  /*
+   * Two columns of boxes and a control to take a row off. The heading row and
+   * the rows below it are separate grids, so the last column is given a width
+   * rather than measured — otherwise `auto` reads a button in one and an empty
+   * span in the other, and the headings sit askew.
+   */
+  .perch-kv {
+    /* A fieldset, for the group and the name the legend gives it. Its own frame
+       is dropped: the field shell already draws one. */
+    @apply flex flex-col items-start gap-(--perch-space-3) min-w-0 m-0 p-0;
+    border: 0;
+  }
+
+  .perch-kv__rows {
+    @apply flex flex-col gap-(--perch-space-2) w-full;
+  }
+
+  .perch-kv__head,
+  .perch-kv__row {
+    @apply grid items-center gap-(--perch-space-2);
+    grid-template-columns: 1fr 1fr var(--perch-space-9);
+  }
+
+  .perch-kv__head {
+    @apply text-content-subtle text-sm uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .perch-kv__remove {
+    /* WCAG's pointer target, the floor every other control here keeps, and the
+       width the heading row reserves for this column. */
+    @apply w-(--perch-space-9) min-h-[24px] p-0 text-content-muted cursor-pointer;
+    border: 0;
+    background: none;
+    line-height: 1;
+  }
+
+  .perch-kv__remove:hover:not(:disabled) {
+    @apply text-content;
+  }
+
+  .perch-kv__remove:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /**
+   * The colour picker, and the list of checkboxes.
+   *
+   * The picker is a control: `.perch-control` and `.perch-color` share an
+   * element and both declare `gap`, so which applies rests on this block
+   * standing after the control's. Measured by moving it above — the row then
+   * opens to the control's 8px instead of the picker's 6.
+   *
+   * The list takes its column count from `--perch-choices`, set on the element
+   * rather than declared here, hence its fallback of one.
+   */
+
+  /* ------------------------------------------------------------ colour picker */
+
+  /*
+   * A swatch and a box, in one frame. The swatch is the browser's own control:
+   * it opens the picker the reader already knows, and the only thing asked of
+   * this file is to make it the size of the text beside it.
+   */
+  .perch-color {
+    @apply gap-(--perch-space-3);
+  }
+
+  .perch-color__well {
+    @apply relative flex flex-none;
+  }
+
+  /* Struck through, which is what "no colour" looks like anywhere else. Over the
+     control rather than instead of it: clicking still opens the picker. */
+  .perch-color[data-empty="true"] .perch-color__well::after {
+    @apply absolute inset-0 rounded-sm pointer-events-none;
+    content: "";
+    border: 1px solid var(--perch-border);
+    background:
+      linear-gradient(
+        to top right,
+        transparent calc(50% - 1px),
+        var(--perch-border-strong) calc(50% - 1px),
+        var(--perch-border-strong) calc(50% + 1px),
+        transparent calc(50% + 1px)
+      ),
+      var(--perch-surface);
+  }
+
+  .perch-color__swatch {
+    @apply flex-none w-[22px] h-[22px] p-0 rounded-sm cursor-pointer;
+    border: 0;
+    background: none;
+  }
+
+  .perch-color__swatch:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  /* The wrapper the browser puts around the colour is padded by default, which
+     leaves the swatch smaller than the square it was given. */
+  .perch-color__swatch::-webkit-color-swatch-wrapper {
+    @apply p-0;
+  }
+
+  .perch-color__swatch::-webkit-color-swatch {
+    @apply rounded-sm;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-color__swatch::-moz-color-swatch {
+    @apply rounded-sm;
+    border: 1px solid var(--perch-border);
+  }
+
+  /* A colour is a code, and a code reads as one in the face the code editor uses. */
+  .perch-color__text {
+    @apply font-mono;
+  }
+
+  /* The code editor's frame. */
+
+  /* --------------------------------------------------------------- code editor */
+  .perch-code {
+    @apply overflow-hidden rounded-md bg-surface;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-code[data-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .perch-code[data-readonly="true"] {
+    @apply bg-surface-muted;
+  }
+
+  .perch-code__bar {
+    @apply flex items-center gap-(--perch-space-4) h-(--perch-control-height-sm)
+      px-(--perch-space-5) py-0 bg-surface-muted font-mono text-sm text-content-muted;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-code__diagnostic {
+    @apply ml-auto font-mono text-sm text-danger-content;
+  }
+
+  .perch-code__status {
+    @apply ml-auto text-sm uppercase text-content-muted;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  .perch-code__line {
+    @apply grid;
+    grid-template-columns: 34px 1fr;
+  }
+
+  .perch-code__line[data-error="true"] {
+    @apply bg-danger-surface;
+  }
+
+  .perch-code__gutter {
+    @apply pr-(--perch-space-4) bg-surface-muted text-content-muted font-mono text-base
+      text-right select-none;
+    line-height: 22px;
+  }
+
+  .perch-code__line[data-error="true"] .perch-code__gutter {
+    @apply text-danger-content;
+    background: var(--perch-danger-surface-strong);
+  }
+
+  .perch-code__text {
+    /* The same reason the other two say it. */
+    @apply w-full pl-(--perch-space-5) text-content font-mono text-base whitespace-pre;
+    line-height: 22px;
+  }
+
+  .perch-code__line[data-error="true"] .perch-code__text {
+    @apply text-danger-content;
+  }
+
+  /**
+   * The shell every field lives in.
+   *
+   * The line held under the control for whatever the server says is the
+   * design: it is why a field is the same height at rest, in flight and in
+   * error, so a patch never moves what is below it.
+   *
+   * The view page closes that line where it holds nothing. Rooted in
+   * `.perch-view`, it carries more than anything here and stays where it is.
+   */
+
+  /* ---------------------------------------------------------------- field shell
+
+     The heart of the design, stated in its own header: help text and error share
+     one reserved line under the control, so a field is exactly as tall at rest, in
+     flight and in error. A server patch therefore never shifts what is below it —
+     which is the visual half of "the state is authoritative on the server". */
+  .perch-field {
+    @apply flex flex-col gap-(--perch-space-3) min-w-0;
+  }
+
+  .perch-field__label {
+    @apply flex items-baseline gap-(--perch-space-3);
+  }
+
+  /* At the far end of the label row. `margin-left: auto` rather than
+     `justify-content`, so the label and any tag stay where they were. */
+  .perch-field__hint {
+    /* Centred, not on the baseline: a drawn mark has no baseline worth aligning
+       to, and a flex item without one is laid out by its bottom edge — which put
+       the mark low against words it is supposed to sit beside. */
+    @apply ml-auto flex items-center gap-(--perch-space-1) text-sm text-content-muted
+      text-right;
+  }
+
+  .perch-field__hint-icon {
+    @apply text-base;
+  }
+
+  /* Sentence case at reading size. Small tracked capitals shouted every
+     label on the page at the same volume, and turned a path borrowed as a
+     heading into one unbroken word. */
+  .perch-field__label-text {
+    @apply text-base text-content;
+    font-weight: 500;
+  }
+
+  .perch-field__required {
+    @apply text-danger;
+    font-weight: 600;
+  }
+
+  .perch-field__tag {
+    @apply font-mono text-xs text-content-subtle;
+    letter-spacing: 0.06em;
+  }
+
+  /* Never `display: none` and never conditional height: the line is always here. */
+  .perch-field__help {
+    @apply text-base text-content-muted min-h-(--perch-help-line-height) text-pretty;
+  }
+
+  .perch-field__help[data-error="true"] {
+    @apply text-danger-content;
+  }
+
+  /* The control's own line, where something may stand beside it.
+
+     Not around the whole field: a field is a label row, a control and a reserved
+     line for the error, so a button placed around all three could only align to
+     the bottom of the last one — which put it 22px under the control it belongs
+     to. Tops, because both start where the control starts. */
+  .perch-field__row {
+    @apply flex items-start gap-(--perch-space-2);
+  }
+
+  .perch-field__row > :first-child {
+    @apply flex-auto min-w-0;
+  }
+
+  /* `.inlineLabel()` puts the label beside the control, which is how a checkbox
+     reads: the label is the thing being agreed to, not a heading over it. The help
+     line below stays where it is, so nothing under the field moves. */
+  .perch-field[data-inline="true"] {
+    @apply grid items-center gap-x-(--perch-space-4);
+    grid-template-columns: auto 1fr;
+  }
+
+  .perch-field[data-inline="true"] .perch-field__label {
+    @apply order-2 m-0;
+  }
+
+  /* A label beside its control is the thing being agreed to — "On call this week"
+     — so it is set as running text. Uppercase micro-caps are for a heading over a
+     field, and beside a checkbox they read as shouting. */
+  .perch-field[data-inline="true"] .perch-field__label-text {
+    @apply text-control normal-case text-content;
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+
+  .perch-field[data-inline="true"] .perch-field__help {
+    /* After the label, not before it. `order` defaults to 0, so a help line left
+       at 0 while the label asked for 2 was placed first — and, spanning both
+       columns, it opened a new row that pushed the label under the control. */
+    @apply order-3;
+    grid-column: 1 / -1;
+  }
+
+  /**
+   * The third surface somebody writes into.
+   *
+   * The frame carries the focus ring because the input inside it draws none,
+   * which is what lets the footer sit inside the same border.
+   *
+   * Its ceiling is conditional: `field-sizing` grows the box during layout and
+   * `max-height` stops that past the fold, so only the autosizing one is
+   * capped — hence two rules rather than one.
+   */
+
+  /* ------------------------------------------------------------------ textarea */
+  .perch-textarea {
+    @apply flex flex-col rounded-md bg-surface;
+    border: 1px solid var(--perch-border-strong);
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .perch-textarea:focus-within {
+    @apply border-accent;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-textarea[data-state="draft"] {
+    @apply border-accent bg-accent-surface;
+  }
+
+  .perch-textarea[data-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .perch-textarea[data-readonly="true"] {
+    @apply border-border bg-surface-muted;
+  }
+
+  .perch-textarea__input {
+    /* Stated rather than inherited from a flex parent that happens to stretch it:
+       a textarea's own width is 20 columns, and that should not depend on the box
+       it was put in. */
+    @apply w-full min-h-[96px] px-(--perch-space-5) py-(--perch-space-4) text-content
+      font-sans text-control resize-y text-pretty;
+    border: none;
+    background: none;
+    line-height: 1.5;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-textarea__input::placeholder {
+    @apply text-content-subtle;
+  }
+
+  .perch-textarea[data-readonly="true"] .perch-textarea__input {
+    @apply text-content-secondary resize-none;
+  }
+
+  /* The browser sizes it during layout, so there is no measuring on keystroke
+     and nothing to redo when a value arrives from the server. `rows` stays the
+     floor, and where this is unsupported it is the whole answer. */
+  .perch-textarea__input[data-autosize="true"] {
+    @apply field-sizing-content max-h-[60vh];
+  }
+
+  .perch-textarea__footer {
+    @apply flex items-center gap-(--perch-space-4) px-(--perch-space-5)
+      py-(--perch-space-3);
+    border-top: 1px solid var(--perch-border);
+  }
+
+  .perch-textarea[data-state="draft"] .perch-textarea__footer {
+    border-top-color: var(--perch-accent-border);
+  }
+
+  .perch-textarea[data-invalid="true"] .perch-textarea__footer {
+    @apply bg-danger-surface;
+    border-top-color: var(--perch-danger-border);
+  }
+
+  .perch-textarea__status {
+    @apply text-sm text-accent;
+    font-weight: 600;
+  }
+
+  .perch-textarea__status--error {
+    @apply text-danger-content;
+  }
+
+  .perch-textarea__status--muted {
+    @apply uppercase text-content-muted;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  .perch-textarea__count {
+    @apply ml-auto font-mono text-sm text-content-muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-textarea__count--error {
+    @apply text-danger-content;
+  }
+}

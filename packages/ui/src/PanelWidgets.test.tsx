@@ -27,8 +27,7 @@ const card = (name: string, columnSpan?: number): WidgetCard => ({
 /**
  * A card's box.
  *
- * Named by the grid's recipe rather than by hand: a slot gives every part a
- * suffix, so the cell that was `.perch-widget` is `.perch-widgets__item`.
+ * The cell of the dashboard's grid, `.perch-widgets__item`.
  */
 const boxes = (): readonly HTMLElement[] => [
   ...document.querySelectorAll<HTMLElement>(".perch-widgets__item"),

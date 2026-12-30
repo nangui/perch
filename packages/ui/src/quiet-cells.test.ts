@@ -17,11 +17,9 @@ import { describe, expect, it } from "vitest";
 
 // Comments out, because a comment holds no braces and a selector list spans
 // lines: left in, the prose above a rule is read as part of its selector.
-// Both sheets, in the order the panel serves them: the generated one is
-// imported first, and the controls this file reasons about are now declared
-// there. Reading one of the two would have it reasoning about half a cascade.
+// The compiled sheet and the door it is served through.
 const STYLES = [
-  readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+  readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
 ]
   .join("\n")
@@ -47,20 +45,6 @@ function allRules(): readonly (readonly [readonly string[], string])[] {
   return [...STYLES.matchAll(/(^|\n)([^{}@\n][^{}]*?)\{([^{}]*)\}/g)].map(
     (rule) =>
       [(rule[2] ?? "").split(",").map((one) => one.trim()), rule[3] ?? ""] as const,
-  );
-}
-
-/**
- * One token, either spelling. A hand-written rule reads `--perch-focus-ring`,
- * the property a theme overrides; a generated one reaches it through
- * `--perch-shadows-focus-ring`. Both resolve to the same property, and this
- * file asks which rule won rather than how the winner spells its value. One
- * place to delete when the second sheet is gone.
- */
-function folded(value: string | undefined): string | undefined {
-  return value?.replace(
-    /--perch-(?:colors|sizes|shadows|radii|spacing|font-sizes|fonts)-/g,
-    "--perch-",
   );
 }
 
@@ -100,12 +84,8 @@ describe("a control that has gone quiet in a cell", () => {
     const shared =
       '.perch-control:hover:not([data-disabled="true"]):not([data-readonly="true"])';
 
-    // Either spelling of the token. The generated sheet reads it through the
-    // alias the styling engine names after its category, so the same border
-    // colour arrives as `--perch-colors-border-hover` there and
-    // `--perch-border-hover` in a rule still written by hand.
     expect(settled(shared, "border-color"), "no shared hover to inherit").toMatch(
-      /^var\(--perch-(colors-)?border/,
+      /^var\(--perch-border/,
     );
     for (const selector of QUIET) {
       // A cell may name no hover of its own: `.perch-control:hover` outranks the
@@ -128,7 +108,7 @@ describe("a control that has gone quiet in a cell", () => {
       ".perch-table__cell .perch-cell__choice",
     ]) {
       expect(
-        folded(settled(`${selector}:focus-within`, "box-shadow")),
+        settled(`${selector}:focus-within`, "box-shadow"),
         `${selector} has no focus of its own`,
       ).toBe("var(--perch-focus-ring)");
     }
@@ -220,9 +200,9 @@ describe("the mark on a browser's own select", () => {
     // wrapper rather than from the control beside it, so it came out the colour
     // of the value in a filter and the colour of a label under the table. The
     // token is named on both, and this holds them together.
-    const styled = folded(settled(".perch-select__chevron", "color"));
+    const styled = settled(".perch-select__chevron", "color");
 
     expect(styled, "the styled chevron has no colour to match").toBeDefined();
-    expect(folded(settled(".perch-picker > svg", "color"))).toBe(styled);
+    expect(settled(".perch-picker > svg", "color")).toBe(styled);
   });
 });

@@ -13,6 +13,5 @@ docs/
 # the diff it leaves is noise in the one file that is meant to be read as a diff.
 examples/*/src/generated/
 
-# Written by Panda. Formatting it is undone on the next run.
-packages/ui/src/styled-system/
-packages/ui/src/panda.css
+# Written by Tailwind. Formatting it is undone on the next run.
+packages/ui/src/atlas.css

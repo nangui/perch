@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const HERE = join(import.meta.dirname);
-const SHEET = join(HERE, "panda.css");
+const SHEET = join(HERE, "atlas.css");
 
 /** Every property the token sheet declares, by name. */
 function declared(): readonly string[] {
@@ -73,7 +73,7 @@ describe("the token sheet", () => {
       readdirSync(at, { withFileTypes: true }).flatMap((entry) => {
         const next = join(at, entry.name);
         if (entry.isDirectory()) return walk(next);
-        return entry.name.endsWith(".css") && entry.name !== "panda.css" ? [next] : [];
+        return entry.name.endsWith(".css") && entry.name !== "atlas.css" ? [next] : [];
       });
 
     const invented = walk(HERE).flatMap((file) =>
@@ -124,7 +124,7 @@ describe("the token sheet", () => {
     // `gap: "9"` with no ninth step is not an error to the engine either: it
     // writes `gap: 9`, which no browser reads. The space between a form's
     // sections was that, and so was nothing.
-    const sheet = readFileSync(join(HERE, "panda.css"), "utf8");
+    const sheet = readFileSync(join(HERE, "atlas.css"), "utf8");
     const raw = [
       ...sheet.matchAll(
         /^\s*((?:padding|margin|inset)(?:-[a-z]+)*|(?:row-|column-)?gap|font-size|(?:[a-z]+-)*radius|box-shadow):\s*([1-9]\d*|xs|sm|md|lg|\d?xl|base|control|panel|raised);/gm,

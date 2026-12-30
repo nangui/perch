@@ -1,0 +1,196 @@
+/**
+ * The dialog. It overrides the form's footer, which inside one is already on a
+ * surface.
+ */
+@layer components {
+  /* The platform's own element, opened with `showModal()`. The focus trap,
+     the Escape key and painting above everything else come with it. */
+  .perch-modal {
+    @apply p-0 rounded-lg bg-surface text-content;
+    /* A question of three words drew a box three words wide. */
+    min-width: min(24rem, calc(100vw - var(--perch-space-8) * 2));
+    max-width: min(28rem, calc(100vw - var(--perch-space-8) * 2));
+    border: 1px solid var(--perch-border);
+    /* It came from somewhere and it will go away, which is what the deepest
+       step in the scale is for. */
+    box-shadow: var(--perch-shadow-overlay);
+  }
+
+  /* A question fits in a sentence; a form does not. `width`, not
+     `max-width`: a dialog shrinks to its content, and a form whose fields
+     are as wide as their placeholders is not a form anybody wants. */
+  .perch-modal[data-form="true"] {
+    width: min(34rem, calc(100vw - var(--perch-space-8) * 2));
+  }
+
+  /* A declared width, which wins over the one the content implies. Ceilings
+     rather than widths: each is the smaller of its own size and what the
+     window has, so the largest is still a panel on a phone and not a page
+     that scrolls sideways. */
+  .perch-modal[data-width] {
+    width: min(var(--perch-modal-width), calc(100vw - var(--perch-space-8) * 2));
+    max-width: none;
+  }
+
+  .perch-modal[data-width="sm"] {
+    --perch-modal-width: 24rem;
+  }
+
+  .perch-modal[data-width="md"] {
+    --perch-modal-width: 28rem;
+  }
+
+  .perch-modal[data-width="lg"] {
+    --perch-modal-width: 32rem;
+  }
+
+  .perch-modal[data-width="xl"] {
+    --perch-modal-width: 36rem;
+  }
+
+  .perch-modal[data-width="2xl"] {
+    --perch-modal-width: 42rem;
+  }
+
+  .perch-modal[data-width="3xl"] {
+    --perch-modal-width: 48rem;
+  }
+
+  .perch-modal[data-width="4xl"] {
+    --perch-modal-width: 56rem;
+  }
+
+  .perch-modal[data-width="5xl"] {
+    --perch-modal-width: 64rem;
+  }
+
+  .perch-modal[data-width="6xl"] {
+    --perch-modal-width: 72rem;
+  }
+
+  .perch-modal[data-width="7xl"] {
+    --perch-modal-width: 80rem;
+  }
+
+  /* The one that is not a ceiling. `screen` is the window, so the margin the
+     others keep would be a promise it is not making. */
+  .perch-modal[data-width="screen"] {
+    @apply w-[100vw] max-w-[100vw] h-[100vh] max-h-[100vh] rounded-none;
+  }
+
+  /* Against the side rather than in the middle. The dialog is still the
+     dialog — `showModal()` gives the focus trap, the Escape key and the inert
+     background whatever this does with the box. */
+  .perch-modal[data-slide-over="true"] {
+    @apply h-[100dvh] max-h-[100dvh] rounded-none;
+    margin: 0 0 0 auto;
+    border-width: 0 0 0 1px;
+  }
+
+  .perch-modal[data-slide-over="true"] .perch-modal__panel {
+    @apply h-full overflow-y-auto;
+  }
+
+  /* A full-height panel puts its footer at the foot of it. Left alone the
+     fields sit at the top and the button lands halfway up an empty column,
+     which reads as a panel that failed to finish rather than one with room
+     to spare. */
+  .perch-modal[data-slide-over="true"] .perch-modal__panel > form {
+    @apply flex flex-1 flex-col min-h-0;
+  }
+
+  .perch-modal[data-slide-over="true"] .perch-form-actions {
+    @apply mt-auto;
+  }
+
+  /* Only where the reader has not asked for less. A panel arriving from off
+     screen is motion, and motion is a thing some people have told their
+     machine they do not want. */
+  @variant motion-safe {
+    .perch-modal[data-slide-over="true"][open] {
+      animation: perch-slide-in 180ms ease-out;
+    }
+  }
+
+  /* The footer is a card on a page, where it sits on the page ground. Inside
+     a dialog it is already on a surface, and a second one reads as a box in a
+     box. */
+  .perch-modal .perch-form-actions {
+    @apply mt-(--perch-space-6) rounded-none;
+    padding: var(--perch-space-6) 0 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--perch-border-subtle);
+  }
+
+  .perch-modal::backdrop {
+    @apply bg-overlay-scrim;
+  }
+
+  .perch-modal__panel {
+    @apply flex flex-col gap-(--perch-space-5) p-(--perch-space-8) overflow-y-auto;
+    /* Scrolls rather than spills. A dialog is capped at the viewport by the
+       browser's own stylesheet, so a panel taller than that was clipped and
+       the rest could not be reached at all. */
+    max-height: calc(100dvh - var(--perch-space-8) * 2);
+  }
+
+  .perch-modal__bar {
+    @apply flex items-start justify-between gap-(--perch-space-4);
+  }
+
+  /**
+   * A dialog holding a form ignores a click on the backdrop on purpose, so
+   * this and Escape are the only ways out of one — and a touch screen has no
+   * Escape. On a phone a slide-over fills the window and takes the backdrop
+   * with it, which leaves this corner as the only thing left to press. So the
+   * coarse-pointer floor is the AAA target rather than the AA one: being the
+   * only way out earns it.
+   */
+  .perch-modal__close {
+    /* The pointer target every other control here keeps. */
+    @apply flex-none min-w-[24px] min-h-[24px] p-0 text-content-secondary text-lg
+      cursor-pointer;
+    border: 0;
+    background: none;
+    line-height: 1;
+  }
+
+  @variant coarse {
+    .perch-modal__close {
+      @apply min-w-[44px] min-h-[44px];
+    }
+  }
+
+  .perch-modal__close:hover:not(:disabled) {
+    @apply text-content;
+  }
+
+  .perch-modal__close:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .perch-modal__heading {
+    @apply m-0 text-xl text-balance;
+    font-weight: 600;
+  }
+
+  .perch-modal__description {
+    @apply m-0 text-control text-content-muted text-pretty;
+  }
+
+  /* The confirming button last, where the eye ends up, and after the way out. */
+  .perch-modal__actions {
+    @apply flex justify-end gap-(--perch-space-4) mt-(--perch-space-3);
+  }
+}
+
+@keyframes perch-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}

@@ -33,9 +33,9 @@ by what they are for rather than by what they look like.
 
 ```css
 :root {
-  --perch-accent: #21594a;
-  --perch-accent-hover: #1a4a3e;
-  --perch-radius: 6px;
+  --perch-accent: #18181b;
+  --perch-accent-hover: #3f3f46;
+  --perch-radius: 8px;
   --perch-font-sans: "Inter", system-ui, sans-serif;
 }
 ```
@@ -49,7 +49,7 @@ like it works, so when you cannot find the one that controls a thing, the answer
 it is controlled somewhere else rather than that you have missed it.
 
 Component styles reference these and never a raw colour. That is the rule the token layer
-exists to make possible: a screen that names `#21594a` cannot be re-themed, and one theme
+exists to make possible: a screen that names `#18181b` cannot be re-themed, and one theme
 is how raw colours get back into components.
 
 ## Fonts

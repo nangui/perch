@@ -17,7 +17,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { StatNode } from "@perchjs/core";
-import { stat, widgets } from "./styled-system/recipes/index.js";
 import { IconMark } from "./icons.js";
 
 /** One card's place and address, as the shell sent it. */
@@ -44,12 +43,15 @@ export function PanelWidgets({ widgets: cards, load }: PanelWidgetsProps): React
   // page whose every card this reader may not have, are the same page.
   if (cards.length === 0) return null;
 
-  const grid = widgets();
-
   return (
-    <div className={grid.root}>
+    <div className="perch-widgets__root">
       {cards.map((card) => (
-        <Widget key={card.name} card={card} load={load} className={grid.item} />
+        <Widget
+          key={card.name}
+          card={card}
+          load={load}
+          className="perch-widgets__item"
+        />
       ))}
     </div>
   );
@@ -67,7 +69,7 @@ function Widget({
 }: {
   readonly card: WidgetCard;
   readonly load: PanelWidgetsProps["load"];
-  /** The grid's own class for a cell, handed down so the recipe is read once. */
+  /** The grid's own class for a cell, handed down. */
   readonly className: string;
 }): ReactNode {
   const [asked, setAsked] = useState<Asked>({ kind: "asking" });
@@ -113,13 +115,13 @@ function Widget({
       {...(asked.kind === "asking" ? { "aria-busy": true } : {})}
     >
       {asked.kind === "asking" ? (
-        <div className={stat({ state: "waiting" }).root}>
+        <div className="perch-stat__root perch-stat__root--state_waiting">
           <span className="perch-visually-hidden">Loading</span>
         </div>
       ) : asked.kind === "failed" ? (
         // In its own box, which is the point: the others are still filling in
         // while this one says so.
-        <div className={stat({ state: "failed" }).root} role="alert">
+        <div className="perch-stat__root perch-stat__root--state_failed" role="alert">
           <span>That did not load.</span>
           <button type="button" className="perch-button" onClick={ask}>
             Try again
@@ -153,35 +155,32 @@ function spanStyle(card: WidgetCard): Record<string, string> | undefined {
 /**
  * The tones a card may carry, which are the ones an entry may.
  *
- * A tuple rather than a set, so that finding a name in it narrows to the name:
- * the recipe's own type takes the four and refuses a string, which is the
- * closed vocabulary being held by the compiler instead of by a rule that
- * matches an attribute or quietly does not.
+ * Each has a rule of its own in the stylesheet, `.perch-stat__description--tone_x`,
+ * so a name outside them would be a class nothing draws.
  */
 const TONES = ["neutral", "success", "warning", "danger"] as const;
 
 function StatCard({ card }: { readonly card: StatNode }): ReactNode {
-  // A variant now rather than an attribute a rule has to match. A name
-  // outside the four is dropped and the card draws without one, which is what
-  // the panel did before and is now also what it is able to do.
-  const tone = TONES.find((one) => one === card.tone);
-  const classes = stat(tone === undefined ? {} : { tone });
+  // A name outside the four is dropped, and the card draws as a neutral one.
+  const tone = TONES.find((one) => one === card.tone) ?? "neutral";
 
   return (
-    <div className={classes.root}>
-      <div className={classes.head}>
-        <span className={classes.label}>{card.label}</span>
+    <div className="perch-stat__root">
+      <div className="perch-stat__head">
+        <span className="perch-stat__label">{card.label}</span>
         {card.icon === undefined ? null : (
-          <IconMark name={card.icon} className={classes.icon} />
+          <IconMark name={card.icon} className="perch-stat__icon" />
         )}
       </div>
 
-      <strong className={classes.value}>{reads(card)}</strong>
+      <strong className="perch-stat__value">{reads(card)}</strong>
 
       {card.description === undefined ? null : (
-        <div className={classes.description}>
+        <div
+          className={`perch-stat__description perch-stat__description--tone_${tone}`}
+        >
           {card.descriptionIcon === undefined ? null : (
-            <IconMark name={card.descriptionIcon} className={classes.trend} />
+            <IconMark name={card.descriptionIcon} className="perch-stat__trend" />
           )}
           <span>{card.description}</span>
         </div>

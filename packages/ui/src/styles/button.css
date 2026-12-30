@@ -1,0 +1,78 @@
+/**
+ * The button.
+ *
+ * In source order, and that is load-bearing rather than tidy. Two of these weigh
+ * the same: a modifier's hover and the disabled state are both a class and one
+ * more thing. Between equals the later rule wins.
+ */
+@layer components {
+  .perch-button {
+    /* The height of the controls beside it, so a Save under a column of
+       fields is not the smallest thing on the page. */
+    @apply inline-flex items-center justify-center gap-(--perch-space-3)
+      h-(--perch-control-height) px-(--perch-space-7) py-0 rounded-md bg-surface
+      text-content font-sans text-control whitespace-nowrap cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+    font-weight: 500;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+    /* The list page's create action is an anchor: it goes somewhere, so it
+       says so honestly, and then it has to stop underlining itself. */
+    text-decoration: none;
+  }
+
+  .perch-button:hover {
+    @apply bg-surface-muted;
+  }
+
+  /* One rule for the two ways a button says it cannot be used.
+
+     `aria-disabled` keeps it in the tab order, so the focus a reader is
+     holding does not fall to the body, and `data-disabled` is what the
+     stylesheet reads — the pair the control uses.
+
+     Both weigh the same as each other and more than a modifier: a class plus
+     a pseudo-class, or a class plus an attribute, against a modifier's single
+     class. So a disabled primary or danger button looks disabled wherever
+     this sits. */
+  .perch-button:disabled,
+  .perch-button[data-disabled="true"] {
+    @apply text-content-muted bg-surface-muted cursor-not-allowed;
+  }
+
+  .perch-button:focus-visible {
+    @apply border-accent;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-button--primary {
+    @apply border-accent bg-accent text-content-inverse;
+    font-weight: 500;
+  }
+
+  .perch-button--primary:hover {
+    @apply bg-accent-hover border-accent-hover;
+  }
+
+  .perch-button--icon {
+    /* A width alone is only a preference to a flex item. */
+    @apply flex-none w-(--perch-control-height-sm) h-(--perch-control-height-sm) p-0
+      border-border text-content-muted;
+  }
+
+  .perch-button--icon:hover {
+    @apply text-content;
+  }
+
+  .perch-button--danger {
+    @apply border-danger-border text-danger;
+  }
+
+  .perch-button--danger:hover {
+    @apply bg-danger-surface;
+  }
+}

@@ -1,0 +1,166 @@
+/**
+ * An infolist entry: the value a record shows, read rather than typed.
+ */
+@layer components {
+  .perch-entry {
+    /* The value keeps its line; the button sits at the end of it. */
+    @apply flex items-center min-h-(--perch-control-height) m-0 text-content
+      text-control gap-(--perch-space-2);
+  }
+
+  /* Nothing there, said plainly rather than left as a blank line to puzzle
+     over. */
+  .perch-entry[data-empty="true"] {
+    @apply text-content-secondary;
+  }
+
+  /* The mark an infolist shows in place of a word. Sized like the words it
+     stands among, so a column of entries keeps one rhythm whether a row reads
+     as a sentence or as a shape. */
+  .perch-entry__mark {
+    @apply text-control;
+  }
+
+  .perch-entry__mark[data-tone="success"] {
+    @apply text-success-content;
+  }
+
+  .perch-entry__mark[data-tone="warning"] {
+    @apply text-warning-content;
+  }
+
+  .perch-entry__mark[data-tone="danger"] {
+    @apply text-danger-content;
+  }
+
+  /* Worth a reader's attention: `flex-wrap` and the gap below both need a flex
+     container, and nothing here declares `display` on this element. Both are
+     therefore inert. */
+  .perch-entry__pictures {
+    @apply flex-wrap;
+  }
+
+  .perch-entry__picture {
+    @apply flex-none object-cover rounded-md bg-surface-muted;
+    width: var(--perch-picture, 40px);
+    height: var(--perch-picture, 40px);
+  }
+
+  .perch-entry__picture[data-circular="true"] {
+    border-radius: 50%;
+  }
+
+  /* Overlapping rather than in a line: it says "these belong together and
+     there are this many" in the width of about two. The ring is what keeps
+     the one behind from reading as a smudge on the one in front. */
+  .perch-entry__pictures[data-stacked="true"] {
+    @apply gap-0;
+  }
+
+  .perch-entry__pictures[data-stacked="true"]
+    .perch-entry__picture
+    + .perch-entry__picture {
+    margin-left: calc(var(--perch-picture, 40px) / -3);
+  }
+
+  .perch-entry__pictures[data-stacked="true"] .perch-entry__picture {
+    box-shadow: 0 0 0 2px var(--perch-surface);
+  }
+
+  .perch-entry__colour {
+    @apply inline-flex items-center gap-(--perch-space-2);
+  }
+
+  .perch-entry__swatch {
+    @apply flex-none w-[16px] h-[16px] rounded-sm;
+    /* A border, so a colour the same as the page still reads as a patch and
+       not as a gap where one failed to draw. */
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-entry__code {
+    @apply font-mono;
+  }
+
+  .perch-entry__link {
+    @apply text-accent;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* Quiet until wanted. A copy button beside every value on a dense page is a
+     column of icons competing with the values themselves. */
+  .perch-entry__copy {
+    @apply flex-none px-(--perch-space-1) py-0 text-content-subtle cursor-pointer
+      opacity-0;
+    border: 0;
+    background: none;
+    transition: opacity 120ms ease;
+  }
+
+  @variant motion-reduce {
+    .perch-entry__copy {
+      transition: none;
+    }
+  }
+
+  .perch-entry:hover .perch-entry__copy,
+  .perch-entry__copy:focus-visible {
+    @apply opacity-100;
+  }
+
+  /* A colour without a pill colours the words. The same four names either
+     way. */
+  .perch-entry[data-tone="success"] {
+    @apply text-success-content;
+  }
+
+  .perch-entry[data-tone="warning"] {
+    @apply text-warning-content;
+  }
+
+  .perch-entry[data-tone="danger"] {
+    @apply text-danger-content;
+  }
+
+  .perch-entry[data-tone="neutral"] {
+    @apply text-content-secondary;
+  }
+
+  /**
+   * The pairs in a Json column, shown.
+   *
+   * A table because that is what two named columns of data are, and because the
+   * headings have to be real ones: the form beside it hides its headings, each
+   * of its cells being a box that carries its own name, and a read page has no
+   * such thing to lean on.
+   */
+  .perch-pairs {
+    /* Not the full width: a settings column of short pairs stretched across a
+       page puts a hand's width of nothing between a key and its value. */
+    @apply border-collapse w-auto max-w-full text-left;
+  }
+
+  .perch-pairs th,
+  .perch-pairs td {
+    @apply align-top;
+    padding: var(--perch-space-1) var(--perch-space-3) var(--perch-space-1) 0;
+    font-weight: normal;
+  }
+
+  .perch-pairs thead th {
+    @apply text-content-subtle text-sm uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .perch-pairs tbody th {
+    @apply text-content-subtle;
+    /* Long keys wrap rather than pushing the values off the page. */
+    word-break: break-word;
+  }
+
+  .perch-pairs tbody td {
+    @apply text-content;
+    word-break: break-word;
+  }
+}

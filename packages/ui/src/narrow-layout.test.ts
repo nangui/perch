@@ -14,47 +14,43 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Both sheets, the generated one first, as the panel serves them.
+// The compiled sheet and the door it is served through.
 const STYLES = [
-  readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+  readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
 ].join("\n");
 
-/** The body of the at-rule opening with this condition, counting from `from`. */
-function blockOf(condition: string, from = 0): string {
-  const at = STYLES.indexOf(`@media ${condition}`, from);
-  expect(at, `no rule for ${condition}`).toBeGreaterThan(-1);
+/** Every at-rule opening with this condition, whole. */
+function blocksOf(condition: string): readonly string[] {
+  const out: string[] = [];
+  for (let from = 0; ;) {
+    const at = STYLES.indexOf(`@media ${condition}`, from);
+    if (at === -1) return out;
 
-  let depth = 0;
-  for (let cursor = STYLES.indexOf("{", at); cursor < STYLES.length; cursor += 1) {
-    if (STYLES[cursor] === "{") depth += 1;
-    if (STYLES[cursor] === "}") {
-      depth -= 1;
-      if (depth === 0) return STYLES.slice(at, cursor + 1);
+    let depth = 0;
+    let cursor = STYLES.indexOf("{", at);
+    for (; cursor < STYLES.length; cursor += 1) {
+      if (STYLES[cursor] === "{") depth += 1;
+      if (STYLES[cursor] === "}") depth -= 1;
+      if (depth === 0) break;
     }
+    out.push(STYLES.slice(at, cursor + 1));
+    from = cursor + 1;
   }
-  return "";
 }
 
 /**
- * The block at this width that names this selector, wherever it sits.
+ * What the sheet says about this selector at this width.
  *
- * Found by what it holds rather than by being the first or the second. There
- * are several blocks at this width now — the dashboard's grid collapses here
- * too — so counting them picks whichever surface happens to be written first.
- * Position still matters for the shell, and the test below holds it directly
- * instead of leaving it implied by a lookup.
+ * Every block naming it, because a surface writes each narrow rule beside the
+ * one it undoes. Where they sit still matters, and `emitted-order.test.ts`
+ * holds that for the whole sheet.
  */
 function narrowBlockNaming(selector: string): string {
   const condition = "(max-width: 40rem)";
-  for (let from = 0; ;) {
-    const at = STYLES.indexOf(`@media ${condition}`, from);
-    if (at === -1) break;
-    const block = blockOf(condition, at);
-    if (block.includes(selector)) return block;
-    from = at + block.length;
-  }
-  expect.fail(`no block at ${condition} names ${selector}`);
+  const named = blocksOf(condition).filter((block) => block.includes(selector));
+  expect(named, `no block at ${condition} names ${selector}`).not.toEqual([]);
+  return named.join("\n");
 }
 
 describe("a form in a narrow window", () => {
@@ -68,10 +64,7 @@ describe("a form in a narrow window", () => {
   it("closes the gap the columns had needed", () => {
     // The space that separated two columns reads as a space between unrelated
     // things once everything is one column.
-    // Either spelling of the step: a hand-written rule names the property a
-    // theme overrides, a generated one reaches it through the alias the styling
-    // engine names after its category.
-    expect(narrow()).toMatch(/gap:\s*var\(--perch-(?:space|spacing)-\d\)/);
+    expect(narrow()).toMatch(/gap:\s*var\(--perch-space-\d\)/);
   });
 
   it("is keyed to the width and not to the device", () => {
@@ -92,8 +85,7 @@ describe("a form in a narrow window", () => {
 describe("the shell in a narrow window", () => {
   // After the rules it undoes, because at equal specificity the last one wins.
   // Placed beside the grid's rules it lost to `display: flex` and measured as
-  // no change at all. Which block that is no longer depends on where anybody
-  // wrote it: both halves are generated, so it is found by what it names.
+  // no change at all.
   const shell = (): string => narrowBlockNaming(".perch-shell");
 
   it("stacks the navigation above the page rather than beside it", () => {
@@ -132,19 +124,12 @@ describe("the shell in a narrow window", () => {
   });
 
   it("lets the navigation take the width instead of a fixed column", () => {
-    expect(shell()).toContain("width: auto");
+    expect(narrowBlockNaming(".perch-nav")).toMatch(/\.perch-nav\s*\{[^}]*width: auto/);
   });
 
   it("comes after the rule it has to undo, or it does nothing at all", () => {
     // The bug this file exists to keep out: the rule was right, unreachable,
     // and silent about it.
-    //
-    // Still the right thing to measure — the order in the sheet the panel
-    // serves — but no longer for the reason it was written. Both halves are
-    // generated now, so where the block lands is the engine's decision rather
-    // than a file somebody keeps in order, and `emitted-order.test.ts` is
-    // what reads that decision off the sheet. This stays because it is about
-    // this layout and names the fault.
     const flex = STYLES.indexOf(".perch-shell {");
     const block = STYLES.indexOf("@media (max-width: 40rem)", flex);
 
@@ -190,7 +175,7 @@ describe("a list's place on the page at any width", () => {
     // the header holds the tools beside the title as well.
     expect(page).toContain("margin: var(--perch-space-4) 0 var(--perch-space-8)");
     expect(title).toContain("margin: var(--perch-space-4) 0 0");
-    expect(header).toContain("margin-bottom: var(--perch-spacing-8)");
+    expect(header).toContain("margin-bottom: var(--perch-space-8)");
   });
 });
 

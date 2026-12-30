@@ -1,0 +1,692 @@
+/**
+ * The fields a reader picks from, and what they open.
+ */
+@layer components {
+  .perch-popover {
+    @apply overflow-hidden rounded-lg bg-surface z-40;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+  }
+
+  /* ---------------------------------------------------------- checkbox list */
+
+  /*
+   * A group of choices, any number of them taken. A fieldset, so the browser
+   * announces it as a group and each box keeps its own tab stop — no border of
+   * its own, because the shell around the field already draws one.
+   */
+  .perch-checkbox-list {
+    @apply min-w-0 m-0 p-0;
+    border: 0;
+  }
+
+  /*
+   * One column unless the field asked for more. The count arrives as a custom
+   * property so the number is the component's and the grid is this file's.
+   */
+  .perch-checkbox-list__options {
+    @apply grid;
+    grid-template-columns: repeat(var(--perch-choices, 1), minmax(0, 1fr));
+    gap: var(--perch-space-3) var(--perch-space-6);
+  }
+
+  .perch-checkbox-list__option,
+  .perch-checkbox-list__all {
+    @apply flex items-center gap-(--perch-space-3) min-w-0;
+  }
+
+  /* Set apart from the choices it acts on: it is a control over them, not one. */
+  .perch-checkbox-list__all {
+    @apply mb-(--perch-space-3) pb-(--perch-space-3) text-content-secondary
+      text-control;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-checkbox-list__label {
+    @apply min-w-0 text-control cursor-pointer;
+  }
+
+  .perch-checkbox-list__input:disabled + .perch-checkbox-list__label {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  .perch-checkbox-list--empty {
+    @apply flex items-center min-h-(--perch-control-height);
+  }
+
+  .perch-checkbox-list__empty {
+    @apply text-content-muted text-control;
+  }
+
+  /* A select: the option rows, the chevron, and the button that adds a row.
+     The rows are drawn by three components. */
+
+  /* ------------------------------------------------------- small shared pieces */
+
+  /* A select that can make the row it is missing, and the button that does it.
+     Beside the control rather than inside it, so all three flavours of select get
+     it without any of them knowing it is there. */
+  .perch-select-create {
+    /* The control's own height, so the two are the same object seen twice rather
+       than a button that happens to be nearby. */
+    @apply flex-none h-(--perch-control-height) w-(--perch-control-height) rounded-md
+      bg-surface-muted text-content-muted text-lg cursor-pointer;
+    border: 1px solid var(--perch-border);
+    line-height: 1;
+  }
+
+  .perch-select-create:hover {
+    @apply text-content border-accent-border;
+  }
+
+  .perch-select-create:focus-visible {
+    outline: 2px solid var(--perch-accent);
+    outline-offset: 2px;
+  }
+
+  /* -------------------------------------------------------------------- select */
+  .perch-select__chevron {
+    /* Sized to the one the native selects are given rather than to the smallest
+       step in the scale. Two chevrons of two weights on a screen is what makes a
+       styled control and a browser control look like two products. */
+    @apply flex-none ml-auto text-base text-content-muted;
+    line-height: 1;
+  }
+
+  .perch-option {
+    @apply flex items-center gap-(--perch-space-4) h-(--perch-control-height-inner)
+      mx-(--perch-space-2) my-0 px-(--perch-space-4) py-0 rounded-sm text-content
+      text-control cursor-pointer select-none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    /* The ground marks where the keyboard is, as in a menu. */
+    box-shadow: none;
+  }
+
+  /* On the options rather than round them: three components hold them in three
+     boxes, one of which has a search line that runs edge to edge. */
+  .perch-option:first-of-type {
+    @apply mt-(--perch-space-2);
+  }
+
+  .perch-option:last-of-type {
+    @apply mb-(--perch-space-2);
+  }
+
+  .perch-option[data-highlighted],
+  .perch-option:hover {
+    @apply bg-surface-muted;
+  }
+
+  /* A combobox names its active option with `aria-activedescendant` rather than
+     focusing it, so the highlight has to be drawn: without this the keyboard
+     moves through a list that never looks like it moved. */
+  .perch-option[data-active="true"] {
+    @apply bg-surface-muted;
+  }
+
+  .perch-option[aria-selected="true"] {
+    font-weight: 500;
+  }
+
+  .perch-option[data-state="checked"] {
+    font-weight: 500;
+  }
+
+  .perch-option[data-disabled] {
+    @apply text-content-muted bg-surface-muted cursor-not-allowed;
+  }
+
+  .perch-option__meta {
+    @apply ml-auto font-mono text-sm text-content-muted;
+  }
+
+  /* At the end of the row, where a reader looks for it. Pushed by the meta
+     when there is one, and by itself when there is not: without this an
+     option with no meta drew its tick against the word, "Any ✓". */
+  .perch-option__check {
+    @apply w-[12px] flex-none ml-auto text-accent text-base;
+  }
+
+  .perch-option__meta ~ .perch-option__check {
+    @apply ml-0;
+  }
+
+  /**
+   * The date grid's clothes. Ark draws the grid itself.
+   *
+   * A panel of a stated width, a day that is a seventh of it, and a height
+   * worked out from six rows so the panel does not change size between a
+   * month of five weeks and one of six.
+   *
+   * Classes only: Ark writes its state attributes without values, so a rule
+   * keyed on `[data-selected="true"]` would never match.
+   */
+  .perch-calendar {
+    @apply w-[300px] p-(--perch-space-6);
+  }
+
+  .perch-calendar__head {
+    @apply flex items-center gap-(--perch-space-4) mb-(--perch-space-5) text-control;
+    font-weight: 600;
+  }
+
+  .perch-calendar__nav {
+    @apply flex gap-(--perch-space-2) ml-auto;
+  }
+
+  .perch-calendar__nav-button {
+    @apply flex items-center justify-center w-[24px] h-[24px] rounded-md
+      text-content-muted text-sm cursor-pointer;
+    border: 1px solid var(--perch-border);
+    background: none;
+  }
+
+  .perch-calendar__nav-button:hover {
+    @apply bg-surface-muted text-content;
+  }
+
+  /* A real table, because the grid is a real grid now: `role="grid"` obliges
+     `row` and `gridcell` descendants, and the day view renders them. */
+  .perch-calendar__table {
+    @apply w-full table-fixed border-collapse;
+  }
+
+  .perch-calendar__weekday {
+    @apply font-mono text-xs text-content-subtle text-center;
+    font-weight: 400;
+  }
+
+  .perch-calendar__cell {
+    @apply p-0;
+  }
+
+  /* The gap between days is this margin, where it used to be a grid gap: the
+     table owns the columns now. Half a step each side, so seven columns still
+     spend one step apiece — which is what the target-size check divides by. */
+  .perch-calendar__day {
+    @apply flex items-center justify-center h-(--perch-control-height-sm) rounded-md
+      text-content font-mono text-base cursor-pointer;
+    margin: calc(var(--perch-space-1) / 2);
+  }
+
+  /* Valueless, every state below. The grid writes `data-selected=""` for true
+     and leaves the attribute off for false, so a `="true"` test never matches
+     one — which is how these read before the grid changed hands. */
+  .perch-calendar__day:not([data-disabled]):hover {
+    @apply bg-surface-skeleton-strong;
+  }
+
+  .perch-calendar__day:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-calendar__day[data-outside-range],
+  .perch-calendar__day[data-disabled] {
+    @apply text-content-muted cursor-not-allowed;
+  }
+
+  .perch-calendar__day[data-today] {
+    box-shadow: inset 0 0 0 1px var(--perch-accent);
+  }
+
+  .perch-calendar__day[data-selected] {
+    @apply bg-accent text-content-inverse;
+  }
+
+  /* What the popover holds while the grid's chunk is in flight: the heading, the
+     weekday row and the six weeks `fixedWeeks` guarantees, so the panel does not
+     resize under the reader between the click and the grid. */
+  .perch-calendar__waiting {
+    height: calc(
+      6 * (var(--perch-control-height-sm) + var(--perch-space-1)) +
+        var(--perch-text-xs) + var(--perch-space-5) + 24px
+    );
+  }
+
+  .perch-calendar__footer {
+    @apply flex items-center gap-(--perch-space-4) mt-(--perch-space-5)
+      pt-(--perch-space-5);
+    border-top: 1px solid var(--perch-border-subtle);
+  }
+
+  /**
+   * The two comboboxes: a searchable select, and the one a relation uses.
+   *
+   * The option rows are not here: the plain select draws them too, and
+   * nothing here reaches into them.
+   *
+   * Neither result row takes focus. The keyboard moves a highlight along
+   * them while focus stays in the search box, which is why they quiet the
+   * outline and draw their state from an attribute.
+   */
+
+  /* Square with the popover: the input is the top edge of the panel, so it drops
+     its own border and radius rather than drawing a box inside a box. */
+  .perch-combobox__input {
+    @apply w-full rounded-none;
+    border: 0;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-combobox__list {
+    @apply max-h-[15rem] m-0 p-0 overflow-y-auto;
+    list-style: none;
+  }
+
+  .perch-combobox__empty,
+  .perch-combobox__status {
+    @apply block px-(--perch-space-5) py-(--perch-space-4) text-content-subtle
+      text-control;
+  }
+
+  /* Empty while nothing is in flight, and an empty box with padding is a gap the
+     list appears to float below. */
+  .perch-combobox__status:empty {
+    @apply hidden;
+  }
+
+  /* Relation combobox: a search header, results, and a footer that states the
+     keyboard contract rather than hiding it. */
+  .perch-combobox {
+    @apply flex flex-col overflow-hidden rounded-lg bg-surface;
+    border: 1px solid var(--perch-border-strong);
+  }
+
+  .perch-combobox__search {
+    @apply flex items-center gap-(--perch-space-4) h-[36px] px-(--perch-space-5) py-0
+      bg-surface-raised;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-combobox__search-input {
+    @apply flex-auto min-w-0 text-content font-sans text-control;
+    border: none;
+    background: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-combobox__glass {
+    @apply flex-none w-[11px] h-[11px];
+    border: 1.5px solid var(--perch-content-muted);
+    border-radius: 50%;
+  }
+
+  .perch-combobox__count {
+    @apply ml-auto flex-none font-mono text-sm text-content-muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-combobox__result {
+    @apply flex items-center gap-(--perch-space-5) min-h-[38px] px-(--perch-space-5)
+      py-(--perch-space-3) cursor-pointer;
+    border-bottom: 1px solid var(--perch-border-subtle);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-combobox__result[data-highlighted="true"],
+  .perch-combobox__result:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-combobox__result[data-selected="true"] {
+    @apply bg-accent-surface;
+  }
+
+  .perch-combobox__avatar {
+    @apply flex items-center justify-center flex-none w-[24px] h-[24px] rounded-md
+      bg-surface-skeleton-strong text-xs text-content-muted;
+    font-weight: 600;
+  }
+
+  .perch-combobox__lines {
+    @apply flex flex-col min-w-0;
+  }
+
+  .perch-combobox__name {
+    @apply overflow-hidden text-control text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .perch-combobox__meta {
+    @apply font-mono text-sm text-content-subtle;
+  }
+
+  .perch-combobox__footer {
+    @apply flex items-center gap-(--perch-space-4) h-[30px] px-(--perch-space-5) py-0
+      bg-surface-raised font-mono text-sm text-content-subtle;
+  }
+
+  /**
+   * The switch field, and the choice group that wears buttons.
+   *
+   * Two surfaces. `ChoiceGroup` draws the second from the same markup it draws
+   * `.perch-radio` from, and no rule names both looks — which is what lets
+   * them move without the dot look following.
+   */
+
+  /* -------------------------------------------------------------------- toggle
+
+     Commits at 0 ms. The knob moves immediately and does not return unless the
+     server refuses; the hairline under the row marks the round trip. */
+  .perch-toggle-row {
+    @apply flex items-start gap-(--perch-space-6);
+  }
+
+  /* 24 px, not the design's 22: §2.5.8 target size. Centred because the knob used
+     to fill the padding box exactly. */
+  .perch-toggle {
+    @apply relative flex items-center flex-none w-[36px] h-[24px] p-(--perch-space-1)
+      bg-surface-skeleton-strong cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+    border-radius: 12px;
+    transition:
+      background 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .perch-toggle:focus-visible {
+    @apply border-accent;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-toggle[data-state="checked"] {
+    @apply bg-accent border-accent;
+  }
+
+  .perch-toggle[data-inflight="true"][data-state="checked"] {
+    background: var(--perch-accent-track);
+    border-color: var(--perch-accent-track-border);
+  }
+
+  .perch-toggle[data-disabled],
+  .perch-toggle:disabled {
+    @apply cursor-not-allowed bg-surface-skeleton border-border;
+  }
+
+  .perch-toggle[data-disabled][data-state="checked"],
+  .perch-toggle:disabled[data-state="checked"] {
+    @apply bg-surface-skeleton border-border;
+  }
+
+  .perch-toggle__knob {
+    @apply flex items-center justify-center w-[16px] h-[16px] bg-surface
+      will-change-transform;
+    border-radius: 50%;
+    transition: transform 140ms ease;
+  }
+
+  .perch-toggle[data-state="checked"] .perch-toggle__knob {
+    transform: translateX(14px);
+  }
+
+  .perch-toggle:disabled .perch-toggle__knob {
+    @apply bg-surface-muted;
+  }
+
+  /* One of three signs, never the only one: the role says it and the knob's
+     position shows it, both of which survive a reader who cannot see colour. */
+  .perch-toggle[data-on-color="success"][data-state="checked"] {
+    @apply border-success-content bg-success-content;
+  }
+
+  .perch-toggle[data-on-color="danger"][data-state="checked"] {
+    @apply border-danger bg-danger;
+  }
+
+  /* The smallest mark the panel draws: ten pixels inside a sixteen-pixel knob.
+     Nothing here places it — the knob is a centring box now, and a drawing that
+     brought its own would be a box inside a box the same size. */
+  .perch-toggle__icon {
+    @apply text-xs text-content-secondary;
+  }
+
+  .perch-toggle-text {
+    @apply flex flex-col gap-(--perch-space-1) min-w-0;
+  }
+
+  .perch-toggle-text__label {
+    @apply flex items-baseline gap-(--perch-space-4) text-control text-content;
+    font-weight: 500;
+  }
+
+  .perch-toggle-row[data-disabled="true"] .perch-toggle-text__label {
+    @apply text-content-muted;
+  }
+
+  .perch-toggle-text__help {
+    @apply text-base text-content-muted text-pretty;
+  }
+
+  .perch-toggle-text__help[data-error="true"] {
+    @apply text-danger-content;
+  }
+
+  /* --------------------------------------------------------- toggle buttons */
+
+  /*
+   * A radio group wearing buttons: the same native inputs, taken out of sight
+   * rather than out of the tab order, with the label beside each one drawn as the
+   * thing the reader presses.
+   */
+
+  /*
+   * Stacked, one column as wide as the longest choice, so the buttons share a
+   * width without taking the whole field: three widths in a column read as an
+   * accident rather than as a set, and three full-width bars are a lot of weight
+   * for a word each.
+   */
+  .perch-toggles {
+    @apply grid gap-(--perch-space-3) min-w-0;
+    grid-template-columns: max-content;
+  }
+
+  /* Sharing an edge means standing in a row, whatever was said about inline. */
+  .perch-toggles[data-inline="true"],
+  .perch-toggles[data-grouped="true"] {
+    @apply flex flex-wrap items-center;
+  }
+
+  .perch-toggles[data-grouped="true"] {
+    /* One block or nothing. Wrapped, the joined edges pull the rows sideways and
+       only the first and last are rounded — three overlapping strips where a
+       segmented control was. Too narrow to fit, it scrolls as one. */
+    @apply gap-0 flex-nowrap max-w-full overflow-x-auto;
+  }
+
+  .perch-toggles__option {
+    @apply flex min-w-0;
+  }
+
+  /* Out of sight, not out of the layout: `display: none` would take the input
+     out of the tab order, and the arrow keys with it. */
+  .perch-toggles__input {
+    @apply absolute w-px h-px m-[-1px] p-0 overflow-hidden whitespace-nowrap;
+    clip-path: inset(50%);
+  }
+
+  .perch-toggles__label {
+    /* Fills the option it stands in: the column's width when they are stacked,
+       and its own words when they are in a row. */
+    /* Centred, because stacked they are as wide as the field. */
+    @apply flex-auto inline-flex items-center justify-center h-(--perch-control-height)
+      px-(--perch-space-5) py-0 rounded-md bg-surface text-content-secondary
+      text-control whitespace-nowrap cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+    transition:
+      border-color 120ms ease,
+      background 120ms ease,
+      color 120ms ease;
+  }
+
+  .perch-toggles__input:not(:disabled) + .perch-toggles__label:hover {
+    @apply border-border-hover bg-surface-raised text-content;
+  }
+
+  .perch-toggles__input:checked + .perch-toggles__label {
+    @apply border-accent bg-accent-surface text-accent;
+  }
+
+  /* The ring is on the label, because the input it belongs to cannot be seen. */
+  .perch-toggles__input:focus-visible + .perch-toggles__label {
+    @apply border-accent;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-toggles__input:disabled + .perch-toggles__label {
+    @apply border-border bg-surface-muted text-content-subtle cursor-not-allowed;
+  }
+
+  /*
+   * Joined into one block: the edges between two buttons are one line rather than
+   * two, and only the ends of the row are rounded.
+   */
+  .perch-toggles[data-grouped="true"] .perch-toggles__option {
+    @apply flex-none;
+  }
+
+  .perch-toggles[data-grouped="true"] .perch-toggles__option + .perch-toggles__option {
+    @apply ml-[-1px];
+  }
+
+  .perch-toggles[data-grouped="true"] .perch-toggles__label {
+    @apply rounded-none;
+  }
+
+  .perch-toggles[data-grouped="true"]
+    .perch-toggles__option:first-child
+    .perch-toggles__label {
+    border-start-start-radius: var(--perch-radius);
+    border-end-start-radius: var(--perch-radius);
+  }
+
+  .perch-toggles[data-grouped="true"]
+    .perch-toggles__option:last-child
+    .perch-toggles__label {
+    border-start-end-radius: var(--perch-radius);
+    border-end-end-radius: var(--perch-radius);
+  }
+
+  /* The chosen one draws both of its edges, so its border is not half covered by
+     the neighbour it shares one with. */
+  .perch-toggles[data-grouped="true"]
+    .perch-toggles__input:checked
+    + .perch-toggles__label {
+    @apply relative z-1;
+  }
+
+  .perch-toggles__empty {
+    @apply inline-flex items-center h-(--perch-control-height) text-content-subtle
+      text-control;
+  }
+
+  /**
+   * The same choice group, wearing a dot.
+   *
+   * `ChoiceGroup` draws this and `.perch-toggles` from one markup with two
+   * class tables, so the pair above and this are one component seen twice.
+   * What differs is where the reader aims: there the label is the button, and
+   * here it is a dot beside it with the real input laid over it at nil
+   * opacity, which is why focus is drawn on the dot and not on the input.
+   */
+  .perch-radio {
+    @apply flex flex-col gap-(--perch-space-3) min-h-(--perch-control-height)
+      justify-center;
+  }
+
+  .perch-radio[data-inline="true"] {
+    /* The block above centres along the main axis to sit a lone column of options
+       against a control-height row. Turned sideways that same rule centres the
+       options across the page, which is where they were found. */
+    @apply flex-row flex-wrap gap-x-(--perch-space-6) items-center justify-start;
+  }
+
+  .perch-radio__option {
+    @apply flex items-center gap-(--perch-space-4) relative;
+  }
+
+  .perch-radio__input {
+    @apply absolute w-[18px] h-[18px] m-0 opacity-0 cursor-pointer;
+  }
+
+  .perch-radio__input:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .perch-radio__dot {
+    @apply inline-flex w-[18px] h-[18px] flex-none bg-surface;
+    border: 1px solid var(--perch-border-strong);
+    border-radius: 999px;
+  }
+
+  .perch-radio__input:checked + .perch-radio__dot {
+    border-color: var(--perch-accent);
+    border-width: 5px;
+  }
+
+  /* The ring follows the invisible input, so focus lands where the reader sees the
+     dot rather than nowhere at all. */
+  .perch-radio__input:focus-visible + .perch-radio__dot {
+    outline: 2px solid var(--perch-accent);
+    outline-offset: 2px;
+  }
+
+  .perch-radio__input:disabled + .perch-radio__dot {
+    @apply border-border bg-surface-muted;
+  }
+
+  .perch-radio__label {
+    @apply text-content text-control cursor-pointer;
+  }
+
+  .perch-radio__input:disabled ~ .perch-radio__label {
+    @apply text-content-muted cursor-not-allowed;
+  }
+
+  .perch-radio__empty {
+    @apply text-content-subtle text-control;
+  }
+
+  /* A real input, kept in the accessibility tree and driven by the platform.
+     Taken out of sight rather than out of the layout: `display: none` would
+     remove it from the tab order along with everything else. */
+  .perch-checkbox {
+    @apply flex items-center gap-(--perch-space-4) min-h-(--perch-control-height)
+      relative;
+  }
+
+  .perch-checkbox__input {
+    @apply absolute w-[20px] h-[20px] m-0 opacity-0 cursor-pointer;
+  }
+
+  .perch-checkbox__input:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .perch-checkbox__box {
+    @apply inline-flex items-center justify-center w-[20px] h-[20px] flex-none
+      rounded-sm bg-surface text-content-inverse text-sm;
+    border: 1px solid var(--perch-border-strong);
+    line-height: 1;
+  }
+
+  .perch-checkbox__input:checked + .perch-checkbox__box {
+    @apply border-accent bg-accent;
+  }
+
+  /* The ring follows the invisible input, so the focus lands where the reader
+     sees the box rather than nowhere at all. */
+  .perch-checkbox__input:focus-visible + .perch-checkbox__box {
+    outline: 2px solid var(--perch-accent);
+    outline-offset: 2px;
+  }
+
+  .perch-checkbox__input:disabled + .perch-checkbox__box {
+    @apply border-border bg-surface-muted text-content-muted;
+  }
+}

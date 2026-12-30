@@ -50,7 +50,7 @@
     "typecheck": "pnpm run generate && tsc --build",
     "lint": "pnpm run generate && eslint src",
     "package:check": "publint && attw --pack . --profile esm-only --exclude-entrypoints ./styles.css",
-    "generate": "panda codegen && panda cssgen --outfile src/panda.css"
+    "generate": "tailwindcss -i src/styles/index.css -o src/atlas.css"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -68,13 +68,12 @@
     "@tiptap/starter-kit": "^3.30.2"
   },
   "devDependencies": {
-    "@pandacss/dev": "^2.1.1",
-    "@pandacss/preset-base": "^2.1.1",
-    "@pandacss/preset-panda": "^2.1.1",
     "@perchjs/core": "workspace:*",
+    "@tailwindcss/cli": "^4.3.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5"
   }
 }

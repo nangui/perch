@@ -14,28 +14,25 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Both sheets, the generated one first: the table is drawn there now.
+// The compiled sheet and the door it is served through.
 const STYLES = [
-  readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+  readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
 ].join("\n");
 const TABLE = readFileSync(new URL("./DataTable.tsx", import.meta.url), "utf8");
 
-/** The at-rule that stacks a table, found by what only it contains. */
+/** What the sheet says about a table below the width it stacks at. */
 function stacking(): string {
-  const at = STYLES.indexOf(".perch-table__cell::before");
-  expect(at, "no rule writes the heading onto a cell").toBeGreaterThan(-1);
-
-  const opened = STYLES.lastIndexOf("@media", at);
-  let depth = 0;
-  for (let cursor = STYLES.indexOf("{", opened); cursor < STYLES.length; cursor += 1) {
-    if (STYLES[cursor] === "{") depth += 1;
-    if (STYLES[cursor] === "}") {
-      depth -= 1;
-      if (depth === 0) return STYLES.slice(opened, cursor + 1);
-    }
-  }
-  return "";
+  const blocks = [
+    ...STYLES.matchAll(/^( *)@media \(max-width: 40rem\) \{\n[\s\S]*?\n\1\}/gm),
+  ]
+    .map((found) => found[0])
+    .filter((block) => block.includes(".perch-table"));
+  const all = blocks.join("\n");
+  expect(all, "no rule writes the heading onto a cell").toContain(
+    ".perch-table__cell::before",
+  );
+  return all;
 }
 
 describe("a table in a narrow window", () => {

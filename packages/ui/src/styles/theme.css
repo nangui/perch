@@ -1,0 +1,70 @@
+/**
+ * What the utilities are allowed to say.
+ *
+ * Tailwind's own theme is not imported, so there is no palette here but the
+ * panel's and no scale of numbers: `bg-green-500` and `p-9` are names nobody
+ * declared, and stop the build.
+ *
+ * `inline`, because a utility must read the published property itself. Left
+ * out, the engine declares a property of its own holding a `var()`, and one of
+ * those resolves on the element declaring it: a theme set anywhere below would
+ * no longer reach the rules.
+ *
+ * Spacing is written with the published name, `p-(--perch-space-7)`. A step of
+ * this panel's scale is not a multiple of four pixels, and `p-7` would read as
+ * one to anybody who knows the engine.
+ */
+@theme inline {
+  --spacing-0: 0;
+
+  --color-accent: var(--perch-accent);
+  --color-accent-border: var(--perch-accent-border);
+  --color-accent-hover: var(--perch-accent-hover);
+  --color-accent-surface: var(--perch-accent-surface);
+  --color-border: var(--perch-border);
+  --color-border-hover: var(--perch-border-hover);
+  --color-border-strong: var(--perch-border-strong);
+  --color-content: var(--perch-content);
+  --color-content-inverse: var(--perch-content-inverse);
+  --color-content-muted: var(--perch-content-muted);
+  --color-content-secondary: var(--perch-content-secondary);
+  --color-content-subtle: var(--perch-content-subtle);
+  --color-danger: var(--perch-danger);
+  --color-danger-border: var(--perch-danger-border);
+  --color-danger-content: var(--perch-danger-content);
+  --color-danger-surface: var(--perch-danger-surface);
+  --color-overlay-scrim: var(--perch-overlay-scrim);
+  --color-pending-border: var(--perch-pending-border);
+  --color-pending-surface: var(--perch-pending-surface);
+  --color-success-content: var(--perch-success-content);
+  --color-success-surface: var(--perch-success-surface);
+  --color-surface: var(--perch-surface);
+  --color-surface-muted: var(--perch-surface-muted);
+  --color-surface-raised: var(--perch-surface-raised);
+  --color-surface-skeleton: var(--perch-surface-skeleton);
+  --color-surface-skeleton-strong: var(--perch-surface-skeleton-strong);
+  --color-surface-sunken: var(--perch-surface-sunken);
+  --color-warning-content: var(--perch-warning-content);
+  --color-warning-surface: var(--perch-warning-surface);
+
+  --font-mono: var(--perch-font-mono);
+  --font-sans: var(--perch-font-sans);
+
+  --text-2xl: var(--perch-text-2xl);
+  --text-base: var(--perch-text-base);
+  --text-control: var(--perch-text-control);
+  --text-lg: var(--perch-text-lg);
+  --text-sm: var(--perch-text-sm);
+  --text-xl: var(--perch-text-xl);
+  --text-xs: var(--perch-text-xs);
+
+  --radius-lg: var(--perch-radius-lg);
+  --radius-md: var(--perch-radius);
+  --radius-sm: var(--perch-radius-sm);
+}
+
+/* Where the panel folds, and a hundredth of a rem above it, so the two never
+   apply at once. */
+@custom-variant narrow (@media (max-width: 40rem));
+@custom-variant wide (@media (min-width: 40.0625rem));
+@custom-variant coarse (@media (pointer: coarse));

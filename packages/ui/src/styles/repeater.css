@@ -1,0 +1,175 @@
+/**
+ * The repeater: a card of rows, each with a grip, a name and its fields.
+ */
+@layer components {
+  .perch-repeater {
+    @apply overflow-hidden rounded-lg bg-surface;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-repeater__head {
+    @apply flex items-center gap-(--perch-space-5) min-h-[52px] px-(--perch-space-7)
+      py-0;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-repeater__title {
+    @apply text-lg text-content;
+    font-weight: 600;
+  }
+
+  .perch-repeater__count {
+    @apply font-mono text-sm text-content-subtle;
+  }
+
+  .perch-repeater__body {
+    @apply flex flex-col gap-(--perch-space-4) px-(--perch-space-7)
+      py-(--perch-space-6);
+  }
+
+  /* The frame, and the transition that was a second rule: rows step aside
+     rather than jump. The dragged one is excluded below — it follows the
+     pointer, and a transition on that lags behind the finger. */
+  .perch-repeater__item {
+    @apply rounded-lg bg-surface;
+    border: 1px solid var(--perch-border);
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @variant motion-reduce {
+    .perch-repeater__item {
+      transition: none;
+    }
+  }
+
+  .perch-repeater__item[data-invalid="true"] {
+    @apply border-danger-border;
+  }
+
+  /* Off the page rather than merely outlined: lifted, above its neighbours,
+     and carrying the shadow of something no longer lying flat. */
+  .perch-repeater__item[data-dragging="true"] {
+    @apply relative z-1 border-border-strong bg-surface-raised;
+    transition: none;
+    box-shadow: var(--perch-shadow-dragging);
+  }
+
+  .perch-repeater__item[data-dragging="true"] .perch-repeater__handle {
+    @apply cursor-grabbing;
+  }
+
+  .perch-repeater__item[data-pending="true"] {
+    @apply border-pending-border bg-pending-surface;
+  }
+
+  /**
+   * The line that names a row: its controls at each end, its name between
+   * them. As many parts as the field asked for — a fold arrow only where one
+   * was declared — so a flex row rather than fixed tracks, which is what the
+   * grid before it could not survive.
+   */
+  .perch-repeater__line {
+    @apply flex items-center gap-(--perch-space-5) px-(--perch-space-5)
+      py-(--perch-space-4);
+  }
+
+  /* Takes what is left between the two ends, and says which row this is.
+     Both were separate rules, for the two things a label does. */
+  .perch-repeater__label {
+    @apply flex-1 min-w-0 wrap-anywhere text-control text-content-secondary;
+    font-weight: 500;
+  }
+
+  /* The fields below the line, one per column the row declares. Folding takes
+     their height and leaves the line, which is how a folded row stays
+     findable — and it keeps the row's width, not its place in the grid. */
+  .perch-repeater__fields {
+    @apply grid gap-(--perch-space-6) min-w-0;
+    padding: 0 var(--perch-space-5) var(--perch-space-5);
+  }
+
+  /* `hidden` is `display: none` in the browser's own sheet, and a class beats
+     it: that sheet is a weaker origin than any author rule. Without this the
+     attribute is set, the arrow turns, and nothing moves. */
+  .perch-repeater__fields[hidden] {
+    @apply hidden;
+  }
+
+  .perch-repeater__fold {
+    @apply inline-flex items-center justify-center min-w-[24px] min-h-[24px]
+      text-content-subtle cursor-pointer;
+    align-self: start;
+    border: none;
+    background: none;
+  }
+
+  .perch-repeater__fold:hover {
+    @apply text-content;
+  }
+
+  /* A grip that can be dragged says so under the pointer, and stops the
+     browser turning the gesture into a text selection or a scroll. */
+  .perch-repeater__handle {
+    @apply cursor-grab touch-none select-none flex flex-col items-center justify-center
+      min-w-[24px] min-h-[24px] gap-px text-content-subtle;
+    border: none;
+    background: none;
+  }
+
+  .perch-repeater__handle:focus-visible {
+    @apply rounded-sm;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-repeater__index {
+    @apply font-mono text-xs;
+  }
+
+  /* Pushed to the end, and never shrunk: three buttons at 28 px with 6 px
+     between them need 96 px, and a flex item that may shrink gives that up
+     first. Asserted in target-size.test.ts. */
+  .perch-repeater__actions {
+    @apply flex gap-(--perch-space-3) justify-end ml-auto flex-none;
+  }
+
+  .perch-repeater__note {
+    @apply min-h-(--perch-help-line-height) text-base text-content-muted text-pretty;
+    padding: 0 var(--perch-space-5) var(--perch-space-4) 50px;
+  }
+
+  .perch-repeater__note[data-error="true"] {
+    @apply text-danger-content;
+  }
+
+  .perch-repeater__dropzone {
+    @apply flex items-center justify-center gap-(--perch-space-4) h-[40px] rounded-lg
+      bg-surface-muted text-base text-content-muted;
+    border: 1px dashed var(--perch-border-strong);
+  }
+
+  /* ------------------------------------------------------------------- view */
+
+  /* The rows of a relation, read. Stacked rather than tabulated: a row here
+     holds a handful of labelled values, not a line of columns. */
+  .perch-rows {
+    @apply flex flex-col gap-(--perch-space-3);
+  }
+
+  .perch-rows__title {
+    @apply m-0 text-sm uppercase text-content-muted;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+  }
+
+  .perch-rows__row {
+    @apply p-(--perch-space-4) rounded-md;
+    border: 1px solid var(--perch-border);
+  }
+
+  /* Said, not left blank: an empty box reads as a page that failed to load. */
+  .perch-rows__empty {
+    @apply m-0 text-content-secondary text-control;
+  }
+}

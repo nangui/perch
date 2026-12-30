@@ -13,26 +13,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Both sheets, in the order the panel serves them. The floor this file is
-// mostly about is generated now: it carries no specificity by design, so it has
-// to sit in the same cascade origin as the rules it defers to, and that origin
-// is the generated one.
+// The compiled sheet and the door it is served through.
 const STYLES = [
-  readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+  readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
 ]
   .join("\n")
   .replace(/\/\*[\s\S]*?\*\//g, "");
 
-/**
- * The ring token, in either spelling.
- *
- * A rule written by hand reads `--perch-focus-ring`, the property a theme
- * overrides. A generated one reads it through the alias the styling engine
- * names after its category, `--perch-shadows-focus-ring`, which resolves to
- * the same property. Both are the ring; neither is a shadow of somebody's own.
- */
-const RING = /--perch-(?:shadows-)?focus-ring/;
+/** The ring token, the property a theme overrides. */
+const RING = /--perch-focus-ring/;
 
 /** Every rule, as the selectors it names and what it declares. */
 function rules(): readonly (readonly [string, string])[] {
@@ -92,7 +82,7 @@ describe("the mark of where the keyboard is", () => {
     );
 
     expect(item?.[1]).toMatch(/box-shadow: none/);
-    expect(highlighted?.[1]).toMatch(/background: var\(--perch-colors-surface-muted\)/);
+    expect(highlighted?.[1]).toMatch(/background-color: var\(--perch-surface-muted\)/);
   });
 
   it("draws one ring round a box a reader types into, the box's", () => {

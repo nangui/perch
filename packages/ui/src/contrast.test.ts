@@ -15,17 +15,20 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const TOKENS = readFileSync(new URL("./panda.css", import.meta.url), "utf8");
+const TOKENS = readFileSync(new URL("./atlas.css", import.meta.url), "utf8");
 
 /** The hex values one ramp declares, by token name. */
 function ramp(which: "light" | "dark"): Readonly<Record<string, string>> {
-  const at =
-    which === "dark"
-      ? TOKENS.indexOf('[data-perch-theme="dark"]')
-      : TOKENS.indexOf(":where(:root)");
-  expect(at, `no ${which} ramp where this looks`).toBeGreaterThan(-1);
+  // The rule that holds this ramp's surface, by the name it stamps: the root
+  // carries a rule of its own for what no ramp changes.
+  const block =
+    [...TOKENS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+      (rule) =>
+        (rule[1] ?? "").includes(`:where([data-perch-theme="${which}"])`) &&
+        (rule[2] ?? "").includes("--perch-surface:"),
+    )?.[2] ?? "";
+  expect(block, `no ${which} ramp where this looks`).not.toBe("");
 
-  const block = TOKENS.slice(at, TOKENS.indexOf("\n}", at));
   return Object.fromEntries(
     [...block.matchAll(/--perch-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((found) => [
       found[1] ?? "",
@@ -48,6 +51,21 @@ function contrast(a: string, b: string): number {
   const [high, low] = [luminance(a), luminance(b)].sort((one, two) => two - one);
   return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
 }
+
+describe("the two ramps", () => {
+  it("name the same colours", () => {
+    // A colour given a light value and no dark one is a light colour on a dark
+    // page, and nothing else would say so: the property resolves, to the ramp
+    // it was not written for.
+    const names = (which: "light" | "dark"): readonly string[] =>
+      Object.keys(ramp(which)).sort();
+
+    expect(names("light").length).toBeGreaterThan(20);
+    expect(names("dark")).toEqual(names("light"));
+    // Read apart, or one of them was read twice.
+    expect(ramp("dark")).not.toEqual(ramp("light"));
+  });
+});
 
 const RAMPS = ["light", "dark"] as const;
 

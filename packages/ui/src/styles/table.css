@@ -1,0 +1,729 @@
+/**
+ * The table, its cells and everything drawn inside one.
+ *
+ * After the controls, and that is load-bearing: a cell quiets the frame a control
+ * draws, at the same specificity, so the later rule has to be this one.
+ */
+@layer components {
+  /*
+   * One control per row instead of a line of words, opening Radix's menu: on
+   * a click, on Enter and on the arrow keys, closed by Escape and by a click
+   * anywhere else, and placed by the menu inside the window.
+   */
+  .perch-row-actions__open {
+    /* WCAG's pointer target, the same floor every other control here keeps. */
+    @apply inline-flex items-center justify-center min-w-[24px] min-h-[24px] p-0
+      rounded-sm text-content-secondary cursor-pointer;
+    border: 0;
+    background: none;
+  }
+
+  .perch-row-actions__open:hover,
+  .perch-row-actions__open[data-state="open"] {
+    @apply bg-surface-skeleton-strong;
+  }
+
+  .perch-row-actions__open:focus-visible {
+    outline: 2px solid var(--perch-accent);
+    outline-offset: 2px;
+  }
+
+  .perch-row-actions__menu {
+    @apply z-20 flex flex-col items-stretch min-w-[10rem] p-(--perch-space-2)
+      gap-(--perch-space-1) bg-surface rounded-md;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  /* An item of a menu, as every menu draws one: the reader's own colour, a
+     ground under the one the pointer or the arrow keys are on. Drawn as a
+     link beside the rows, they were a column of underlined blue words.
+     The ground is where the keyboard is, so the focus ring the floor would
+     add is quieted here: a ring and a ground on one item drew two marks
+     for the one place the arrow keys had reached. */
+  .perch-row-actions__menu .perch-table__action {
+    @apply flex items-center justify-start w-full px-(--perch-space-4)
+      py-(--perch-space-3) rounded-sm text-content text-base text-left cursor-pointer
+      select-none;
+    box-shadow: none;
+    text-decoration: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .perch-row-actions__menu .perch-table__action[data-highlighted] {
+    @apply bg-surface-muted;
+  }
+
+  .perch-row-actions__menu .perch-table__action--danger {
+    @apply text-danger;
+  }
+
+  .perch-row-actions__menu .perch-table__action--danger[data-highlighted] {
+    @apply bg-danger-surface;
+  }
+
+  .perch-row-actions__menu .perch-table__action[data-disabled] {
+    @apply text-content-subtle cursor-not-allowed;
+  }
+
+  /* ------------------------------------------------------------ table cells */
+  .perch-cell__images {
+    @apply inline-flex items-center gap-(--perch-space-2);
+  }
+
+  /* Overlapping, which is how a row shows a group in the width of one and a bit. */
+  .perch-cell__images[data-stacked="true"] {
+    @apply gap-0;
+  }
+
+  .perch-cell__images[data-stacked="true"] > * + * {
+    @apply ml-[-10px];
+  }
+
+  .perch-cell__image {
+    @apply flex-none rounded-sm bg-surface-muted object-cover;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-cell__image[data-circular="true"] {
+    border-radius: 50%;
+  }
+
+  /* A face, a name and the line under it, drawn as one column — a reader scans
+     them as one thing, and three headings is what nobody deciding looks like. */
+  .perch-cell__identity {
+    @apply flex items-center gap-(--perch-space-4) min-w-0;
+  }
+
+  .perch-cell__face {
+    @apply flex-none bg-surface-muted rounded-sm object-cover;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-cell__face[data-circular="true"] {
+    border-radius: 50%;
+  }
+
+  /* Initials where there is no picture, so the column keeps one width down its
+     whole length rather than going ragged wherever a face is missing. */
+  .perch-cell__face--empty {
+    @apply inline-flex items-center justify-center text-content-muted text-sm;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .perch-cell__named {
+    @apply flex flex-col min-w-0;
+  }
+
+  /* Both lines cut rather than wrap: a row that grows a line because one address
+     is long is a row that moves everything under it. */
+  .perch-cell__name,
+  .perch-cell__under {
+    @apply overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  .perch-cell__under {
+    @apply text-content-muted text-sm;
+  }
+
+  /* A number drawn as a length, with the number kept beside it.
+
+     The bar answers "which of these is short" without being read; the digits
+     answer "how short" for the reader who came for one row. */
+  .perch-cell__gauge {
+    @apply flex items-center gap-(--perch-space-4) min-w-0;
+  }
+
+  .perch-cell__gauge-track {
+    @apply flex-auto min-w-[3rem] max-w-[8rem] bg-surface-sunken overflow-hidden;
+    block-size: 6px;
+    border-radius: 999px;
+  }
+
+  .perch-cell__gauge-fill {
+    @apply block bg-accent;
+    block-size: 100%;
+    border-radius: inherit;
+  }
+
+  /* Lined up on the digit rather than on the glyph, so a column of numbers reads
+     down as a column rather than as a ragged edge. */
+  .perch-cell__gauge-value {
+    @apply flex-none text-content-secondary text-sm;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The ones there was no room for, counted. A stack keeps its own edge visible
+     against the image it overlaps. */
+  .perch-cell__more {
+    @apply inline-flex flex-none items-center justify-center bg-surface-sunken
+      text-content-secondary text-sm;
+    border: 1px solid var(--perch-border);
+    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-cell__images[data-stacked="true"] .perch-cell__image,
+  .perch-cell__images[data-stacked="true"] .perch-cell__more {
+    box-shadow: 0 0 0 2px var(--perch-surface);
+  }
+
+  /* A switch in a cell, smaller than the form's. The input is real, taken out
+     of sight rather than out of the tab order. */
+  .perch-cell__toggle,
+  .perch-cell__tick {
+    /* A box with no words in it sits on its bottom edge otherwise, which put
+       every switch above the middle of its row. */
+    @apply relative inline-flex items-center align-middle;
+  }
+
+  .perch-cell__toggle[data-pending="true"],
+  .perch-cell__tick[data-pending="true"] {
+    @apply opacity-60;
+  }
+
+  .perch-cell__toggle-input {
+    /* WCAG's pointer target, which for a switch is the switch. */
+    @apply w-[34px] h-[24px] m-0 appearance-none bg-surface-sunken cursor-pointer;
+    border-radius: 999px;
+    border: 1px solid var(--perch-border-strong);
+    transition:
+      background 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .perch-cell__toggle-input::after {
+    @apply absolute top-[50%] left-[4px] w-[14px] h-[14px] bg-surface;
+    content: "";
+    border-radius: 50%;
+    box-shadow: var(--perch-shadow-popover);
+    transform: translateY(-50%);
+    transition: left 120ms ease;
+  }
+
+  .perch-cell__toggle-input:checked {
+    @apply border-accent bg-accent;
+  }
+
+  .perch-cell__toggle-input:checked::after {
+    @apply left-[16px];
+  }
+
+  .perch-cell__toggle-input:disabled {
+    @apply cursor-not-allowed opacity-70;
+  }
+
+  .perch-cell__toggle-input:focus-visible,
+  .perch-cell__tick-input:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-cell__tick-input {
+    @apply w-[24px] h-[24px] m-0 rounded-sm appearance-none bg-surface cursor-pointer;
+    border: 1px solid var(--perch-border-strong);
+  }
+
+  .perch-cell__tick-input:checked {
+    @apply border-accent bg-accent-surface;
+  }
+
+  .perch-cell__tick-input:disabled {
+    @apply cursor-not-allowed opacity-70;
+  }
+
+  .perch-cell__tick .perch-cell__mark {
+    @apply absolute left-0 w-[24px] text-accent text-control text-center
+      pointer-events-none;
+    line-height: 24px;
+  }
+
+  /* A line of text in a cell: the panel's own control, narrower, and never wider
+     than the column it sits in. */
+  .perch-cell__line {
+    @apply w-full min-w-0 h-(--perch-control-height-sm) text-base;
+  }
+
+  .perch-cell__line[data-pending="true"] {
+    @apply opacity-60;
+  }
+
+  .perch-cell__choice {
+    @apply w-full min-w-0 h-(--perch-control-height-sm) text-base;
+  }
+
+  .perch-cell__choice[data-pending="true"] {
+    @apply opacity-60;
+  }
+
+  /* A cell at rest is the value it holds: an editable column framing every row
+     read as nine controls in a table of three people. The border keeps its 1px
+     and loses only its colour, so nothing moves when it comes back.
+
+     Only the resting state. `.perch-control:hover` carries two `:not()` clauses
+     and outranks anything a cell can say, so repeating it here would never be
+     reached; `:focus-within` ties on specificity, which is why focus is
+     restated below rather than inherited and why this surface is declared
+     after the control's. */
+  .perch-table__cell .perch-cell__line,
+  .perch-table__cell .perch-cell__choice {
+    /* `background-color`, never the shorthand. The chevron is a drawn shape now
+       rather than an image on this element, so the shorthand no longer erases it
+       — but a control quieting its ground has no business clearing every layer
+       under it, and the rule that once did erased the mark for a whole release. */
+    @apply h-auto py-0 border-transparent bg-transparent px-(--perch-space-4);
+    line-height: inherit;
+  }
+
+  /* Pulled left by its own padding so the value lines up with the plain text
+     beside it, and widened by as much so the frame reaches back out. On the
+     wrapper for a choice, not the control: the mark is positioned against the
+     wrapper, and pulling the select alone left the chevron a padding inside
+     the edge it sits against. */
+  .perch-table__cell .perch-cell__line,
+  .perch-table__cell .perch-picker {
+    margin-inline: calc(-1 * (var(--perch-space-4) + 1px));
+    width: calc(100% + 2 * (var(--perch-space-4) + 1px));
+  }
+
+  /* The chevron's room, given back: `padding-inline` above is one value for
+     both sides, and on a select the right one is where the arrow stands. */
+  .perch-table__cell .perch-cell__choice,
+  .perch-table__cell select {
+    @apply pr-(--perch-space-8);
+  }
+
+  /* Focus is not a hint that something can be reached, it is the mark of where
+     the reader already is, so it keeps the full frame the rest of the panel uses.
+     Restated because the quieting rule above outranks the shared one by order. */
+  .perch-table__cell .perch-cell__line:focus-within,
+  .perch-table__cell .perch-cell__choice:focus-within {
+    @apply border-accent bg-surface;
+    box-shadow: var(--perch-focus-ring);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  /* A pending write still has to be visible as one, and opacity alone on an
+     unframed value is easy to miss. */
+  .perch-table__cell .perch-cell__line[data-pending="true"],
+  .perch-table__cell .perch-cell__choice[data-pending="true"] {
+    @apply border-border;
+  }
+
+  /* The browser's own select, given the same quiet. The chevron stays, or a
+     column of choices at rest reads as text; `background-color` rather than the
+     shorthand, so it survives. */
+
+  /* `min-width` because a select is a control a table may squeeze: at a
+     percentage width its least width counts as nothing when the table sizes
+     its columns, and a full table cut "Member" to "Mer" beside its chevron.
+     Its own width is the longest choice it holds, and that is the floor. */
+  .perch-table__cell select {
+    @apply h-auto py-0 border-transparent bg-transparent;
+    min-width: max-content;
+    line-height: inherit;
+  }
+
+  .perch-table__cell select:focus-visible {
+    @apply bg-surface;
+  }
+
+  .perch-cell__colour {
+    @apply inline-flex items-center gap-(--perch-space-3);
+  }
+
+  .perch-cell__swatch {
+    @apply flex-none w-[14px] h-[14px] rounded-sm;
+    border: 1px solid var(--perch-border);
+  }
+
+  .perch-cell__code {
+    @apply font-mono text-base;
+  }
+
+  .perch-cell__copy {
+    /* Centred the way the other two marks are, rather than left in flow: an
+       inline SVG sits on a baseline, which put the mark 3px high in a 24px
+       button — measured, not guessed. */
+    /* WCAG's pointer target, the floor every other control here keeps. */
+    @apply inline-flex items-center justify-center min-w-[24px] min-h-[24px] p-0
+      text-content-muted cursor-pointer;
+    border: 0;
+    background: none;
+    line-height: 1;
+  }
+
+  .perch-cell__copy:hover {
+    @apply text-content;
+  }
+
+  /* Said on the button itself, because a cell renderer has no state to say it
+     with — and taken off again by the timer that put it there. */
+  .perch-cell__copy[data-copied="true"] {
+    @apply text-accent;
+  }
+
+  .perch-cell__copy-mark {
+    @apply w-[13px] h-[13px];
+  }
+
+  .perch-table {
+    @apply w-full border-collapse text-base text-content;
+  }
+
+  /* Quieter than the rows it names: a step smaller, on a tinted band, under
+     the same rule that divides the container from the page. The strong edge
+     a control owes its surface is a ruled line across a table. */
+  .perch-table__head {
+    @apply px-(--perch-space-6) py-(--perch-space-5) text-left align-middle text-sm
+      text-content-muted bg-surface-muted whitespace-nowrap;
+    font-weight: 500;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  /* A row wider than the window, stacked: each cell carries the heading the
+     hidden header row can no longer give it.
+
+     Every rule here undoes one of the table's own at the same specificity, so
+     each is written after the rules it undoes. */
+  @variant narrow {
+    .perch-table,
+    .perch-table tbody,
+    .perch-table tr,
+    .perch-table__cell {
+      @apply block;
+    }
+  }
+
+  /* Off the page rather than `display: none`: the headings are what a screen
+     reader announces each cell by, and removing them would take that away from
+     the readers who depend on it most. */
+  @variant narrow {
+    .perch-table thead {
+      @apply absolute w-px h-px overflow-hidden whitespace-nowrap;
+      clip-path: inset(50%);
+    }
+
+    .perch-table tr {
+      @apply mb-(--perch-space-5) rounded-md bg-surface;
+      border: 1px solid var(--perch-border);
+    }
+  }
+
+  /* Dense on purpose: the operator who reads 200 rows a day comes ahead of the
+     developer who reads one screenshot. */
+  .perch-table__cell {
+    /* Middle, so a cell of one line lines up with the avatar, the badge or
+       the menu beside it; a row of one tall cell no longer leaves the rest
+       hanging from its top edge. */
+    @apply px-(--perch-space-6) py-(--perch-space-5) align-middle;
+    border-bottom: 1px solid var(--perch-border-subtle);
+  }
+
+  @variant narrow {
+    .perch-table__cell:last-child {
+      border-bottom: none;
+    }
+
+    .perch-table__cell::before {
+      @apply flex-none mr-auto text-left text-sm text-content-muted;
+      content: attr(data-label);
+      font-weight: 600;
+    }
+  }
+
+  /* Except the two that are not a value: a tick and a row's own controls read
+     as themselves, and a label beside them would name a column nobody asked
+     about. */
+  @variant narrow {
+    .perch-table__actions::before,
+    .perch-table__pick::before {
+      content: none;
+    }
+  }
+
+  /* A button rather than a click handler on the header, so the keyboard reaches
+     it. It carries no chrome of its own. */
+  .perch-table__sort {
+    @apply inline-flex gap-(--perch-space-3) items-center p-0 cursor-pointer;
+    background: none;
+    border: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  .perch-table__sort:hover {
+    @apply text-content;
+  }
+
+  /* Quieter than the heading at rest, so twelve sortable headers do not
+     shout at once, and still 3:1 on the header band: the mark is the only
+     thing on the screen saying the header can be clicked. Dimmed by opacity
+     it came out near 2:1. The sorted one takes the accent. */
+  .perch-table__sort-mark {
+    @apply inline-flex text-content-subtle;
+  }
+
+  .perch-table__sort:hover .perch-table__sort-mark,
+  .perch-table__sort:focus-visible .perch-table__sort-mark {
+    @apply text-content-secondary;
+  }
+
+  .perch-table__sort-mark[data-active="true"] {
+    @apply text-accent;
+  }
+
+  .perch-table__empty {
+    @apply p-(--perch-space-7) text-center text-content-muted;
+  }
+
+  .perch-table__empty p {
+    @apply m-0;
+  }
+
+  /* Over the words rather than beside them, and centred by its own margins: the
+     box above centres what it holds with `text-align`, which places inline
+     content and does nothing at all to a block. The character it used to hold was
+     inline; the drawing is not. */
+  .perch-table__empty-icon {
+    @apply text-2xl;
+    margin: 0 auto var(--perch-space-3);
+  }
+
+  /* Named twice to outweigh the rule above rather than shouted over with
+     `!important`, which the next rule here would have to fight again. */
+  .perch-table__empty .perch-table__empty-heading {
+    @apply mb-(--perch-space-2) text-content;
+    font-weight: 600;
+  }
+
+  .perch-cell__icon[data-on="true"] {
+    @apply text-accent;
+  }
+
+  .perch-cell__icon[data-on="false"] {
+    @apply text-content-muted;
+  }
+
+  /* Development only: a column type with no registered renderer. */
+  .perch-table__unknown {
+    @apply text-danger-content font-mono;
+  }
+
+  /* The pairing is `flex` with a control-height minimum, which is right in a
+     form row and too tall in a table row. */
+  .perch-table__pick .perch-checkbox {
+    @apply inline-flex min-h-0;
+  }
+
+  /* As narrow as the control it holds, so the row of data is not pushed across
+     the page by a column that carries one checkbox. */
+  .perch-table__pick {
+    @apply w-[1%] whitespace-nowrap;
+  }
+
+  .perch-table tr[data-picked="true"] {
+    @apply bg-accent-surface;
+  }
+
+  /* Where the eye is along a row of twelve columns. Wide only: stacked, a
+     row is a card, and a card has no neighbour to be told apart from. */
+  @variant wide {
+    .perch-table tbody tr:not([data-picked="true"]):not(.perch-table__group):hover {
+      @apply bg-surface-muted;
+    }
+  }
+
+  /* The container draws the edge under the last row, so the row's own rule
+     would be a second line one pixel above it. */
+  @variant wide {
+    .perch-table tbody tr:last-child > .perch-table__cell {
+      border-bottom: none;
+    }
+  }
+
+  /* Two actions in a cell run together into one word, because nothing between an
+     anchor and a button is whitespace. Spaced with a margin rather than by making
+     the cell a flex container: `display: flex` takes a `<td>` out of the table's
+     box model, and its borders stop lining up with the row it is in. */
+  .perch-table__actions {
+    @apply text-right whitespace-nowrap;
+  }
+
+  .perch-table__actions > * + * {
+    @apply ml-(--perch-space-6);
+  }
+
+  /* A group inside the row menu: a heading, then its items, then a hairline
+     under it so the eye can see where one ends. Not a nested menu — a dropdown
+     opening out of a dropdown is a shape a pointer loses and a keyboard cannot
+     follow. */
+  .perch-table__action-group {
+    @apply flex flex-col items-stretch gap-(--perch-space-1) pb-(--perch-space-2);
+    border-bottom: 1px solid var(--perch-border-subtle);
+  }
+
+  .perch-table__action-group:last-child {
+    @apply pb-0;
+    border-bottom: 0;
+  }
+
+  .perch-table__action-group-label {
+    @apply flex items-center gap-(--perch-space-2) m-0 text-content-muted text-sm;
+    padding: var(--perch-space-2) var(--perch-space-3) 0;
+    font-weight: 600;
+  }
+
+  .perch-table__action {
+    @apply text-accent;
+    text-decoration: none;
+  }
+
+  .perch-table__action:hover {
+    text-decoration: underline;
+  }
+
+  /* A run action is a button; it has to look like the links beside it rather
+     than like a form control dropped into a row. */
+  button.perch-table__action {
+    @apply p-0 cursor-pointer;
+    border: 0;
+    background: none;
+    font: inherit;
+  }
+
+  .perch-table__action--danger {
+    @apply text-danger;
+  }
+
+  button.perch-table__action:disabled {
+    @apply text-content-subtle cursor-not-allowed;
+  }
+
+  /* Which edge a column's values sit against.
+     Logical properties, not left and right: a panel read right to left puts the
+     start of a line on the other side, and a column of numbers pinned to the
+     left there is pinned to the wrong end of the row. */
+
+  /* A group's header. Set apart above its rows, and the whole row is one cell
+     so the name is not pushed into a column's width. */
+  .perch-table__group-head {
+    @apply p-0 text-start bg-surface-sunken;
+    font-weight: 500;
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  /* The control is the cell: a header a reader can only reach by clicking a
+     triangle is a header a keyboard cannot reach at all. */
+  .perch-table__group-toggle {
+    @apply flex items-center gap-(--perch-space-4) w-full px-(--perch-space-5)
+      py-(--perch-space-3) text-content text-start cursor-pointer;
+    border: 0;
+    background: none;
+    font: inherit;
+  }
+
+  .perch-table__group-toggle:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-table__group-mark {
+    @apply text-content-muted text-xs;
+  }
+
+  .perch-table__group-size {
+    @apply text-content-muted text-xs;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The footer, which is about every row a filter left rather than about the
+     twenty-five on screen. Set apart by a rule above it and a quieter ground,
+     because a reader scanning down the rows should be able to tell where the
+     rows stop. */
+  .perch-table__foot .perch-table__cell {
+    @apply bg-surface-sunken whitespace-nowrap;
+    border-top: 1px solid var(--perch-border-strong);
+    border-bottom: none;
+  }
+
+  /* Stacked, a footer row is a card like the rows above it, holding only
+     the columns that have something to say: every cell of a column with no
+     total had become an empty strip of its own, ruled top and bottom. */
+  @variant narrow {
+    .perch-table__foot .perch-table__cell {
+      @apply bg-transparent;
+      border-top: none;
+      border-bottom: none;
+    }
+
+    .perch-table__foot {
+      @apply block;
+    }
+
+    .perch-table__foot tr {
+      @apply bg-surface-sunken;
+    }
+
+    .perch-table__foot .perch-table__cell:empty {
+      @apply hidden;
+    }
+  }
+
+  /* The name sits above the number rather than beside it: a footer beside a
+     narrow column of amounts has no room for both on one line, and wrapping
+     mid-label is worse than stacking. */
+  .perch-table__summary-name {
+    @apply block text-xs text-content-muted;
+  }
+
+  .perch-table__summary-value {
+    @apply block text-content;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-table__head--start,
+  .perch-table__cell--start {
+    @apply text-start;
+  }
+
+  .perch-table__head--center,
+  .perch-table__cell--center {
+    @apply text-center;
+  }
+
+  .perch-table__head--end,
+  .perch-table__cell--end {
+    @apply text-end;
+  }
+
+  /* Stacked, the cell is a row of its own, which is why the padding and the
+     border above are restated rather than inherited. Centred for the same
+     reason as middle above: on a baseline, an avatar's baseline is its
+     bottom edge, and the label sat level with the foot of the picture
+     rather than beside the name. */
+  @variant narrow {
+    .perch-table__cell {
+      @apply flex items-center justify-between gap-(--perch-space-4)
+        px-(--perch-space-4) py-(--perch-space-3) text-right;
+      border-bottom: 1px solid var(--perch-border-subtle);
+    }
+
+    .perch-table__head--wide-only,
+    .perch-table__cell--wide-only {
+      @apply hidden;
+    }
+  }
+
+  /* Words a column shows where the row holds nothing.
+     Dimmed, and readable: it is a fact about the row rather than decoration, so
+     unlike the dash it is not hidden from a screen reader. */
+  .perch-cell__placeholder {
+    @apply text-content-muted;
+  }
+}

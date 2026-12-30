@@ -9,10 +9,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const TOKENS = readFileSync(new URL("./panda.css", import.meta.url), "utf8");
+const TOKENS = readFileSync(new URL("./atlas.css", import.meta.url), "utf8");
 
-// Both sheets. A box this file measures may be declared in either while the
-// stylesheet is being moved one surface at a time.
+// The compiled sheet and the door it is served through.
 const STYLES = [
   TOKENS,
   readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
@@ -40,8 +39,8 @@ function declaredBox(selectors: readonly string[]): {
 
 function blockFor(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // Leading space allowed on both braces: a generated rule sits inside a
-  // cascade layer and is therefore indented, where a hand-written one is not.
+  // Leading space allowed on both braces: a rule sits inside a cascade layer
+  // and is therefore indented.
   const found = new RegExp(`^\\s*${escaped}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`, "m").exec(
     STYLES,
   );
@@ -64,11 +63,8 @@ function length(block: string, properties: readonly string[]): number | null {
 /**
  * A length, following a token to whatever it names.
  *
- * One hop is no longer enough: the styling engine's own token reads the
- * property a theme overrides, so a rule asking for a size arrives at
- * `var(--perch-sizes-control-height-sm)`, which reads
- * `var(--perch-control-height-sm)`, which is the pixels. Followed rather than
- * assumed, with a floor so a token naming itself stops rather than spins.
+ * Followed rather than assumed, with a floor so a token naming itself stops
+ * rather than spins.
  */
 function resolve(value: string, hops = 0): number | null {
   const direct = /^(\d+(?:\.\d+)?)px$/.exec(value);

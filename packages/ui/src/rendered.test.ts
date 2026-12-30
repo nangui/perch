@@ -99,10 +99,8 @@ describe("the colours an entry may take", () => {
   });
 
   it("each have a rule in the stylesheet, as a pill and as words", () => {
-    // Both sheets, because a surface may be declared in either while the
-    // stylesheet is being moved one at a time.
     const styles = [
-      readFileSync(new URL("./panda.css", import.meta.url), "utf8"),
+      readFileSync(new URL("./atlas.css", import.meta.url), "utf8"),
       readFileSync(new URL("./styles.css", import.meta.url), "utf8"),
     ].join("\n");
     const missing = tones().flatMap((tone) => [

@@ -45,11 +45,10 @@ const EVERY_COLOUR = new RegExp(COLOUR.source, "gi");
  * one.
  */
 /**
- * The generated sheet with its token layer taken out.
+ * The compiled sheet with its token layer taken out.
  *
  * Every custom-property declaration goes, because that is where a colour is
- * supposed to be. What is left is the rules, which are held to the same
- * promise the hand-written sheet is.
+ * supposed to be. What is left is the rules.
  */
 function rulesOnly(css: string): string {
   return code(css).replace(/^\s*--[a-z0-9-]+\s*:[^;]*;?$/gm, "");
@@ -61,13 +60,8 @@ function code(css: string): string {
 
 describe("the token contract", () => {
   it("defines every variable the stylesheet reads without a fallback", () => {
-    const tokens = read("panda.css");
-    // Both sheets, because both read. The generated one holds rules now as well
-    // as the token layer, and some of their values name a property directly
-    // rather than through a token — a border colour inside a shorthand, a
-    // negative margin inside a `calc`. Seventy-seven such reads were
-    // unguarded while this looked only at the hand-written half.
-    const styles = `${read("panda.css")}\n${read("styles.css")}`;
+    const tokens = read("atlas.css");
+    const styles = `${read("atlas.css")}\n${read("styles.css")}`;
 
     // `var(--x, fallback)` is a deliberate runtime variable — `--perch-columns`
     // is set by the layout renderer as an inline style — so only the bare form
@@ -95,7 +89,7 @@ describe("the token contract", () => {
     // length may have a fallback and a colour may not, because a colour behind
     // a `var()` is a colour no theme can replace.
     const found: string[] = [];
-    for (const match of code(read("styles.css")).matchAll(
+    for (const match of code(`${read("atlas.css")}\n${read("styles.css")}`).matchAll(
       /var\(\s*(--perch-[a-z0-9-]+)\s*,([^;]*)/g,
     )) {
       if (COLOUR.test(match[2] ?? "")) found.push(match[1] ?? "");
@@ -119,7 +113,7 @@ describe("the token contract", () => {
     // replace, wherever the rule was written.
     const raw = [
       ...code(read("styles.css")).matchAll(EVERY_COLOUR),
-      ...rulesOnly(read("panda.css")).matchAll(EVERY_COLOUR),
+      ...rulesOnly(read("atlas.css")).matchAll(EVERY_COLOUR),
     ].map((one) => one[0]);
 
     expect(
@@ -137,10 +131,7 @@ describe("what an unavailable control looks like", () => {
     // to it, so without a hook of its own a control with nowhere to go looks
     // exactly as pressable as one that works. `[data-disabled="true"]` is that
     // hook here.
-    // Both sheets. The control's own unavailable state is generated now, and
-    // a guard that read only the hand-written one would report the panel's
-    // most-used class as styled by nothing.
-    const styles = `${read("panda.css")}\n${read("styles.css")}`;
+    const styles = `${read("atlas.css")}\n${read("styles.css")}`;
 
     // Per element, not per class: `perch-button perch-button--icon` needs one
     // rule between the two of them, and asking for both fails on a modifier

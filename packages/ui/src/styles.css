@@ -1,16 +1,10 @@
 /**
  * Atlas — the panel's stylesheet, and the name it is published under.
  *
- * Not a stylesheet any more: `@perchjs/ui/styles.css` is the entry the exports
- * map advertises and `panel.tsx` imports, so this is the door the generated
- * sheet is served through. It holds no rule of its own and is not going to —
- * the design lives in `panda.config.ts`, where every colour, size, radius and
- * shadow is declared once with its dark value beside its light one, and
- * `panda cssgen` writes it out.
- *
- * It took five thousand and forty-three lines to this, one surface at a time.
- * While both halves existed the rules here sat in no layer and so outranked
- * every recipe, which is why they were moved whole rather than a rule at a
- * time; nothing is left to outrank anything now.
+ * `@perchjs/ui/styles.css` is the entry the exports map advertises and
+ * `panel.tsx` imports, so this is the door the compiled sheet is served
+ * through. It holds no rule of its own: one written here would sit in no
+ * cascade layer and outrank every other. The rules are in `styles/`, one file a
+ * surface, and Tailwind writes them out as `atlas.css`.
  */
-@import "./panda.css";
+@import "./atlas.css";

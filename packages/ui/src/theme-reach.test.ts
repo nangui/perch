@@ -1,49 +1,47 @@
 /**
- * A theme reaches the recipes from wherever it is allowed to be written.
+ * A theme reaches every rule from wherever it is allowed to be written.
  *
- * The recipes do not read `--perch-surface`. They read Panda's alias of it,
- * `--perch-colors-surface: var(--perch-surface)`, and a custom property holding
- * a `var()` is resolved on the element that declares it and inherited from
- * there already resolved. Declared on `:root` alone, every alias froze at the
- * light ramp: `data-perch-theme="dark"` on `<body>`, which is what the guide
- * shows, darkened the page behind white tables, white inputs and a title
- * drawn in the light ramp's ink on the dark ramp's ground. A theme redefining
- * the accent on `.perch-root` had the same fate in light, and only the few
- * rules reading the published name directly followed it.
+ * A custom property holding a `var()` is resolved on the element that declares
+ * it and inherited from there already resolved. The panel's rules once read an
+ * alias, `--perch-colors-surface: var(--perch-surface)`, declared on the root:
+ * `data-perch-theme="dark"` on `<body>`, which is what the guide shows,
+ * darkened the page behind white tables. So a rule reads the published name
+ * itself, and no second name is declared for it.
  *
  * jsdom resolves neither a cascade layer nor an inherited `var()`, so this
- * reads the sheet: the aliases are declared again everywhere the ramp or a
- * theme can be stamped.
+ * reads the sheet.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SHEET = readFileSync(join(import.meta.dirname, "panda.css"), "utf8");
+const SHEET = readFileSync(join(import.meta.dirname, "atlas.css"), "utf8");
 
-/** The selector of the rule that declares the alias for `--perch-surface`. */
-function aliasSelector(): string {
-  const at = SHEET.indexOf("--perch-colors-surface: var(--perch-surface)");
-  expect(at).toBeGreaterThan(-1);
-  const open = SHEET.lastIndexOf("{", at);
-  // Whichever closes last: the rule before it, or the `@layer` that holds it.
-  const before = Math.max(
-    SHEET.lastIndexOf("}", open),
-    SHEET.lastIndexOf("{", open - 1),
-  );
-  return SHEET.slice(before + 1, open).trim();
-}
+describe("a theme", () => {
+  it("is not kept out by a second name for a token", () => {
+    const aliases = [...SHEET.matchAll(/^\s*(--[\w-]+):\s*var\(--[\w-]+\);/gm)].map(
+      (found) => found[1],
+    );
 
-describe("the token aliases", () => {
-  it("are declared again where the dark ramp is stamped", () => {
-    expect(aliasSelector()).toContain("[data-perch-theme]");
+    expect(aliases, "resolved where it is declared, not where it is read").toEqual([]);
   });
 
-  it("are declared again where a theme redefines a token", () => {
-    expect(aliasSelector()).toContain(".perch-root");
+  it("is read by the rules under the name it is published by", () => {
+    expect(SHEET).toContain("background-color: var(--perch-surface)");
+    // Tailwind's own spelling, which is what a theme outside `inline` compiles
+    // to and what nobody writing a panel theme would think to override.
+    expect(SHEET).not.toMatch(/var\(--(?:color|text|font|radius|spacing|tw)-/);
   });
 
-  it("still carry no specificity, so a theme wins without a fight", () => {
-    expect(aliasSelector()).toMatch(/^:where\(/);
+  it("wins without a fight, because the tokens carry no specificity", () => {
+    const holders = [...SHEET.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((rule) => (rule[2] ?? "").includes("--perch-surface:"))
+      .map((rule) => (rule[1] ?? "").trim());
+
+    // The light ramp and the dark one.
+    expect(holders).toHaveLength(2);
+    for (const holder of holders) {
+      expect(holder).toMatch(/^(?::where\([^)]*\)(?:,\s*)?)+$/);
+    }
   });
 });

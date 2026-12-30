@@ -28,12 +28,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 // From the workspace root, not from `import.meta.url`: under jsdom that is not
 // a file URL, and `readFileSync` refuses it.
 //
-// Both sheets, in the order the panel serves them. The button is declared in
-// the generated one now, and a cascade asked about half a cascade answers
-// whatever that half happens to say — which here would have been nothing.
+// The compiled sheet and the door it is served through.
 const STYLES = flattened(
   [
-    readFileSync(resolve("packages/ui/src/panda.css"), "utf8"),
+    readFileSync(resolve("packages/ui/src/atlas.css"), "utf8"),
     readFileSync(resolve("packages/ui/src/styles.css"), "utf8"),
   ].join("\n"),
 );
@@ -42,8 +40,8 @@ const STYLES = flattened(
  * The sheet with its cascade layers unwrapped.
  *
  * jsdom does not implement `@layer`. Measured directly: a rule inside one is
- * dropped entirely, while an unlayered rule beside it applies. So the generated
- * half would arrive here as nothing at all and every answer below would be the
+ * dropped entirely, while an unlayered rule beside it applies. So the sheet
+ * would arrive here as nothing at all and every answer below would be the
  * browser default agreeing with itself — which is the shape this file exists to
  * refuse, since nothing about the markup would look wrong.
  *
@@ -96,20 +94,6 @@ beforeAll(() => {
   document.head.append(style);
 });
 
-/**
- * A token reference, with the engine's category alias folded away.
- *
- * A rule still written by hand reads `--perch-surface`, the property a theme
- * overrides. A generated one reaches it through `--perch-colors-surface`, and
- * a size through `--perch-sizes-control-height-sm` — both resolve to the same
- * property. This file asks which rule won, not how the winner spells its
- * value, so the two are one answer. One place to delete when the second sheet
- * is gone.
- */
-function folded(value: string): string {
-  return value.replace(/--perch-(?:colors|sizes)-/g, "--perch-");
-}
-
 /** The declarations a button with those classes ends up with. */
 function resolved(
   classes: readonly string[],
@@ -121,7 +105,7 @@ function resolved(
   document.body.append(button);
 
   const computed = globalThis.getComputedStyle(button);
-  return { background: folded(computed.background), color: folded(computed.color) };
+  return { background: computed.backgroundColor, color: computed.color };
 }
 
 const PLAIN = ["perch-button"];
@@ -185,11 +169,8 @@ describe("the search form", () => {
     form.append(field, button);
     document.body.append(form);
 
-    // Folded on both sides: the field's height is still a hand-written rule
-    // and the button's is generated, so the same property arrives spelled two
-    // ways and the comparison is about the value.
-    expect(folded(globalThis.getComputedStyle(field).height)).toBe(
-      folded(globalThis.getComputedStyle(button).height),
+    expect(globalThis.getComputedStyle(field).height).toBe(
+      globalThis.getComputedStyle(button).height,
     );
   });
 });

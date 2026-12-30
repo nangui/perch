@@ -4,13 +4,10 @@
  * `@perchjs/ui/styles.css` is the entry the exports map advertises, so it has
  * to keep existing and keep importing the generated sheet. What it must not do
  * again is carry a rule: while it did, its rules sat in no cascade layer and so
- * outranked every recipe whatever the recipe carried — a surface converted
- * without deleting the rules it replaced looked converted and rendered from the
- * old ones.
+ * outranked every layered rule whatever that rule carried.
  *
- * That hazard is what `layer-flip.test.ts` was for, shape by shape. It is
- * answered more simply now: one hand-written rule is one too many, and this
- * says so without needing to know which element it would have met.
+ * One rule is one too many, and this says so without needing to know which element
+ * it would have met.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -39,20 +36,20 @@ describe("the published stylesheet", () => {
     // It has been deleted twice by a tool cutting a moved rule out, taking the
     // file header it sat under with it, and nothing failed either time — a
     // panel with no styles at all passed.
-    expect(read("styles.css")).toContain('@import "./panda.css";');
+    expect(read("styles.css")).toContain('@import "./atlas.css";');
   });
 
   it("declares no rule of its own", () => {
     expect(
       selectors(read("styles.css")),
-      "a rule here sits in no cascade layer and outranks every recipe, " +
-        "whatever the recipe carries — the design belongs in `panda.config.ts`",
+      "a rule here sits in no cascade layer and outranks every other, " +
+        "whatever that one carries — the design belongs in `styles/`",
     ).toEqual([]);
   });
 
   it("was reading the generated sheet, which is where the rules are", () => {
     // So the rule above cannot pass by reading an empty file while the panel
     // ships no styles at all.
-    expect(selectors(read("panda.css")).length).toBeGreaterThan(100);
+    expect(selectors(read("atlas.css")).length).toBeGreaterThan(100);
   });
 });
