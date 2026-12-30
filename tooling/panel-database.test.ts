@@ -237,7 +237,9 @@ withDatabase("the panel over the real adapter", () => {
     expect(answer.status).toBe(200);
     expect(body.total).toBe(1);
     expect(body.rows[0]?.["name"]).toBe("Ada Lovelace");
-    expect((body.rows[0]?.["country"] as Row | undefined)?.["name"]).toBe(COUNTRY);
+    // The whole object, not its name alone: Prisma loads the entire related row,
+    // and every column nobody declared has to have been left behind.
+    expect(body.rows[0]?.["country"]).toEqual({ name: COUNTRY });
   });
 
   it("filters on the text the reader typed", async () => {

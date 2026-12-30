@@ -41,10 +41,10 @@ describe("which keys a client may receive", () => {
       TextColumn.make("author.name"),
     ]);
 
-    // The head of a path, so a relation column keeps its object rather than a
-    // key that does not exist on the row.
+    // The whole path and not its head: `author` alone would let through every
+    // column the related row has, declared or not.
     expect([...visibleKeys("User", IR, table)].sort()).toEqual([
-      "author",
+      "author.name",
       "id",
       "name",
     ]);
@@ -75,6 +75,48 @@ describe("projecting a row", () => {
 
     expect(projected).toEqual({ id: 7 });
     expect(Object.keys(projected)).not.toContain("absent");
+  });
+
+  it("cuts a related row down to the columns that were named", () => {
+    const projected = projectOne(ROW, new Set(["id", "author.name"]));
+
+    expect(projected).toEqual({ id: 7, author: { name: "Grace" } });
+  });
+
+  it("keeps every column named on one relation, however deep", () => {
+    const row: Row = {
+      author: {
+        name: "Grace",
+        email: "g@example.com",
+        passwordHash: "$2b$10$secret",
+        country: { name: "France", budget: 12 },
+      },
+    };
+    const paths = new Set(["author.name", "author.email", "author.country.name"]);
+
+    expect(projectOne(row, paths)).toEqual({
+      author: { name: "Grace", email: "g@example.com", country: { name: "France" } },
+    });
+  });
+
+  it("cuts down every row of a to-many", () => {
+    const row: Row = { tasks: [{ cover: "a.png", note: "x" }, { cover: "b.png" }] };
+
+    expect(projectOne(row, new Set(["tasks.cover"]))).toEqual({
+      tasks: [{ cover: "a.png" }, { cover: "b.png" }],
+    });
+  });
+
+  it("leaves a relation that holds nothing as nothing", () => {
+    expect(projectOne({ author: null }, new Set(["author.name"]))).toEqual({
+      author: null,
+    });
+  });
+
+  it("does not edit the related row it was handed", () => {
+    projectOne(ROW, new Set(["author.name"]));
+
+    expect(ROW["author"]).toEqual({ name: "Grace", email: "g@example.com" });
   });
 
   it("does the same for every row of a page", () => {
