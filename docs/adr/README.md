@@ -49,7 +49,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0035](0035-what-a-row-may-hold.md) | A row leaves the adapter with no bigint in it, named from the IR rather than sniffed | accepted |
 | [0036](0036-when-a-widget-gets-its-numbers.md) | A widget's numbers arrive on their own request after the shell, so a slow one is slow alone | accepted |
 | [0037](0037-who-draws-a-date-grid.md) | Ark UI draws the date grid, on a chunk of its own, because the hand-written one was reachable and not navigable | accepted |
-| [0038](0038-who-writes-the-stylesheet.md) | Panda CSS writes the stylesheet from `panda.config.ts`; recipes keep the class names and `globalCss` keeps the published properties | accepted |
+| [0038](0038-who-writes-the-stylesheet.md) | Panda CSS writes the stylesheet from `panda.config.ts`; recipes keep the class names and `globalCss` keeps the published properties | superseded by [0047](0047-tailwind-writes-the-stylesheet.md) |
 | [0039](0039-what-moving-a-surface-costs.md) | Moving a surface into a layer costs more than its rules: the floors under it, the specificity arguments about it, and the guards that read the other half | retired by [0041](0041-what-the-stylesheet-migration-cost.md) |
 | [0040](0040-what-a-stylesheet-guard-promises.md) | The suite promises floors every surface must answer, not that any surface looks right; a new surface test needs an expensive decision, not a gap in a count | accepted |
 | [0041](0041-what-the-stylesheet-migration-cost.md) | What twenty-seven moves found, and why ADR 0039's procedure is retired rather than replaced | accepted |
@@ -58,6 +58,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0044](0044-what-a-password-field-holds.md) | A password field holds what was typed and never what is stored; on an edit, blank means unchanged | accepted |
 | [0045](0045-which-rows-a-save-may-delete.md) | A save deletes only the rows its form was opened on, and refuses one that somebody else deleted; its decision 6 is replaced by [0046](0046-what-a-save-does-with-a-value-that-moved.md) | accepted |
 | [0046](0046-what-a-save-does-with-a-value-that-moved.md) | A save is refused once where a value moved while its form was open, and saving again goes through | accepted |
+| [0047](0047-tailwind-writes-the-stylesheet.md) | Tailwind v4 writes the stylesheet, applied under the panel's own classes as Filament does; no published name moves | accepted |
 
 ## Format
 
