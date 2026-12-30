@@ -165,6 +165,7 @@ export class PanelUploadController {
       operation: record === null ? "create" : "edit",
       user,
       record,
+      ...(record === null ? {} : { shown: () => Promise.resolve(record) }),
     });
 
     return await this.#stage(tree, body.path, part);
@@ -221,6 +222,7 @@ export class PanelUploadController {
       operation: record === null ? "create" : "edit",
       user,
       record,
+      ...(record === null ? {} : { shown: () => Promise.resolve(record) }),
     });
 
     return await this.#stage(tree, body.path, part);

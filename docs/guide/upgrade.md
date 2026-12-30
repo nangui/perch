@@ -78,6 +78,19 @@ says so. Saving again goes through. The panel does this by itself.
 - **Two saves at the same instant** can still overwrite each other, and a cell written from
   the table still replaces what is there.
 
+### A field nobody sent shows what the record holds
+
+On an edit, a field that appeared while somebody was typing used to come up blank, and a
+disabled one went blank at the first round trip. Both show the stored value now, and neither
+refuses the save for being required. Nothing more is written than before.
+
+- **`mutateFormDataBeforeFill` runs on a round trip too**, where a visible field was not
+  sent or is locked.
+- **A script that saves an edit without a required field** is no longer refused when the
+  record already holds a value for it.
+- **A client of your own** adds the `opened` of a round trip to the one it has, or a field
+  that appeared is saved without being compared.
+
 ### `.unique()` is checked
 
 It was declared and never asked. A value another row holds is now refused when the form is

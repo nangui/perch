@@ -19,7 +19,13 @@ import type {
   Row,
   Schema,
 } from "@perchjs/core";
-import { resolveSchema, sanitize } from "@perchjs/core";
+import {
+  acceptsClientState,
+  Field,
+  Repeater,
+  resolveSchema,
+  sanitize,
+} from "@perchjs/core";
 import type { OptionLoader } from "./relationship-options.js";
 import type { TakenFinder } from "./unique-values.js";
 
@@ -54,6 +60,15 @@ export interface Admission {
   readonly record: Row | null;
   /** A form about the record that a handler of its own receives. */
   readonly standalone?: true;
+  /**
+   * The record as this form is filled from it, for what nobody sent.
+   *
+   * A field that was hidden a moment ago was never given to the browser, and
+   * what the browser says of a locked one is refused. Without this both are
+   * blank, and a required one blocks a form its reader cannot fix. Given only
+   * where the form is the record's own.
+   */
+  readonly shown?: () => Promise<FormState>;
   /** What a save says its form was opened on. Judged against the record. */
   readonly opened?: OpenedOn;
   /**
@@ -75,15 +90,21 @@ export interface Admission {
 export interface Admitted {
   /** What survived the boundary. */
   readonly accepted: FormState;
+  /** What the form shows from the record, and no client had a say in. */
+  readonly unsent: FormState;
   /** The tree resolved from it — already validated, ready to dehydrate. */
   readonly tree: ResolveResult;
 }
 
-export async function admit(request: Admission): Promise<Admitted> {
-  // Every pass carries the same principal and the same record. A tree resolved
-  // without them decides visibility for nobody, about nothing, and admits a
-  // field reserved for somebody.
-  const options = {
+/**
+ * The options every resolution of this form carries.
+ *
+ * The same principal and the same record each time. A tree resolved without
+ * them decides visibility for nobody, about nothing, and admits a field
+ * reserved for somebody.
+ */
+export function resolving(request: Admission): ResolveOptions {
+  return {
     operation: request.operation,
     user: request.user,
     admitted: true as const,
@@ -94,7 +115,35 @@ export async function admit(request: Admission): Promise<Admitted> {
     ...(request.findTaken === undefined ? {} : { findTaken: request.findTaken }),
     ...(request.fileUrl === undefined ? {} : { fileUrl: request.fileUrl }),
   };
+}
 
+/**
+ * What a client sent settles first, and only then is a gap filled.
+ *
+ * The other way round, a value the reader's own answers have hidden would be
+ * read back from the record and go on deciding what else is shown. Filling one
+ * may show or unlock another, and what was sent is judged again from nothing
+ * against the form as it then stands.
+ */
+export async function admit(request: Admission): Promise<Admitted> {
+  const left = new Set<string>();
+  let unsent: FormState = {};
+
+  for (;;) {
+    const settled = await settle(request, { ...resolving(request), unsent });
+    const next = await missing(request, settled, unsent, left);
+    if (sameKeys(next, unsent)) return { ...settled, unsent };
+
+    // A path goes in once and comes out once, so this ends.
+    for (const path of Object.keys(unsent)) if (!(path in next)) left.add(path);
+    unsent = next;
+  }
+}
+
+async function settle(
+  request: Admission,
+  options: ResolveOptions,
+): Promise<Omit<Admitted, "unsent">> {
   let accepted: FormState = {};
   let tree = await resolveSchema(request.schema, accepted, options);
 
@@ -108,6 +157,39 @@ export async function admit(request: Admission): Promise<Admitted> {
 
   throw new AdmissionCycleError(
     unsettled(sanitize(tree, request.state).state, accepted),
+  );
+}
+
+/**
+ * The visible fields no client answered for, with what the record says of each.
+ *
+ * Sent and turned away for its shape is not one of them: the reader did answer,
+ * and showing the old value would say the new one had not been typed.
+ */
+async function missing(
+  { shown, state }: Admission,
+  { accepted, tree }: Omit<Admitted, "unsent">,
+  unsent: FormState,
+  left: ReadonlySet<string>,
+): Promise<FormState> {
+  if (shown === undefined) return {};
+  const paths = tree.nodes.flatMap((node) => {
+    const { component: field, path, visible } = node;
+    if (!(field instanceof Field) || path === "" || !visible) return [];
+    // A repeater's rows are read by the resolution itself.
+    if (!field.acceptsClient || field.withholdsStored) return [];
+    if (field instanceof Repeater) return [];
+    if (path in accepted || left.has(path)) return [];
+    return path in state && acceptsClientState(node) ? [] : [path];
+  });
+  if (paths.length === 0) return {};
+
+  const record = await shown();
+  return Object.fromEntries(
+    paths.flatMap((path) => {
+      if (path in unsent) return [[path, unsent[path]]];
+      return Object.hasOwn(record, path) ? [[path, record[path]]] : [];
+    }),
   );
 }
 

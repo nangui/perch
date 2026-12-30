@@ -240,7 +240,13 @@ export type {
   ValidationRule,
   ValueRefusal,
 } from "./field.js";
-export { baseFieldState, Field, isDehydrated, isUnset } from "./field.js";
+export {
+  acceptsClientState,
+  baseFieldState,
+  Field,
+  isDehydrated,
+  isUnset,
+} from "./field.js";
 
 export type { CheckboxState } from "./fields/checkbox.js";
 export { Checkbox } from "./fields/checkbox.js";
@@ -312,6 +318,7 @@ export type { DehydratedWrite } from "./resolve.js";
 export {
   DEFAULT_ROW_KEY,
   dehydrate,
+  openedSince,
   ResolutionCycleError,
   resolveSchema,
 } from "./resolve.js";

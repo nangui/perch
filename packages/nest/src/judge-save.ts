@@ -31,7 +31,7 @@ const KEPT =
 
 export interface SaveRequest extends Omit<
   Admission,
-  "state" | "operation" | "opened" | "standalone"
+  "state" | "operation" | "opened" | "standalone" | "shown"
 > {
   readonly body: unknown;
   /** The record as its form is filled from it, through the host's hook. */
@@ -59,6 +59,10 @@ export async function judgeSave(request: SaveRequest): Promise<Judged> {
   const operation = record === null ? "create" : "edit";
   const given = readOpened(body);
   const filled = async (row: Row): Promise<FormState> => (await fill?.(row)) ?? row;
+  // Once, however many times the form is settled below, and not at all for a
+  // save that neither compares nor leaves anything out.
+  let reading: Promise<FormState> | undefined;
+  const shown = record === null ? undefined : () => (reading ??= filled(record));
 
   const options: ResolveOptions = {
     operation,
@@ -67,16 +71,21 @@ export async function judgeSave(request: SaveRequest): Promise<Judged> {
     ...given,
     ...(record === null ? {} : { record }),
   };
-  // The host's hook runs only for a form that can be compared.
   const compared =
-    record === null || given.opened === undefined
+    shown === undefined || given.opened === undefined
       ? undefined
-      : { opened: given.opened, shown: await filled(record) };
+      : { opened: given.opened, shown: await shown() };
 
   let state = readState(body);
   let kept: readonly string[] = [];
   const taken = new Set<string>();
-  let admitted = await admit({ ...admission, state, operation, ...given });
+  const judging = {
+    ...admission,
+    operation,
+    ...given,
+    ...(shown === undefined ? {} : { shown }),
+  } as const;
+  let admitted = await admit({ ...judging, state });
 
   // Again with each value the form takes: it may show or hide other fields, and
   // what is drawn and judged has to be the form as it then stands. Every turn
@@ -90,17 +99,17 @@ export async function judgeSave(request: SaveRequest): Promise<Judged> {
 
     for (const path of fresh) taken.add(path);
     state = { ...state, ...moved.taken };
-    admitted = await admit({ ...admission, state, operation, ...given });
+    admitted = await admit({ ...judging, state });
   }
 
   const { tree } = admitted;
   // Only what the form still shows. A field hidden by a value it took is not
   // written, and nobody would see a message on it.
-  const shown = new Set(tree.nodes.flatMap((one) => (one.visible ? [one.path] : [])));
+  const drawn = new Set(tree.nodes.flatMap((one) => (one.visible ? [one.path] : [])));
   const said = [
     ...[...taken].map((path) => [path, TAKEN] as const),
     ...kept.map((path) => [path, KEPT] as const),
-  ].filter(([path]) => shown.has(path));
+  ].filter(([path]) => drawn.has(path));
 
   // Over what the rules say of the same field: its turn comes with the next
   // save, and this one would never be told again.

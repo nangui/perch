@@ -442,6 +442,35 @@ describe("what a form was opened on", () => {
     ]);
   });
 
+  it("takes in what a round trip showed for the first time", async () => {
+    let asked: SaveRequest | undefined;
+    const client = new TransportClient({
+      initial: { ...INITIAL, opened: OPENED },
+      send: () =>
+        Promise.resolve({
+          payload: {
+            ...payload({ a: "x", b: "shown" }),
+            opened: { rows: { notes: ["7"] }, marks: { b: "new" } },
+          },
+        }),
+      save: (request) => {
+        asked = request;
+        return Promise.resolve({});
+      },
+      onSnapshot: () => undefined,
+    });
+
+    client.change("a", "x", { debounce: 0 });
+    await Promise.resolve();
+    await Promise.resolve();
+    client.submit();
+
+    expect(asked?.opened).toEqual({
+      rows: { ...OPENED.rows, notes: ["7"] },
+      marks: { ...OPENED.marks, b: "new" },
+    });
+  });
+
   it("is left out where the form opened on nothing", () => {
     const { client, save } = opening(INITIAL);
     save.mockResolvedValue({});

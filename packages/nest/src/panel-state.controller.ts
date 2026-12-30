@@ -31,11 +31,12 @@ import type {
   Schema,
   SchemaPayload,
 } from "@perchjs/core";
-import { declaredActions, resolveSchema, serialise } from "@perchjs/core";
+import { declaredActions } from "@perchjs/core";
 import { fileUrls } from "./file-urls.js";
+import { filled } from "./filled.js";
 import { rowsFor } from "./form-plan.js";
 import { withOptions } from "./relationship-options.js";
-import { admit } from "./admission.js";
+import { answered } from "./answered.js";
 import { authorize, permissionFor } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import type { PanelDisks } from "./storage.token.js";
@@ -122,25 +123,21 @@ export class PanelStateController {
       ...this.#urls,
     };
 
-    const { accepted, tree } = await admit({
-      schema,
-      state: decoded.state,
-      operation: decoded.operation,
-      user,
-      record,
-      ...options,
-    });
-    const next = await resolveSchema(schema, accepted, {
-      admitted: true,
-      operation: decoded.operation,
-      dirtyPath: decoded.dirtyPath,
-      user,
-      ...(record === null ? {} : { record }),
-      previous: tree,
-      ...options,
-    });
-
-    return serialise(next);
+    return await answered(
+      {
+        schema,
+        state: decoded.state,
+        operation: decoded.operation,
+        user,
+        record,
+        // A modal's fields are not the record's, whatever they are called.
+        ...(record === null || decoded.operation !== "edit" || named !== undefined
+          ? {}
+          : { shown: () => filled(resource, record) }),
+        ...options,
+      },
+      decoded.dirtyPath,
+    );
   }
 
   /**
@@ -204,25 +201,20 @@ export class PanelStateController {
     // Read against the child's model, which is whose columns these fields
     // declare. The parent's would offer a dropdown of the wrong table.
     const options = { ...withOptions(this.#data, scope.model), ...this.#urls };
-    const { accepted, tree } = await admit({
-      schema,
-      state: decoded.state,
-      operation: decoded.operation,
-      user,
-      record,
-      ...options,
-    });
-    const next = await resolveSchema(schema, accepted, {
-      admitted: true,
-      operation: decoded.operation,
-      dirtyPath: decoded.dirtyPath,
-      user,
-      ...(record === null ? {} : { record }),
-      previous: tree,
-      ...options,
-    });
-
-    return serialise(next);
+    return await answered(
+      {
+        schema,
+        state: decoded.state,
+        operation: decoded.operation,
+        user,
+        record,
+        ...(record === null || decoded.operation !== "edit"
+          ? {}
+          : { shown: () => Promise.resolve(record) }),
+        ...options,
+      },
+      decoded.dirtyPath,
+    );
   }
 }
 

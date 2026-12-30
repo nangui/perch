@@ -21,8 +21,9 @@ import {
   Req,
 } from "@nestjs/common";
 import type { DataAdapter, FormState, Row, SchemaPayload } from "@perchjs/core";
-import { resolveSchema, serialise } from "@perchjs/core";
+import { serialise } from "@perchjs/core";
 import { admit } from "./admission.js";
+import { answered } from "./answered.js";
 import { authorize, mayReach } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import { rowsFor } from "./form-plan.js";
@@ -124,25 +125,17 @@ export class ResourcePageController {
     const schema = page.schema();
     const decoded = decode(body);
 
-    const { accepted, tree } = await admit({
-      schema,
-      state: decoded.state,
-      operation: OPERATION,
-      user,
-      record,
-      standalone: true,
-    });
-    const next = await resolveSchema(schema, accepted, {
-      admitted: true,
-      operation: OPERATION,
-      ...(decoded.dirtyPath === undefined ? {} : { dirtyPath: decoded.dirtyPath }),
-      user,
-      record,
-      standalone: true,
-      previous: tree,
-    });
-
-    return serialise(next);
+    return await answered(
+      {
+        schema,
+        state: decoded.state,
+        operation: OPERATION,
+        user,
+        record,
+        standalone: true,
+      },
+      decoded.dirtyPath,
+    );
   }
 
   /**

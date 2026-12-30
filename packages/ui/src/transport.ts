@@ -425,7 +425,17 @@ export class TransportClient {
 
     this.#failure = undefined;
     this.#canonical = payload;
+    this.#show(payload);
     this.#emit();
+  }
+
+  /** What an answer showed for the first time, beside what was there before. */
+  #show({ opened }: SchemaPayload): void {
+    if (opened === undefined) return;
+    this.#opened = {
+      rows: { ...this.#opened?.rows, ...opened.rows },
+      marks: { ...this.#opened?.marks, ...opened.marks },
+    };
   }
 
   /** Stops waiting for the request in flight, whose answer is now out of date. */
@@ -440,6 +450,7 @@ export class TransportClient {
   #reconcile(response: StateResponse, sent: ReadonlyMap<string, unknown>): void {
     this.#failure = undefined;
     this.#canonical = response.payload;
+    this.#show(response.payload);
     this.#markSeen(sent);
     const authoritative = new Set(response.authoritative ?? []);
 

@@ -43,6 +43,7 @@ const IR = {
         { name: "title", type: "String" },
         { name: "authorId", type: "Int" },
         { name: "hiddenId", type: "Int" },
+        { name: "credit", type: "String" },
       ],
       relations: [
         {
@@ -120,7 +121,7 @@ class MemoryAdapter implements DataAdapter {
     return Promise.resolve({ rows, total: rows.length });
   }
   findOne(_model: string, id: Id): Promise<Row | null> {
-    return Promise.resolve(id === 1 ? { id: 1, authorId: 2 } : null);
+    return Promise.resolve(id === 1 ? { id: 1, authorId: 2, credit: "by hand" } : null);
   }
   create(model: string, data: WriteTree): Promise<Row> {
     written.push({ model, data });
@@ -193,6 +194,7 @@ class PostResource {
         .relationship("author", "name")
         .createOptionForm(Schema.make([TextInput.make("name").required()]))
         .visible(() => false),
+      TextInput.make("credit").visible(({ get }) => Number(get("authorId")) >= 20),
     ]);
   }
 }
@@ -362,6 +364,22 @@ describe("creating the option", () => {
     expect(body.payload.state["authorId"]).toBe(body.option.value);
     const node = nodeAt(body.payload.schema, "authorId");
     expect(node?.options?.map((one) => one.label)).toContain("Alan");
+  });
+
+  it("fills a field that the choice brings up from the record being edited", async () => {
+    const answer = await post("options/create", {
+      ...asking({ name: "Alan" }),
+      state: { authorId: 2 },
+      operation: "edit",
+      id: 1,
+    });
+
+    expect(answer.body).toMatchObject({
+      payload: {
+        state: { credit: "by hand" },
+        opened: { marks: { credit: expect.any(String) as string } },
+      },
+    });
   });
 
   it("keeps what was already typed into the host form", async () => {

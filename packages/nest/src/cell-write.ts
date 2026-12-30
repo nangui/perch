@@ -83,6 +83,8 @@ export async function writeCell(request: CellWrite): Promise<CellWriteResponse> 
     operation: "edit",
     user,
     record,
+    // The rest of the form is not sent, and may decide whether this is shown.
+    shown: () => Promise.resolve(record),
     ...withOptions(data, model),
     ...withUniqueness(data, model),
     ...fileUrls(request.disks),

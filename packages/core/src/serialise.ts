@@ -76,6 +76,9 @@ export interface SchemaPayload {
    * On the answer that opens a form, and on a save's when the values it was
    * judged against are no longer the ones the form holds. A client keeps the
    * last one it was given and has no reason to read it.
+   *
+   * On a round trip's, only what the form shows for the first time. A client
+   * adds that to the one it has.
    */
   readonly opened?: OpenedOn;
 }

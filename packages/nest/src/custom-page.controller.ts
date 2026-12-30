@@ -22,8 +22,9 @@ import {
   Req,
 } from "@nestjs/common";
 import type { FormState, SchemaPayload } from "@perchjs/core";
-import { resolveSchema, serialise } from "@perchjs/core";
+import { serialise } from "@perchjs/core";
 import { admit } from "./admission.js";
+import { answered } from "./answered.js";
 import { mayReach } from "./authorization.js";
 import { CustomPageRegistry } from "./custom-page-registry.js";
 import type { RegisteredPage } from "./custom-page-registry.js";
@@ -72,23 +73,17 @@ export class CustomPageController {
     const schema = page.instance.schema();
     const decoded = decode(body);
 
-    const { accepted, tree } = await admit({
-      schema,
-      state: decoded.state,
-      operation: OPERATION,
-      user,
-      // No row behind a page, which is the whole of what makes it one.
-      record: null,
-    });
-    const next = await resolveSchema(schema, accepted, {
-      admitted: true,
-      operation: OPERATION,
-      ...(decoded.dirtyPath === undefined ? {} : { dirtyPath: decoded.dirtyPath }),
-      user,
-      previous: tree,
-    });
-
-    return serialise(next);
+    return await answered(
+      {
+        schema,
+        state: decoded.state,
+        operation: OPERATION,
+        user,
+        // No row behind a page, which is the whole of what makes it one.
+        record: null,
+      },
+      decoded.dirtyPath,
+    );
   }
 
   /**

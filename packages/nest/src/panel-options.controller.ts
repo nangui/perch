@@ -34,6 +34,7 @@ import type {
 } from "@perchjs/core";
 import { dehydrate, Select, serialise } from "@perchjs/core";
 import { admit } from "./admission.js";
+import { answered } from "./answered.js";
 import { authorize } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import { recordId } from "./record-id.js";
@@ -41,6 +42,8 @@ import type { PanelDisks } from "./storage.token.js";
 import { PANEL_STORAGE } from "./storage.token.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
+import { filled } from "./filled.js";
+import { rowsFor } from "./form-plan.js";
 // The same cap the list search uses: a term is a term, and two constants that
 // mean one thing drift.
 import { MAX_TERM } from "./records-query.js";
@@ -120,6 +123,7 @@ export class PanelOptionsController {
       operation: decoded.operation,
       user,
       record,
+      ...shownFrom(decoded.operation, record),
     });
 
     const found = tree.nodes.find(
@@ -258,21 +262,25 @@ export class PanelOptionsController {
     // was sent — so a browser setting the value on its own would hold a choice
     // its own list cannot show, and a select control answers that by clearing
     // itself. The server owns both the list and the state, so it sends both.
-    const { tree: after } = await admit({
-      schema: host.schema,
-      state: { ...host.state, [host.path]: chosen },
-      operation: host.operation,
-      user,
-      record: host.record,
-      ...withOptions(data, host.model),
-      ...fileUrls(this.#disks),
-    });
+    const payload = await answered(
+      {
+        schema: host.schema,
+        state: { ...host.state, [host.path]: chosen },
+        operation: host.operation,
+        user,
+        record: host.record,
+        ...(host.shown === undefined ? {} : { shown: host.shown }),
+        ...withOptions(data, host.model),
+        ...fileUrls(this.#disks),
+      },
+      undefined,
+    );
 
     // No notification: a create through a dialog leaves the reader where they
     // were, and the only thing this panel can say in place is said by the field
     // itself — which now holds the row and shows its name. A message the client
     // has nowhere to draw is a message nobody reads.
-    return { option, payload: serialise(after) };
+    return { option, payload };
   }
 
   /**
@@ -291,7 +299,8 @@ export class PanelOptionsController {
 
     const decoded = decodeHost(body);
     const user = this.#principals.of(request);
-    const record = await loadRecord(this.#data, resource.metadata.model, decoded);
+    const form = this.#registry.formFor(resource);
+    const record = await loadRecord(this.#data, resource.metadata.model, decoded, form);
     const host = await authorize(
       resource.instance.can,
       decoded.operation,
@@ -300,12 +309,17 @@ export class PanelOptionsController {
     );
     if (host !== "allowed") throw new NotFoundException();
 
+    const shown =
+      record === null || decoded.operation !== "edit"
+        ? {}
+        : { shown: () => filled(resource, record) };
     const { tree } = await admit({
-      schema: this.#registry.formFor(resource),
+      schema: form,
       state: decoded.state,
       operation: decoded.operation,
       user,
       record,
+      ...shown,
     });
 
     const found = tree.nodes.find(
@@ -317,9 +331,10 @@ export class PanelOptionsController {
     if (!found.visible || found.disabled || found.readOnly)
       throw new NotFoundException();
 
-    const form = select.state.createOptionForm;
+    const dialog = select.state.createOptionForm;
     const relationship = select.state.relationship;
-    if (form === undefined || relationship === undefined) throw new NotFoundException();
+    if (dialog === undefined || relationship === undefined)
+      throw new NotFoundException();
     if (this.#data === null) throw new NotFoundException();
 
     const target = optionTarget(this.#data, resource.metadata.model, relationship.name);
@@ -333,15 +348,16 @@ export class PanelOptionsController {
     if (mayCreate !== "allowed") throw new NotFoundException();
 
     return {
-      form,
+      form: dialog,
       target,
       select,
       load: optionLoader(this.#data, resource.metadata.model),
       host: {
-        schema: this.#registry.formFor(resource),
+        schema: form,
         state: decoded.state,
         operation: decoded.operation,
         record,
+        ...shown,
         model: resource.metadata.model,
         path: decoded.path,
       },
@@ -360,6 +376,7 @@ interface Creator {
     readonly state: FormState;
     readonly operation: Operation;
     readonly record: Row | null;
+    readonly shown?: () => Promise<FormState>;
     readonly model: string;
     readonly path: string;
   };
@@ -385,10 +402,21 @@ function readState(body: unknown): FormState {
   return data as FormState;
 }
 
+/** What a field nobody sent holds, where the form is one that edits the record. */
+function shownFrom(
+  operation: Operation,
+  record: Row | null,
+): { shown?: () => Promise<FormState> } {
+  return record === null || operation !== "edit"
+    ? {}
+    : { shown: () => Promise.resolve(record) };
+}
+
 async function loadRecord(
   data: DataAdapter | null,
   model: string,
   request: Omit<OptionsBody, "term">,
+  form?: Schema,
 ): Promise<Row | null> {
   if (request.operation === "create") return null;
   if (data === null || request.id === undefined) throw new NotFoundException();
@@ -396,7 +424,7 @@ async function loadRecord(
   const key = recordId(data, model, request.id);
   if (key === null) throw new NotFoundException();
 
-  const row = await data.findOne(model, key);
+  const row = await data.findOne(model, key, rowsFor(data.ir(), model, form));
   if (row === null) throw new NotFoundException();
   return row;
 }

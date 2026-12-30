@@ -140,6 +140,14 @@ export interface ResolveOptions {
    * field with a file and no picture rather than a broken one.
    */
   readonly fileUrl?: (disk: string, key: string) => string | undefined;
+  /**
+   * What the form shows that no client sent, by path.
+   *
+   * Read from the record by the caller. It takes part in the form like any
+   * other value, and is not written: nobody changed it, and a transform that
+   * hashes would do so a second time.
+   */
+  readonly unsent?: FormState;
   /** What the client changed. Absent means a first load: resolve everything. */
   readonly dirtyPath?: string;
   /**
@@ -239,6 +247,8 @@ export interface ResolveResult {
   readonly errors: FieldErrors;
   /** What a form opens on. Absent from anything a client sent. */
   readonly opened?: OpenedOn;
+  /** The paths whose value no client sent. */
+  readonly unsent: ReadonlySet<string>;
   readonly trace: DependencyTrace;
   readonly passes: number;
   /** Feeds the counter targeted re-evaluation is asserted on. */
@@ -270,7 +280,8 @@ export async function resolveSchema(
   // rows from it. Nothing else in the cycle has an order that matters; this one
   // does, and getting it wrong is not subtle: the form shows no rows, so the
   // client sends none, so the save reads that as "delete them all".
-  const seeded = seedRows(root, clientState, options);
+  const unsent = new Set(Object.keys(options.unsent ?? {}));
+  const seeded = seedRows(root, { ...options.unsent, ...clientState }, options);
 
   // With the record, because a repeatable entry's rows come from it rather
   // than from anything a client sent.
@@ -416,16 +427,17 @@ export async function resolveSchema(
   );
 
   // VALIDATE — visible fields only.
-  const invalid = await validate(nodes, finalState, options, held);
+  const invalid = await validate(nodes, finalState, options, held, unsent);
   const errors = {
     ...invalid,
-    ...(await taken(resolved, finalState, options, invalid)),
+    ...(await taken(resolved, finalState, options, invalid, unsent)),
     ...vanished(root, nodes, finalState, options),
   };
   const opened = openedOn(root, nodes, finalState, options);
 
   return {
     ...(opened === undefined ? {} : { opened }),
+    unsent,
     state: finalState,
     root: resolved,
     nodes,
@@ -492,7 +504,8 @@ function branch(
       continue;
     }
 
-    const value = written(field, result.state[node.path], result.state, options);
+    const given = sent(field, node.path, result.state, options, result.unsent);
+    const value = written(field, given, result.state, options);
     if (!isDehydrated(field, flagsOf(node), value)) continue;
     // A field the form never carried a value for is absent from the write, not
     // present and empty. `null` is how a column is cleared; `undefined` would
@@ -597,8 +610,42 @@ function openedOn(
   state: FormState,
   options: ResolveOptions,
 ): OpenedOn | undefined {
-  if (options.admitted === true || options.standalone === true) return undefined;
-  if (options.record === undefined) return undefined;
+  if (options.admitted === true) return undefined;
+  return openings(root, nodes, state, options);
+}
+
+/**
+ * The part of it a round trip gave the form for the first time.
+ *
+ * A field shown since the form opened, and one whose value the browser does not
+ * decide. The rest the reader has had all along, and marking it again would
+ * hide that it moved.
+ */
+export function openedSince(
+  root: Component,
+  result: ResolveResult,
+  accepted: FormState,
+  options: ResolveOptions,
+): OpenedOn | undefined {
+  const now = openings(root, result.nodes, result.state, options);
+  if (now === undefined) return undefined;
+
+  const fresh = <T>(all: Readonly<Record<string, T>>): Record<string, T> =>
+    Object.fromEntries(Object.entries(all).filter(([path]) => !(path in accepted)));
+  const rows = fresh(now.rows);
+  const marks = fresh(now.marks);
+  return Object.keys(rows).length + Object.keys(marks).length === 0
+    ? undefined
+    : { rows, marks };
+}
+
+function openings(
+  root: Component,
+  nodes: readonly ResolvedNode[],
+  state: FormState,
+  options: ResolveOptions,
+): OpenedOn | undefined {
+  if (options.standalone === true || options.record === undefined) return undefined;
 
   const rows = nodes.flatMap((node) => {
     const listed = state[node.path];
@@ -1343,6 +1390,7 @@ async function validate(
   state: FormState,
   options: ResolveOptions,
   held: ReadonlySet<string>,
+  unsent: ReadonlySet<string>,
 ): Promise<FieldErrors> {
   const errors: Record<string, string> = {};
   for (const node of nodes) {
@@ -1357,6 +1405,7 @@ async function validate(
     const current = state[path];
     // Unchanged, so there is nothing here to judge.
     if (held.has(path) && isUnset(current)) continue;
+    if (unsent.has(path) && field.satisfiesRequired(current)) continue;
     const ctx = context(state, options, new Set());
 
     // What the field said to say, where it said anything. Only the framework's
@@ -1392,11 +1441,12 @@ async function taken(
   state: FormState,
   options: ResolveOptions,
   invalid: FieldErrors,
+  unsent: ReadonlySet<string>,
 ): Promise<FieldErrors> {
   if (options.findTaken === undefined) return {};
 
   const columns = new Map<string, UniqueColumn>();
-  gatherUnique([root], state, options, invalid, { relations: [] }, columns);
+  gatherUnique([root], state, options, invalid, { relations: [] }, columns, unsent);
 
   const errors: Record<string, string> = {};
   for (const { relations, field, held } of columns.values()) {
@@ -1437,6 +1487,7 @@ function gatherUnique(
   invalid: FieldErrors,
   at: { readonly relations: readonly string[]; readonly record?: Row | undefined },
   into: Map<string, UniqueColumn>,
+  unsent: ReadonlySet<string>,
 ): void {
   const record = at.relations.length === 0 ? options.record : at.record;
   for (const node of nodes) {
@@ -1455,18 +1506,20 @@ function gatherUnique(
           invalid,
           { relations, record: row },
           into,
+          unsent,
         );
       }
       continue;
     }
     if (!(field instanceof Field)) {
-      gatherUnique(node.children, state, options, invalid, at, into);
+      gatherUnique(node.children, state, options, invalid, at, into, unsent);
       continue;
     }
     if (!(field instanceof TextInput) || field.state.unique === undefined) continue;
     if (node.path in invalid) continue;
 
-    const value = written(field, state[node.path], state, options);
+    const given = sent(field, node.path, state, options, unsent);
+    const value = written(field, given, state, options);
     // Null is the absence of a value, and any number of rows may have none.
     if (value === undefined || value === null) continue;
     if (!isDehydrated(field, flagsOf(node), value)) continue;
@@ -1485,6 +1538,26 @@ function gatherUnique(
       ...(field.state.unique.ignoreRecord && record !== undefined ? { record } : {}),
     });
   }
+}
+
+/**
+ * The value a field has to be written, which is none where nobody sent one.
+ *
+ * A field that declares a default keeps the one its row holds: that is what has
+ * always filled its gap, and a transform of its own may be counting on it.
+ */
+function sent(
+  field: Field,
+  path: string,
+  state: FormState,
+  options: ResolveOptions,
+  unsent: ReadonlySet<string>,
+): unknown {
+  if (!unsent.has(path)) return state[path];
+  const { record } = options;
+  return field.state.defaultValue !== undefined && record !== undefined
+    ? field.fromStorage(record[path])
+    : undefined;
 }
 
 /** The value a column would be given, from the one a form holds. */

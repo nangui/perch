@@ -37,6 +37,8 @@ const IR = {
         { name: "hiddenId", type: "Int" },
         { name: "lockedId", type: "Int" },
         { name: "quietId", type: "Int" },
+        { name: "editorId", type: "Int" },
+        { name: "kind", type: "String" },
       ],
       relations: [
         {
@@ -86,7 +88,7 @@ class MemoryAdapter implements DataAdapter {
     return Promise.resolve({ rows, total: rows.length });
   }
   findOne(_model: string, id: Id): Promise<Row | null> {
-    return Promise.resolve(id === 1 ? { id: 1, authorId: 2 } : null);
+    return Promise.resolve(id === 1 ? { id: 1, authorId: 2, kind: "article" } : null);
   }
   create(): Promise<Row> {
     return Promise.resolve({ id: 9 });
@@ -148,6 +150,11 @@ class PostResource {
         .relationship("author", "name")
         .searchable()
         .visible(({ get }) => get("title") === "open"),
+      TextInput.make("kind").disabled(),
+      Select.make("editorId")
+        .relationship("author", "name")
+        .searchable()
+        .visible(({ get }) => get("kind") === "article"),
     ]);
   }
 }
@@ -231,6 +238,16 @@ describe("searching a relationship select", () => {
 
     expect(queries.at(-1)?.search).toBeUndefined();
     expect(answer.options).toHaveLength(3);
+  });
+
+  it("reaches a select that the record is what shows", async () => {
+    const asked = { state: {}, path: "editorId", term: "al" };
+
+    const edited = await ask({ ...asked, operation: "edit", id: 1 });
+    const created = await ask({ ...asked, operation: "create" });
+
+    expect(edited.answer.options).toEqual([{ value: 9, label: "Alan" }]);
+    expect(created.answer.options).toEqual([]);
   });
 
   it("caps the term rather than passing on whatever arrived", async () => {

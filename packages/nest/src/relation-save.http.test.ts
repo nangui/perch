@@ -540,6 +540,25 @@ describe("the round trips that form takes", () => {
     expect(status).toBe(200);
   });
 
+  it("shows what the row holds of a field that has just appeared", async () => {
+    fields = [
+      TextInput.make("loud"),
+      TextInput.make("body").visible(({ get }) => get("loud") === "yes"),
+    ];
+
+    const { body } = await write(STATE, {
+      state: { loud: "yes" },
+      dirtyPath: "loud",
+      operation: "edit",
+      id: 10,
+    });
+
+    expect(body).toMatchObject({
+      state: { loud: "yes", body: "On the first" },
+      opened: { marks: { body: expect.any(String) as string } },
+    });
+  });
+
   it("refuses a row belonging to another parent", async () => {
     expect(
       (
@@ -590,6 +609,22 @@ describe("a file for a field the manager declares", () => {
 
     expect(status).toBe(200);
     expect(staged).toHaveLength(1);
+  });
+
+  it("is taken where the row is what shows the field", async () => {
+    // `body` is locked, so the browser's word for it is not taken.
+    fields = [
+      TextInput.make("body").disabled(),
+      FileUpload.make("file").visible(({ get }) => get("body") === "On the first"),
+    ];
+
+    const status = await upload("/admin/api/posts/1/relations/comments/upload", {
+      path: "file",
+      state: JSON.stringify({ body: "forged" }),
+      id: "10",
+    });
+
+    expect(status).toBe(200);
   });
 
   it("is refused for a child belonging to another parent", async () => {
