@@ -10,6 +10,10 @@ import { Injectable } from "@nestjs/common";
 export const PANEL_USER_RESOLVER = Symbol("PERCH_PANEL_USER_RESOLVER");
 
 export interface UserResolver {
+  /**
+   * The user, or a promise of one. Asked once per request, before the route
+   * runs. One that rejects ends the request, and nothing is served.
+   */
   resolve: (request: unknown) => unknown;
 }
 

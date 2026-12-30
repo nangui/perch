@@ -54,8 +54,7 @@ import type { RedirectAfterCreate } from "./redirect.js";
 import { PANEL_REDIRECT_AFTER_CREATE } from "./redirect.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 import { withUniqueness } from "./unique-values.js";
 
 export interface SaveResponse {
@@ -82,20 +81,20 @@ export interface SaveResponse {
 @Controller("api/:resource")
 export class PanelSaveController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #disks: PanelDisks;
   readonly #redirect: RedirectAfterCreate;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
     @Inject(PANEL_REDIRECT_AFTER_CREATE) redirect: RedirectAfterCreate,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#disks = disks;
     this.#redirect = redirect;
@@ -283,7 +282,7 @@ export class PanelSaveController {
     // A panel with nowhere to write is a panel with no such route, as far as a
     // caller can tell.
     if (resource === undefined || this.#data === null) throw new NotFoundException();
-    return { resource, data: this.#data, user: this.#users.resolve(request) };
+    return { resource, data: this.#data, user: this.#principals.of(request) };
   }
 
   /** Errors, or the values the engine says may be written. */

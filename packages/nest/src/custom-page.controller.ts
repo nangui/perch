@@ -27,8 +27,7 @@ import { admit } from "./admission.js";
 import { mayReach } from "./authorization.js";
 import { CustomPageRegistry } from "./custom-page-registry.js";
 import type { RegisteredPage } from "./custom-page-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 /**
  * What a page's save answers with, which is the shape a resource's answers.
@@ -51,14 +50,14 @@ interface StateBody {
 @Controller("api/page/:page")
 export class CustomPageController {
   readonly #pages: CustomPageRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
 
   constructor(
     pages: CustomPageRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
   ) {
     this.#pages = pages;
-    this.#users = users;
+    this.#principals = principals;
   }
 
   @Post("state")
@@ -156,7 +155,7 @@ export class CustomPageController {
     const page = this.#pages.get(path);
     if (page === undefined) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if (!(await mayReach(page.instance.can, user))) throw new NotFoundException();
 
     return { page, user };

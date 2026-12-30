@@ -46,8 +46,7 @@ import { childOf, reachManager } from "./relation-reach.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import type { PanelDisks } from "./storage.token.js";
 import { PANEL_STORAGE } from "./storage.token.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 /**
  * What the multipart parser hands over.
@@ -115,18 +114,18 @@ export interface UploadAnswer {
 @Controller("api/:resource")
 export class PanelUploadController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #disks: PanelDisks;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#disks = disks;
   }
@@ -146,7 +145,7 @@ export class PanelUploadController {
     const resource = this.#registry.get(slug);
     if (resource === undefined) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const record = await this.#record(resource.metadata.model, body);
     const verdict = await authorize(
       resource.instance.can,
@@ -189,7 +188,7 @@ export class PanelUploadController {
     @Req() request: unknown,
   ): Promise<UploadAnswer> {
     const body = readBody(request);
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
 
     let schema: Schema | undefined;
     const { data, scope, owner } = await reachManager({

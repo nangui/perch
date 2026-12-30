@@ -30,8 +30,7 @@ import { recordId } from "./record-id.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import type { PanelResourcePage } from "./resource-page.js";
 import { resourcePageMetadata } from "./resource-page.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 /**
  * A record page resolves as an edit.
@@ -58,16 +57,16 @@ interface Reached {
 @Controller("api/:resource")
 export class ResourcePageController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
   }
 
@@ -179,7 +178,7 @@ export class ResourcePageController {
 
     // After the row, never before it: the policy is asked about a record, and
     // asking it without one would be authorising at render time.
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if ((await authorize(resource.instance.can, "view", user, record)) !== "allowed") {
       throw new NotFoundException();
     }

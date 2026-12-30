@@ -55,8 +55,7 @@ import { managedRelations } from "./relation-records.js";
 import type { RawQuery } from "./records-query.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 @Controller()
 export class PanelPageController {
@@ -66,7 +65,7 @@ export class PanelPageController {
   readonly #assets: PanelAssets;
   readonly #scripts: readonly string[];
   readonly #styles: readonly string[];
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #groups: readonly string[];
   readonly #userMenu: UserMenu | undefined;
@@ -80,7 +79,7 @@ export class PanelPageController {
     @Inject(PANEL_ASSETS) assets: PanelAssets,
     @Inject(PANEL_SCRIPTS) scripts: readonly string[],
     @Inject(PANEL_STYLES) styles: readonly string[],
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_NAVIGATION_GROUPS) groups: readonly string[],
     @Inject(PANEL_USER_MENU) userMenu: UserMenu | undefined,
@@ -94,7 +93,7 @@ export class PanelPageController {
     this.#assets = assets;
     this.#scripts = scripts;
     this.#styles = styles;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#urls = fileUrls(disks);
     this.#disks = disks;
@@ -131,7 +130,7 @@ export class PanelPageController {
     const root = rootHere(request);
     const groups = await buildNavigation(
       this.#registry.all(),
-      this.#users.resolve(request),
+      this.#principals.of(request),
       root,
       this.#groups,
       undefined,
@@ -178,7 +177,7 @@ export class PanelPageController {
       this.#data,
       resource,
       query,
-      this.#users.resolve(request),
+      this.#principals.of(request),
       root,
       this.#disks,
     );
@@ -210,7 +209,7 @@ export class PanelPageController {
     const resource = this.#registry.get(slug);
     if (resource === undefined) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if ((await authorize(resource.instance.can, "create", user)) !== "allowed") {
       throw new NotFoundException();
     }
@@ -250,7 +249,7 @@ export class PanelPageController {
     );
     if (record === null) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if ((await authorize(resource.instance.can, "edit", user, record)) !== "allowed") {
       throw new NotFoundException();
     }
@@ -324,7 +323,7 @@ export class PanelPageController {
 
     // After the row, never before it: the policy is asked about a record, and
     // asking it without one would be authorising at render time.
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if ((await authorize(resource.instance.can, "view", user, record)) !== "allowed") {
       throw new NotFoundException();
     }
@@ -383,7 +382,7 @@ export class PanelPageController {
     );
     if (record === null) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if ((await authorize(resource.instance.can, "view", user, record)) !== "allowed") {
       throw new NotFoundException();
     }
@@ -492,7 +491,7 @@ export class PanelPageController {
     // tells a caller nothing about which pages exist.
     if (page === undefined) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if (!(await mayReach(page.instance.can, user))) throw new NotFoundException();
 
     const root = rootOf(request, path);
@@ -543,7 +542,7 @@ export class PanelPageController {
   ): Promise<unknown> {
     return await buildNavigation(
       this.#registry.all(),
-      this.#users.resolve(request),
+      this.#principals.of(request),
       root,
       this.#groups,
       currentSlug,
@@ -556,7 +555,7 @@ export class PanelPageController {
    * menus, and one kept across them is one reader's menu shown to another.
    */
   async #user(request: IncomingUrl): Promise<{ userMenu?: unknown }> {
-    const menu = await buildUserMenu(this.#userMenu, this.#users.resolve(request));
+    const menu = await buildUserMenu(this.#userMenu, this.#principals.of(request));
     return menu === undefined ? {} : { userMenu: menu };
   }
 
@@ -576,7 +575,7 @@ export class PanelPageController {
     const root = rootOf(page.request, page.suffix);
     const resolved = await resolveSchema(page.schema, page.state, {
       operation: page.operation,
-      user: this.#users.resolve(page.request),
+      user: this.#principals.of(page.request),
       ...(page.record === undefined ? {} : { record: page.record }),
       ...withOptions(this.#data, page.resource.metadata.model),
       ...this.#urls,
@@ -600,7 +599,7 @@ export class PanelPageController {
             page.resource,
             page.id,
             root,
-            this.#users.resolve(page.request),
+            this.#principals.of(page.request),
             page.operation === "edit" ? "edit" : "",
           );
 

@@ -35,13 +35,12 @@ import { permissionFor } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import { recordId } from "./record-id.js";
 import { ResourceRegistry } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 @Controller("api/:resource")
 export class PanelActionController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   /**
    * One per panel, because a replay is a replay whichever resource it names.
@@ -51,11 +50,11 @@ export class PanelActionController {
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
   }
 
@@ -69,7 +68,7 @@ export class PanelActionController {
     @Body() body: unknown,
     @Req() request: unknown,
   ): Promise<ActionAnswer> {
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     return await this.#run(this.#onResource(slug), slug, name, body, user);
   }
 
@@ -91,7 +90,7 @@ export class PanelActionController {
     @Body() body: unknown,
     @Req() request: unknown,
   ): Promise<ActionAnswer> {
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const target = await this.#onChildren(slug, id, relation, name, user);
     return await this.#run(target, `${slug}/${id}/${relation}`, name, body, user);
   }
@@ -336,7 +335,7 @@ export class PanelActionController {
     });
     if (record === null) throw new NotFoundException();
 
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     // After the row, never before it: the policy is asked about a record, and
     // asking it without one would be authorising at render time.
     if ((await authorize(resource.instance.can, "view", user, record)) !== "allowed") {
@@ -365,7 +364,7 @@ export class PanelActionController {
     @Body() body: unknown,
     @Req() request: unknown,
   ): Promise<SchemaPayload> {
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     return await this.#form(this.#onResource(slug), name, body, user);
   }
 
@@ -379,7 +378,7 @@ export class PanelActionController {
     @Body() body: unknown,
     @Req() request: unknown,
   ): Promise<SchemaPayload> {
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const target = await this.#onChildren(slug, id, relation, name, user);
     return await this.#form(target, name, body, user);
   }

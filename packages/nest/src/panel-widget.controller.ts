@@ -13,8 +13,7 @@ import { Controller, Get, Inject, NotFoundException, Param, Req } from "@nestjs/
 import type { StatNode } from "@perchjs/core";
 import { auditStats, describeComplaints, serialiseStats } from "@perchjs/core";
 import { mayReach } from "./authorization.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 import { WidgetRegistry } from "./widget-registry.js";
 
 export interface WidgetAnswer {
@@ -24,14 +23,14 @@ export interface WidgetAnswer {
 @Controller("api/widget/:widget")
 export class PanelWidgetController {
   readonly #widgets: WidgetRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
 
   constructor(
     widgets: WidgetRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
   ) {
     this.#widgets = widgets;
-    this.#users = users;
+    this.#principals = principals;
   }
 
   @Get()
@@ -49,7 +48,7 @@ export class PanelWidgetController {
     // Nothing found rather than nothing allowed, the way a resource a reader
     // may not list answers: a 403 tells them a widget exists and what it is
     // called.
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     if (!(await mayReach(widget.instance.can, user))) throw new NotFoundException();
 
     const stats = await widget.instance.stats();

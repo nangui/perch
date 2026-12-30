@@ -47,8 +47,7 @@ import { MAX_TERM } from "./records-query.js";
 import type { OptionLoader } from "./relationship-options.js";
 import { optionLoader, optionTarget, withOptions } from "./relationship-options.js";
 import { ResourceRegistry } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 import { withUniqueness } from "./unique-values.js";
 
 const OPERATIONS = new Set<Operation>(["create", "edit", "view"]);
@@ -68,18 +67,18 @@ export interface OptionsAnswer {
 @Controller("api/:resource")
 export class PanelOptionsController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #disks: PanelDisks;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#disks = disks;
   }
@@ -95,7 +94,7 @@ export class PanelOptionsController {
     if (resource === undefined) throw new NotFoundException();
 
     const decoded = decode(body);
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const record = await loadRecord(this.#data, resource.metadata.model, decoded);
     const verdict = await authorize(
       resource.instance.can,
@@ -171,7 +170,7 @@ export class PanelOptionsController {
       schema: form,
       state: readState(body),
       operation: "create",
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       // A row that does not exist yet reads no record.
       record: null,
       ...withOptions(this.#data, target.model),
@@ -200,7 +199,7 @@ export class PanelOptionsController {
       body,
       request,
     );
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const data = this.#data;
     if (data === null) throw new NotFoundException();
 
@@ -291,7 +290,7 @@ export class PanelOptionsController {
     if (resource === undefined) throw new NotFoundException();
 
     const decoded = decodeHost(body);
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const record = await loadRecord(this.#data, resource.metadata.model, decoded);
     const host = await authorize(
       resource.instance.can,

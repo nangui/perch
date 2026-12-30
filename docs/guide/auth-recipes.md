@@ -11,29 +11,38 @@ This page is the second half of that, for the four systems people actually have.
 recipe is the same two questions: where does your guard put the principal, and what does
 the panel get when it reads it.
 
-## The resolver is synchronous
+## The resolver may wait
 
-Read this before the recipes, because it decides all four.
+`resolve` returns the user, or a promise of one. The panel waits for it before a route
+runs, so the user row can be loaded here rather than in the guard.
 
 ```ts
 import { Injectable } from "@nestjs/common";
 import type { UserResolver } from "@perchjs/nest";
 
+/** Yours: whatever already finds an account in your application. */
+export abstract class AccountsService {
+  abstract findById(id: string): Promise<{ id: string; role: string } | null>;
+}
+
 @Injectable()
-export class ClaimsUserResolver implements UserResolver {
-  resolve(request: unknown): unknown {
-    return (request as { user?: unknown }).user;
+export class RowUserResolver implements UserResolver {
+  constructor(private readonly accounts: AccountsService) {}
+
+  async resolve(request: unknown): Promise<unknown> {
+    const claims = (request as { user?: { sub?: string } }).user;
+    if (claims?.sub === undefined) return undefined;
+    return (await this.accounts.findById(claims.sub)) ?? undefined;
   }
 }
 ```
 
-`resolve` returns a value, not a promise, and nothing awaits it. You cannot load the user
-row here. Returning a promise does not fail: it hands every policy, every resolver and
-every badge a pending promise instead of a user, and a policy asking `user.role` gets
-`undefined` from it rather than an error.
+It is asked once per request, however many policies and badges read the user, and not at
+all for the panel's own script and stylesheet. A form that asks the server while somebody
+types is a request each time, so a slow resolver is felt there first.
 
-So whatever your guard left on the request is what the panel works with. If a policy
-needs a role, the guard has to have put a role there.
+One that rejects ends the request and nothing is served: an `UnauthorizedException`
+answers 401, and anything else 500.
 
 ## Passport with a JWT
 
@@ -62,8 +71,9 @@ unless yours loads the row, `user` is `{ sub, email, iat, exp }`. A policy writt
 `user.role === "admin"` is then comparing `undefined` to a string on every request, which
 denies quietly rather than failing loudly.
 
-Either put the role in the token, or have `validate()` return the row. Both are decisions
-about your auth, and neither is something the panel can make for you.
+Put the role in the token, have `validate()` return the row, or load it in a resolver as
+above. All three are decisions about your auth, and none is something the panel can make
+for you.
 
 ## Sessions
 
@@ -114,11 +124,8 @@ export class ClerkUserResolver implements UserResolver {
 
 The trap here is the identifier. `auth.userId` is a Clerk id, not the primary key of your
 own table, so a policy written as `record.authorId === user.id` never matches and every
-row is refused. Either the resolver maps the Clerk id to your own, which it cannot do
-synchronously, or your guard attaches your row and the resolver reads that.
-
-The workable shape is the second one: resolve the row in the guard, where awaiting is
-allowed, and let the panel read what is already there.
+row is refused. Either the resolver maps the Clerk id to your own, with a query as in the
+first example, or your guard attaches your row and the resolver reads that.
 
 ## Auth.js
 

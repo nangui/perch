@@ -44,8 +44,7 @@ import { recordId } from "./record-id.js";
 import { childOf, reachManager } from "./relation-reach.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import type { RegisteredResource } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 const OPERATIONS = new Set<Operation>(["create", "edit", "view"]);
 
@@ -61,18 +60,18 @@ export interface StateRequest {
 @Controller("api/:resource")
 export class PanelStateController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #urls: Pick<ResolveOptions, "fileUrl">;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#urls = fileUrls(disks);
   }
@@ -91,7 +90,7 @@ export class PanelStateController {
     if (resource === undefined) throw new NotFoundException();
 
     const decoded = decode(body);
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const form = this.#registry.formFor(resource);
     const record = await loadRecord(this.#data, resource.metadata.model, decoded, form);
 
@@ -165,7 +164,7 @@ export class PanelStateController {
     @Req() request: unknown,
   ): Promise<SchemaPayload> {
     const decoded = decode(body);
-    const user = this.#users.resolve(request);
+    const user = this.#principals.of(request);
     const wanted = decoded.action;
 
     let schema: Schema | undefined;

@@ -31,24 +31,23 @@ import type { JoinResponse } from "./relation-join.js";
 import { attachChildren, detachChildren } from "./relation-join.js";
 import { childForm, saveChild } from "./relation-save.js";
 import { ResourceRegistry } from "./resource-registry.js";
-import type { UserResolver } from "./user-resolver.js";
-import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { PanelPrincipals } from "./principal.js";
 
 @Controller("api/:resource")
 export class PanelRecordsController {
   readonly #registry: ResourceRegistry;
-  readonly #users: UserResolver;
+  readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
   readonly #disks: PanelDisks;
 
   constructor(
     registry: ResourceRegistry,
-    @Inject(PANEL_USER_RESOLVER) users: UserResolver,
+    @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#registry = registry;
-    this.#users = users;
+    this.#principals = principals;
     this.#data = data;
     this.#disks = disks;
   }
@@ -63,7 +62,7 @@ export class PanelRecordsController {
       this.#data,
       this.#registry.get(slug),
       query,
-      this.#users.resolve(request),
+      this.#principals.of(request),
       // `/admin/api/posts/records` → `/admin`, whatever prefix the host added.
       rootOf(request, "api"),
       this.#disks,
@@ -100,7 +99,7 @@ export class PanelRecordsController {
       parentId: id,
       relation: name,
       body,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       disks: this.#disks,
     });
   }
@@ -127,7 +126,7 @@ export class PanelRecordsController {
       parentId: id,
       relation: name,
       body,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
     });
   }
 
@@ -146,7 +145,7 @@ export class PanelRecordsController {
       parentId: id,
       relation: name,
       body,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
     });
   }
 
@@ -166,7 +165,7 @@ export class PanelRecordsController {
       relation: name,
       childId,
       body,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       disks: this.#disks,
     });
   }
@@ -196,7 +195,7 @@ export class PanelRecordsController {
       ...(typeof childId === "string" || typeof childId === "number"
         ? { childId: String(childId) }
         : {}),
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       disks: this.#disks,
     });
   }
@@ -215,7 +214,7 @@ export class PanelRecordsController {
       parentId: id,
       relation: name,
       raw: query,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       disks: this.#disks,
     });
   }
@@ -245,7 +244,7 @@ export class PanelRecordsController {
       parentId: id,
       relation: name,
       raw: query,
-      user: this.#users.resolve(request),
+      user: this.#principals.of(request),
       disks: this.#disks,
       holding: "apart",
     });

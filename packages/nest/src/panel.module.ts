@@ -8,7 +8,7 @@
  */
 import type { CanActivate, DynamicModule, Type } from "@nestjs/common";
 import type { DataAdapter } from "@perchjs/core";
-import { Module, UseGuards } from "@nestjs/common";
+import { Module, UseGuards, UseInterceptors } from "@nestjs/common";
 import { RouterModule } from "@nestjs/core";
 import { CrossSiteGuard } from "./cross-site.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
@@ -48,6 +48,7 @@ import type { PageClass } from "./custom-page-registry.js";
 import type { UserMenu } from "./user-menu.js";
 import type { ResourceClass } from "./resource-registry.js";
 import { PANEL_RESOURCE_TYPES, ResourceRegistry } from "./resource-registry.js";
+import { PanelPrincipals, PrincipalInterceptor } from "./principal.js";
 import type { UserResolver } from "./user-resolver.js";
 import { PANEL_USER_RESOLVER, RequestUserResolver } from "./user-resolver.js";
 
@@ -115,7 +116,8 @@ export interface PanelModuleOptions {
   /**
    * Turns the request the guards let through into the `user` a resolver reads.
    * Defaults to `request.user`, which is where Passport and most Nest guards
-   * leave it. Built by the container, so it may inject.
+   * leave it. Built by the container, so it may inject, and waited for, so it
+   * may read a database.
    */
   readonly userResolver?: Type<UserResolver>;
   /**
@@ -173,19 +175,19 @@ export class PanelModule {
       // `assets/:file` and `api/:resource/state`.
       controllers: [
         guarded(PanelAssetsController, guards),
-        guarded(PanelActionController, guards),
-        guarded(PanelStateController, guards),
-        guarded(PanelOptionsController, guards),
-        guarded(PanelUploadController, guards),
-        guarded(PanelRecordsController, guards),
-        guarded(PanelSaveController, guards),
+        personal(PanelActionController, guards),
+        personal(PanelStateController, guards),
+        personal(PanelOptionsController, guards),
+        personal(PanelUploadController, guards),
+        personal(PanelRecordsController, guards),
+        personal(PanelSaveController, guards),
         // Before the HTML controller, whose `:resource` is where a page is
         // reached; the API routes under `api/page/` cannot be confused with a
         // resource's, which are one segment shorter.
-        guarded(ResourcePageController, guards),
-        guarded(CustomPageController, guards),
-        guarded(PanelWidgetController, guards),
-        guarded(PanelPageController, guards),
+        personal(ResourcePageController, guards),
+        personal(CustomPageController, guards),
+        personal(PanelWidgetController, guards),
+        personal(PanelPageController, guards),
       ],
       providers: [
         { provide: PANEL_ASSETS, useValue: assets },
@@ -226,6 +228,7 @@ export class PanelModule {
           provide: PANEL_USER_RESOLVER,
           useClass: options.userResolver ?? RequestUserResolver,
         },
+        PanelPrincipals,
         options.dataAdapter === undefined
           ? { provide: PANEL_DATA_ADAPTER, useValue: null }
           : { provide: PANEL_DATA_ADAPTER, useClass: options.dataAdapter },
@@ -279,6 +282,21 @@ function guarded<T extends Type<object>>(
   const scoped = class extends controller {};
   Object.defineProperty(scoped, "name", { value: controller.name });
   UseGuards(...guards, CrossSiteGuard)(scoped);
+  return scoped;
+}
+
+/**
+ * A guarded controller whose routes read who is asking.
+ *
+ * Every one but the assets. Those are the same for everybody, and finding the
+ * user may cost a query that a stylesheet has no use for.
+ */
+function personal<T extends Type<object>>(
+  controller: T,
+  guards: readonly Type<CanActivate>[],
+): T {
+  const scoped = guarded(controller, guards);
+  UseInterceptors(PrincipalInterceptor)(scoped);
   return scoped;
 }
 
