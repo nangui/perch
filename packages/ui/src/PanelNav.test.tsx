@@ -133,3 +133,61 @@ describe("the menu where there is no room for it", () => {
     expect(toggle().textContent).toContain("Menu");
   });
 });
+
+describe("the head of the menu", () => {
+  const brand = { name: "Acme Admin", href: "/admin" };
+
+  it("names the panel, and leads to its front door", () => {
+    render(<PanelNav groups={GROUPS} brand={brand} />);
+
+    const link = screen.getByRole("link", { name: "Acme Admin" });
+    expect(link.getAttribute("href")).toBe("/admin");
+  });
+
+  it("draws the logo beside the name, and does not read the name twice", () => {
+    render(<PanelNav groups={GROUPS} brand={{ ...brand, logo: "/logo.svg" }} />);
+
+    const link = screen.getByRole("link", { name: "Acme Admin" });
+    expect(link.querySelector("img")?.getAttribute("src")).toBe("/logo.svg");
+    expect(link.querySelector("img")?.getAttribute("alt")).toBe("");
+  });
+
+  it("stands initials in for a logo nobody gave", () => {
+    render(<PanelNav groups={GROUPS} brand={brand} />);
+
+    const mark = document.querySelector(".perch-brand__mark");
+    expect(mark?.textContent).toBe("AA");
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("is not drawn where the panel has no name", () => {
+    render(<PanelNav groups={GROUPS} />);
+
+    expect(document.querySelector(".perch-brand")).toBeNull();
+  });
+});
+
+describe("the foot of the menu", () => {
+  it("says who is signed in", () => {
+    render(<PanelNav groups={GROUPS} user={{ name: "Ada" }} />);
+
+    expect(document.querySelector(".perch-nav__foot")?.textContent).toContain("Ada");
+  });
+
+  it("is there for a reader who may reach nothing, or they could not sign out", () => {
+    render(
+      <PanelNav
+        groups={[]}
+        user={{ name: "Ada", items: [{ label: "Sign out", href: "/out" }] }}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Account: Ada" })).toBeTruthy();
+  });
+
+  it("is not drawn where nobody is named", () => {
+    render(<PanelNav groups={GROUPS} />);
+
+    expect(document.querySelector(".perch-nav__foot")).toBeNull();
+  });
+});

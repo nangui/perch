@@ -10,7 +10,7 @@ import { formatValue } from "./format.js";
 import type { BadgedValue, ColumnNode, Row } from "@perchjs/core";
 import type { CellHandle } from "./column-registry.js";
 import { ChevronDown } from "./marks.js";
-import { graphemesOf } from "./graphemes.js";
+import { initials } from "./initials.js";
 import { swatchable } from "./colour.js";
 import { IconMark } from "./icons.js";
 import { readPath } from "./read-path.js";
@@ -507,24 +507,6 @@ export function registerBuiltInColumns(): void {
         </span>
       </span>
     );
-  }
-
-  /**
-   * At most two letters, from the first two words.
-   *
-   * By grapheme rather than by code unit: `name[0]` on a name starting outside
-   * the basic plane is half a character, which renders as a replacement box —
-   * and by grapheme rather than by code point, so a letter carrying a combining
-   * accent keeps it instead of arriving bare.
-   */
-  function initials(name: string): string {
-    return name
-      .split(/\s+/)
-      .filter((word) => word !== "")
-      .slice(0, 2)
-      .map((word) => graphemesOf(word)[0] ?? "")
-      .join("")
-      .toUpperCase();
   }
 
   /**

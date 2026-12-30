@@ -167,27 +167,73 @@
   }
 
   .perch-nav {
-    @apply flex-none w-[15rem] px-(--perch-space-6) py-(--perch-space-8) bg-surface;
-    /* Against the page ground, `border-subtle` was the same value as the ground
-       itself: an edge nobody could see. */
+    @apply flex-none w-[16rem] bg-surface;
     border-right: 1px solid var(--perch-border);
   }
 
   @variant narrow {
     .perch-nav {
-      @apply w-auto px-(--perch-space-5) py-(--perch-space-4);
+      @apply w-auto px-(--perch-space-4) py-(--perch-space-4);
       border-right: none;
       border-bottom: 1px solid var(--perch-border);
     }
   }
 
-  /* Stays in the window while the page scrolls, and scrolls on its own when
-     it is the longer of the two. The window still does the scrolling, so
+  /* Stays in the window while the page scrolls. The links scroll on their own
+     when there are more than it holds, between the panel's name and the
+     reader's, which stay. The window still does the page's scrolling, so
      coming back to a page finds it where it was left. */
   @variant wide {
     .perch-nav {
-      @apply sticky top-0 self-start h-[100dvh] overflow-y-auto;
+      @apply sticky top-0 self-start flex flex-col h-[100dvh];
     }
+
+    .perch-nav__groups {
+      @apply flex-1 min-h-0 overflow-y-auto p-(--perch-space-7);
+    }
+
+    .perch-nav > .perch-brand {
+      @apply mx-(--perch-space-4) mt-(--perch-space-4);
+    }
+
+    .perch-nav > .perch-brand ~ .perch-nav__groups {
+      @apply pt-(--perch-space-6);
+    }
+  }
+
+  /* What the panel is called, and the way to its front door. */
+  .perch-brand {
+    @apply flex items-center gap-(--perch-space-4) p-(--perch-space-4) rounded-md
+      text-content text-base min-w-0;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .perch-brand:hover {
+    @apply bg-surface-muted;
+  }
+
+  .perch-brand__mark,
+  .perch-brand__logo {
+    @apply flex-none w-[32px] h-[32px] rounded-md;
+  }
+
+  .perch-brand__mark {
+    @apply flex items-center justify-center bg-accent text-content-inverse text-sm;
+  }
+
+  /* Whole, whatever its shape: a wide logo is made smaller and not cropped. */
+  .perch-brand__logo {
+    object-fit: contain;
+  }
+
+  .perch-brand__name {
+    @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  /* Who is signed in, under the links and not among them. */
+  .perch-nav__foot {
+    @apply p-(--perch-space-4);
   }
 
   /**
@@ -245,8 +291,16 @@
       @apply hidden;
     }
 
+    .perch-nav__foot {
+      @apply hidden px-0 pb-0;
+    }
+
     .perch-nav[data-open="true"] .perch-nav__groups {
       @apply block mt-(--perch-space-4);
+    }
+
+    .perch-nav[data-open="true"] .perch-nav__foot {
+      @apply block;
     }
   }
 
@@ -264,13 +318,13 @@
   }
 
   .perch-nav__list {
-    @apply m-0 p-0;
+    @apply flex flex-col gap-(--perch-space-2) m-0 p-0;
     list-style: none;
   }
 
   .perch-nav__link {
-    @apply flex gap-(--perch-space-4) items-center px-(--perch-space-4)
-      py-(--perch-space-3) rounded-md text-content text-base;
+    @apply flex gap-(--perch-space-4) items-center h-(--perch-control-height-sm)
+      px-(--perch-space-4) rounded-md text-content text-base;
     text-decoration: none;
   }
 
@@ -285,6 +339,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .perch-nav__icon {
+    @apply flex-none text-content-muted;
+  }
+
+  .perch-nav__link[aria-current="page"] .perch-nav__icon {
+    @apply text-accent;
+  }
+
   .perch-nav__link:hover {
     @apply bg-surface-muted;
   }
@@ -294,67 +356,76 @@
     font-weight: 500;
   }
 
-  .perch-user {
-    @apply relative;
-  }
-
   .perch-user__button,
   .perch-user--plain {
-    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-2)
-      py-(--perch-space-1) rounded-sm cursor-pointer;
-    /* The marker a `summary` draws by default: the chevron says the same thing
-       at the weight the rest of the panel is drawn in. */
-    list-style: none;
+    @apply flex items-center gap-(--perch-space-4) w-full p-(--perch-space-4)
+      rounded-md text-content text-base text-start;
+    border: 0;
+    background: none;
+    font-family: inherit;
   }
 
-  .perch-user__button::-webkit-details-marker {
-    @apply hidden;
+  .perch-user__button {
+    @apply cursor-pointer;
   }
 
-  /* After the pair above and not before it: both carry one class, so which
-     cursor applies is settled by which is written second. */
-  .perch-user--plain {
-    @apply cursor-default;
-  }
-
-  .perch-user__button:hover {
+  .perch-user__button:hover,
+  .perch-user__button[data-state="open"] {
     @apply bg-surface-muted;
   }
 
+  .perch-user__initials {
+    @apply flex flex-none items-center justify-center w-[32px] h-[32px] rounded-md
+      bg-surface-muted text-content-secondary text-sm;
+  }
+
+  /* On its own tint the square would vanish into the button's. */
+  .perch-user__button:hover .perch-user__initials,
+  .perch-user__button[data-state="open"] .perch-user__initials {
+    @apply bg-surface;
+  }
+
   .perch-user__who {
-    @apply flex flex-col min-w-0;
+    @apply flex flex-col flex-1 min-w-0;
+    line-height: 1.3;
   }
 
   .perch-user__name {
-    /* A long name shortens rather than pushing the bar wider than the page. */
-    @apply text-content overflow-hidden text-ellipsis whitespace-nowrap;
-    font-weight: 500;
+    /* A long name shortens rather than running out of the menu. */
+    @apply overflow-hidden text-ellipsis whitespace-nowrap;
+    font-weight: 600;
   }
 
   .perch-user__description {
-    @apply text-content-subtle text-sm overflow-hidden text-ellipsis whitespace-nowrap;
+    @apply text-content-muted text-sm overflow-hidden text-ellipsis whitespace-nowrap;
   }
 
   .perch-user__mark {
     @apply flex flex-none text-content-subtle;
   }
 
+  /* As wide as the button it opens from, which Radix measures. */
   .perch-user__panel {
-    @apply absolute right-0 z-10 min-w-[12rem] p-(--perch-space-1) rounded-md
-      bg-surface;
-    margin: var(--perch-space-1) 0 0;
+    @apply z-20 min-w-[12rem] p-(--perch-space-2) rounded-md bg-surface;
+    width: var(--radix-dropdown-menu-trigger-width);
     border: 1px solid var(--perch-border);
     box-shadow: var(--perch-shadow-popover);
-    list-style: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
   }
 
-  .perch-user__link {
-    @apply flex items-center gap-(--perch-space-2) px-(--perch-space-3)
-      py-(--perch-space-2) rounded-sm text-content;
+  /* The ground is where the keyboard is, as in the menu of columns, so the
+     floor's ring is quieted rather than drawn round it as well. */
+  .perch-user__panel .perch-user__link {
+    @apply flex items-center gap-(--perch-space-4) px-(--perch-space-4)
+      py-(--perch-space-3) rounded-sm text-content text-base;
+    box-shadow: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
     text-decoration: none;
   }
 
-  .perch-user__link:hover {
+  .perch-user__panel .perch-user__link[data-highlighted] {
     @apply bg-surface-muted;
   }
 

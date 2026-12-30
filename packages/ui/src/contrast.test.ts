@@ -125,10 +125,17 @@ describe.each(RAMPS)("the %s ramp", (which) => {
   });
 
   it("separates a card from the page it sits on", () => {
-    // Small numbers, because contrast compresses at both ends of the range and
-    // a surface step is a step rather than a boundary. 1.07:1 — what the dark
-    // ramp had — is no step at all.
-    expect(against("surface", "surface-page")).toBeGreaterThanOrEqual(1.12);
+    // By its ground or by its edge, and one of them has to be enough. The light
+    // ramp puts white on white and draws the edge; the dark one has a step.
+    // Small numbers, because contrast compresses at both ends of the range:
+    // 1.07:1 on the ground — what the dark ramp had — is no step at all.
+    const ground = against("surface", "surface-page");
+    const edge = against("border", "surface-page");
+
+    expect(
+      ground >= 1.12 || edge >= 1.2,
+      `ground ${String(ground)}, edge ${String(edge)}`,
+    ).toBe(true);
   });
 
   it("lets a raised surface rise, where the ramp leaves it room", () => {

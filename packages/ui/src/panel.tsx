@@ -23,6 +23,7 @@ import type { CreatedOption, SearchedOption, UploadedFile } from "./node-props.j
 import { PanelForm } from "./PanelForm.js";
 import { PanelView } from "./PanelView.js";
 import { keepFlash, takeFlash } from "./flash.js";
+import type { Brand } from "./PanelBrand.js";
 import type { NavigationGroup } from "./PanelNav.js";
 import { PanelNav } from "./PanelNav.js";
 import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
@@ -65,8 +66,15 @@ export function mount(element: HTMLElement): void {
   registerBuiltInComponents();
   registerBuiltInColumns();
 
-  const menu = <PanelNav groups={groupsOf(navigation)} />;
+  const brand = brandOf(element.dataset["brand"]);
   const who = userMenuOf(element.dataset["userMenu"]);
+  const menu = (
+    <PanelNav
+      groups={groupsOf(navigation)}
+      {...(brand === undefined ? {} : { brand })}
+      {...(who === undefined ? {} : { user: who })}
+    />
+  );
   const recordPages = recordPagesOf(element.dataset["recordPages"]);
   const cards = widgetsOf(element.dataset["widgets"]);
   // Only the shell can know. Absent means savable, which is every form route;
@@ -80,7 +88,7 @@ export function mount(element: HTMLElement): void {
     createRoot(element).render(
       <div className="perch-shell">
         <RenderHooks at="shell.start" />
-        <PanelTopbar {...(who === undefined ? {} : { menu: who })} />
+        <PanelTopbar />
         <div className="perch-shell__body">
           {menu}
           <div className="perch-shell__main">
@@ -113,7 +121,7 @@ export function mount(element: HTMLElement): void {
   const framed = (body: ReactNode): ReactNode => (
     <div className="perch-shell">
       <RenderHooks at="shell.start" />
-      <PanelTopbar {...(who === undefined ? {} : { menu: who })} />
+      <PanelTopbar />
       <div className="perch-shell__body">
         {menu}
         <div className="perch-shell__main">
@@ -812,6 +820,12 @@ function widgetsOf(raw: string | undefined): readonly WidgetCard[] {
 function groupsOf(raw: string | undefined): readonly NavigationGroup[] {
   if (raw === undefined) return [];
   return JSON.parse(raw) as readonly NavigationGroup[];
+}
+
+/** What the panel is called, or nothing where it was given no name. */
+function brandOf(raw: string | undefined): Brand | undefined {
+  if (raw === undefined) return undefined;
+  return JSON.parse(raw) as Brand;
 }
 
 /**

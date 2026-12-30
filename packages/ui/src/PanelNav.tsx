@@ -12,6 +12,10 @@ import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { IconMark } from "./icons.js";
 import { ChevronDown, MenuMark } from "./marks.js";
+import type { Brand } from "./PanelBrand.js";
+import { PanelBrand } from "./PanelBrand.js";
+import type { PanelUserMenu } from "./PanelUser.js";
+import { PanelUser } from "./PanelUser.js";
 
 export interface NavigationItem {
   readonly label: string;
@@ -29,15 +33,20 @@ export interface NavigationGroup {
 
 export interface PanelNavProps {
   readonly groups: readonly NavigationGroup[];
+  /** What the panel is called. Absent, the menu starts at its links. */
+  readonly brand?: Brand;
+  /** Who is signed in. Absent, the menu ends at its links. */
+  readonly user?: PanelUserMenu;
 }
 
-export function PanelNav({ groups }: PanelNavProps): ReactNode {
+export function PanelNav({ groups, brand, user }: PanelNavProps): ReactNode {
   // Whether the menu is open where it is folded. A reader's own business, held
   // here and nowhere else; wider than the fold the button is not drawn and the
   // list always is, so this changes nothing there.
   const [open, setOpen] = useState(false);
   const list = useId();
-  if (groups.length === 0) return null;
+  // A reader who may reach nothing still has to be able to sign out.
+  if (groups.length === 0 && user === undefined) return null;
 
   // Named after the page the reader is on, so a folded menu still says where
   // they are rather than only that a menu exists.
@@ -46,6 +55,7 @@ export function PanelNav({ groups }: PanelNavProps): ReactNode {
   return (
     <nav className="perch-nav" aria-label="Panel" data-open={open ? "true" : undefined}>
       <RenderHooks at="sidebar.start" />
+      {brand === undefined ? null : <PanelBrand brand={brand} />}
       <button
         type="button"
         className="perch-nav__toggle"
@@ -104,6 +114,11 @@ export function PanelNav({ groups }: PanelNavProps): ReactNode {
         ))}
         <RenderHooks at="sidebar.end" />
       </div>
+      {user === undefined ? null : (
+        <div className="perch-nav__foot">
+          <PanelUser menu={user} />
+        </div>
+      )}
     </nav>
   );
 }

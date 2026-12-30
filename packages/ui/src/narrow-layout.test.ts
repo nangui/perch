@@ -116,6 +116,10 @@ describe("the shell in a narrow window", () => {
     expect(/\.perch-nav__groups\s*\{([^}]*)\}/.exec(groups)?.[1]).toContain(
       "display: none",
     );
+    const foot = narrowBlockNaming(".perch-nav__foot");
+    expect(/\.perch-nav__foot\s*\{([^}]*)\}/.exec(foot)?.[1]).toContain(
+      "display: none",
+    );
     expect(
       /\.perch-nav__toggle\s*\{([^}]*)\}/.exec(
         narrowBlockNaming(".perch-nav__toggle"),

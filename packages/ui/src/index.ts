@@ -36,6 +36,8 @@ export {
 export { registerBuiltInColumns } from "./columns.js";
 export type { DataTableProps, DataTableSort } from "./DataTable.js";
 export type { PageRequest, PanelListProps, RecordsPage } from "./PanelList.js";
+export type { Brand, PanelBrandProps } from "./PanelBrand.js";
+export { PanelBrand } from "./PanelBrand.js";
 export type { NavigationGroup, NavigationItem, PanelNavProps } from "./PanelNav.js";
 export { PanelNav } from "./PanelNav.js";
 export { PanelList } from "./PanelList.js";

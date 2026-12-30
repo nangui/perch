@@ -26,7 +26,9 @@ describe("the shell while the page scrolls", () => {
     const nav = wide(".perch-nav");
     expect(nav).toContain("position: sticky");
     expect(nav).toContain("height: 100dvh");
-    expect(nav).toContain("overflow-y: auto");
+    // The links and not the column: the panel's name and the reader's stay at
+    // its two ends however long the list between them is.
+    expect(wide(".perch-nav__groups")).toContain("overflow-y: auto");
   });
 
   it("keeps the bar at the top, and the menu under it", () => {
