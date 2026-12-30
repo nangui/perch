@@ -15,6 +15,7 @@ import type { LiveConfig } from "./field.js";
 import { Field } from "./field.js";
 import type { Option } from "./option.js";
 import type { FieldErrors, OpenedOn, ResolvedNode, ResolveResult } from "./resolve.js";
+import { titled } from "./titled.js";
 
 export interface SchemaNode {
   readonly id: string;
@@ -210,7 +211,7 @@ function node(resolved: ResolvedNode): SchemaNode | undefined {
     ...(component instanceof Field && resolved.path !== ""
       ? { path: resolved.path }
       : {}),
-    ...(resolved.label === undefined ? {} : { label: resolved.label }),
+    ...labelled(resolved),
     ...(resolved.helperText === undefined ? {} : { helperText: resolved.helperText }),
     ...(resolved.hint === undefined ? {} : { hint: resolved.hint }),
     ...(resolved.hintIcon === undefined ? {} : { hintIcon: resolved.hintIcon }),
@@ -247,6 +248,22 @@ function node(resolved: ResolvedNode): SchemaNode | undefined {
     ...(Object.keys(extras).length === 0 ? {} : { props: extras }),
     ...(children.length === 0 ? {} : { children }),
   };
+}
+
+/**
+ * What the node is called, where that has to be said.
+ *
+ * A field nobody labelled is named by whoever draws it, from its path. In a
+ * repeater's row the path holds the repeater and the row's key as well,
+ * `pages.2.title`, and only this side knows where they end — so it is named
+ * here, as it would be anywhere else.
+ */
+function labelled(resolved: ResolvedNode): { readonly label?: string } {
+  const { component, label, path } = resolved;
+  if (label !== undefined) return { label };
+  return component instanceof Field && path !== "" && path !== component.name
+    ? { label: titled(component.name) }
+    : {};
 }
 
 /**

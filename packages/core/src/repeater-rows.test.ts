@@ -306,3 +306,33 @@ describe("a row's field called what one of the form's is", () => {
     expect(state).not.toHaveProperty("posts.1.title");
   });
 });
+
+describe("a row's field that was given no label", () => {
+  const labels = async (field: TextInput): Promise<readonly (string | undefined)[]> => {
+    const schema = Schema.make([Repeater.make("posts").schema([field])]);
+    const resolved = await resolveSchema(schema, RECORD, {
+      operation: "edit",
+      record: RECORD,
+    });
+    const repeater = serialise(resolved).schema.children?.[0];
+    return (repeater?.children ?? []).map((child) => child.label);
+  };
+
+  it("is named as it would be outside the row", async () => {
+    // Read off its path, `posts.1.title`, it came out as "Posts 1 title": the
+    // repeater's name and the row's key, in front of every field.
+    expect(await labels(TextInput.make("title"))).toEqual(["Title", "Title"]);
+    expect(await labels(TextInput.make("shortName"))).toEqual([
+      "Short name",
+      "Short name",
+    ]);
+  });
+
+  it("keeps the one it was given, a deliberately empty one included", async () => {
+    expect(await labels(TextInput.make("title").label("Heading"))).toEqual([
+      "Heading",
+      "Heading",
+    ]);
+    expect(await labels(TextInput.make("title").label(""))).toEqual(["", ""]);
+  });
+});
