@@ -293,6 +293,17 @@ export abstract class Field extends Component {
   }
 
   /**
+   * Whether what the column holds stays out of the form.
+   *
+   * Not the same as a field no client may set: this one is there to be typed
+   * into, and what was typed travels like any other value. What never becomes
+   * state is the value on the row, so a blank one means nobody touched it.
+   */
+  get withholdsStored(): boolean {
+    return false;
+  }
+
+  /**
    * The list this field offers, if it offers one.
    *
    * Asked of the field for the same reason `admits` is: the cycle resolved

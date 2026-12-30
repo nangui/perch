@@ -388,6 +388,7 @@ export class PanelPageController {
       operation: "edit",
       user,
       record,
+      standalone: true,
     });
     const list = resourcePath(root, slug);
 

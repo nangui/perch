@@ -285,7 +285,11 @@ describe("dehydrate — what reaches the database", () => {
     const blank = await resolveSchema(form, { password: "" }, CREATE);
     expect(dehydrate(blank, CREATE).set).toEqual({});
 
-    const filled = await resolveSchema(form, { password: "hunter2" }, CREATE);
+    const filled = await resolveSchema(
+      form,
+      { password: "hunter2" },
+      { ...CREATE, admitted: true },
+    );
     expect(dehydrate(filled, CREATE).set).toEqual({ password: "hunter2" });
   });
 });

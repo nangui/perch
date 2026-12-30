@@ -93,6 +93,7 @@ export class ResourcePageController {
       operation: OPERATION,
       user,
       record,
+      standalone: true,
     });
 
     // Before the submit, not after. Whatever it does is the write, and running
@@ -129,12 +130,15 @@ export class ResourcePageController {
       operation: OPERATION,
       user,
       record,
+      standalone: true,
     });
     const next = await resolveSchema(schema, accepted, {
+      admitted: true,
       operation: OPERATION,
       ...(decoded.dirtyPath === undefined ? {} : { dirtyPath: decoded.dirtyPath }),
       user,
       record,
+      standalone: true,
       previous: tree,
     });
 

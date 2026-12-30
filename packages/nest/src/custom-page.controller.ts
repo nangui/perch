@@ -82,6 +82,7 @@ export class CustomPageController {
       record: null,
     });
     const next = await resolveSchema(schema, accepted, {
+      admitted: true,
       operation: OPERATION,
       ...(decoded.dirtyPath === undefined ? {} : { dirtyPath: decoded.dirtyPath }),
       user,

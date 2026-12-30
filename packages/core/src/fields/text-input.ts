@@ -119,6 +119,11 @@ export class TextInput extends Field {
     ];
   }
 
+  /** A password is typed, never shown: the row's is a hash, or should be. */
+  override get withholdsStored(): boolean {
+    return this.state.flavour === "password";
+  }
+
   static make(name: string): TextInput {
     // A typed variable, not a literal: the excess property check only fires on
     // fresh literals, and would otherwise force a widening constructor.

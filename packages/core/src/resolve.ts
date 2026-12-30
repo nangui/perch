@@ -19,7 +19,7 @@ import { KeyValueEntry } from "./entries/key-value-entry.js";
 import { pairsOf } from "./pairs.js";
 import { fileAddress } from "./file-address.js";
 import type { ResolvedFlags } from "./field.js";
-import { Field, isDehydrated } from "./field.js";
+import { Field, isDehydrated, isUnset } from "./field.js";
 import { FileUpload } from "./fields/file-upload.js";
 import { Placeholder } from "./fields/placeholder.js";
 import { Repeater } from "./fields/repeater.js";
@@ -68,6 +68,23 @@ export interface ResolveOptions {
   readonly operation: Operation;
   readonly user?: unknown;
   readonly record?: Readonly<Record<string, unknown>>;
+  /**
+   * The state came through the trust boundary, so a reader sent it.
+   *
+   * Said by the caller because nothing in a value says where it is from, and a
+   * password field keeps one that was typed and drops one that was stored.
+   * Unsaid, it drops both: forgetting this loses what somebody typed, where the
+   * other default would have put a hash in a page.
+   */
+  readonly admitted?: true;
+  /**
+   * The form is about the record and does not write it.
+   *
+   * A page under a record collects for a handler of its own. On the record's
+   * own form a blank password means keep the one there is; on a page called
+   * "Change password" it means nobody has answered yet.
+   */
+  readonly standalone?: true;
   /**
    * Loads what a `.relationship()` declares.
    *
@@ -206,13 +223,27 @@ export async function resolveSchema(
   // rows from it. Nothing else in the cycle has an order that matters; this one
   // does, and getting it wrong is not subtle: the form shows no rows, so the
   // client sends none, so the save reads that as "delete them all".
-  const seeded = seedRows(root, clientState, options);
+  const given =
+    options.admitted === true ? clientState : withoutStored(root, clientState);
+  const seeded = seedRows(root, given, options);
 
   // With the record, because a repeatable entry's rows come from it rather
   // than from anything a client sent.
   const tree = walk(root, seeded, "", 0, "", options.record);
   const flatTree = flattenWalked(tree);
-  const state: Record<string, unknown> = { ...seeded };
+  const withheld = new Set(
+    flatTree
+      .filter((one) => one.component instanceof Field && one.component.withholdsStored)
+      .map((one) => one.path),
+  );
+  // Whatever the row put there goes, and what a reader typed stays.
+  const state: Record<string, unknown> = Object.fromEntries(
+    Object.entries(seeded).filter(
+      ([path]) =>
+        !withheld.has(path) || (options.admitted === true && path in clientState),
+    ),
+  );
+  const held = heldPaths(root, withheld, options);
 
   // Normalised before anything reads it, so the cycle sees one shape whether
   // the value came from the row or from the last round trip.
@@ -232,6 +263,9 @@ export async function resolveSchema(
     for (const { id, component, path } of flatTree) {
       if (!(component instanceof Field)) continue;
       if (path === "" || path in state) continue;
+      // Blank on purpose. A default in its place would be written by the next
+      // save, over somebody's password.
+      if (component.withholdsStored && options.record !== undefined) continue;
 
       // The row first, wherever it has an answer. On an edit its stored value
       // is the server's own, and `default()` is for the create where there is
@@ -299,6 +333,7 @@ export async function resolveSchema(
       changed,
       full: full || passes > 1,
       counter,
+      held,
     });
 
     if (touched.size === 0) break;
@@ -336,7 +371,7 @@ export async function resolveSchema(
   );
 
   // VALIDATE — visible fields only.
-  const errors = await validate(nodes, finalState, options);
+  const errors = await validate(nodes, finalState, options, held);
 
   return {
     state: finalState,
@@ -393,6 +428,16 @@ function branch(
       const written = rowsOf(field, node, result, options, record);
       if (written !== undefined)
         relations[field.state.relationship ?? field.name] = written;
+      continue;
+    }
+
+    // Before anything shapes it: a transform that hashes would make a value out
+    // of nothing, and the row would get the hash of a blank.
+    if (
+      field.withholdsStored &&
+      record !== undefined &&
+      isUnset(result.state[node.path])
+    ) {
       continue;
     }
 
@@ -619,6 +664,25 @@ function seedRows(
   return seeded;
 }
 
+/**
+ * The withheld fields whose column has something in it already.
+ *
+ * Read through the same seeding the form is opened with, so a field in a
+ * repeater is asked of its own row and a row nobody has saved yet has none.
+ */
+function heldPaths(
+  root: Component,
+  withheld: ReadonlySet<string>,
+  options: ResolveOptions,
+): ReadonlySet<string> {
+  const { record, operation, standalone } = options;
+  if (withheld.size === 0 || record === undefined) return new Set();
+  if (operation !== "edit" || standalone === true) return new Set();
+
+  const stored = { ...seedRows(root, {}, options), ...record };
+  return new Set([...withheld].filter((path) => !isUnset(stored[path])));
+}
+
 /** One level of rows, and then the rows each of them holds. */
 function seedInto(
   schema: Component,
@@ -660,6 +724,40 @@ function seedInto(
 }
 
 /** The repeaters at one level: a layout is transparent, a repeater is the end. */
+/**
+ * A row without what its withheld fields hold, at any depth.
+ *
+ * A relation arrives as a list of rows under one path, and no path the tree
+ * knows reaches inside it: the list would go out whole.
+ */
+function withoutStored(schema: Component, row: Row): Row {
+  const names = new Set(
+    fieldsIn(schema)
+      .filter((field) => field.withholdsStored)
+      .map((field) => field.name),
+  );
+  const cut = Object.fromEntries(
+    Object.entries(row).filter(([name]) => !names.has(name)),
+  );
+  for (const repeater of repeatersIn(schema)) {
+    const rows = cut[repeater.name];
+    if (!Array.isArray(rows)) continue;
+    cut[repeater.name] = rows.map((one: unknown) =>
+      typeof one === "object" && one !== null
+        ? withoutStored(repeater, one as Row)
+        : one,
+    );
+  }
+  return cut;
+}
+
+/** This level's fields: a repeater's own are its rows', and stop there. */
+function fieldsIn(component: Component): readonly Field[] {
+  return component.children.flatMap((child) =>
+    child instanceof Field ? [child] : fieldsIn(child),
+  );
+}
+
 function repeatersIn(component: Component): readonly Repeater[] {
   return component.children.flatMap((child) =>
     child instanceof Repeater ? [child] : repeatersIn(child),
@@ -821,6 +919,7 @@ interface PassContext {
   readonly changed: ReadonlySet<string>;
   readonly full: boolean;
   readonly counter: { calls: number };
+  readonly held: ReadonlySet<string>;
 }
 
 /**
@@ -957,8 +1056,10 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
     component instanceof Field || component instanceof Entry
       ? await value(component.state.placeholder, rc, undefined, count)
       : undefined;
+  // Not of a password the row already has: the box is empty because the value
+  // is kept back, and marking it required would say there is none.
   const required =
-    component instanceof Field
+    component instanceof Field && !ctx.held.has(node.path)
       ? await value(component.state.required, rc, false, count)
       : false;
 
@@ -1080,6 +1181,7 @@ async function validate(
   nodes: readonly ResolvedNode[],
   state: FormState,
   options: ResolveOptions,
+  held: ReadonlySet<string>,
 ): Promise<FieldErrors> {
   const errors: Record<string, string> = {};
   for (const node of nodes) {
@@ -1092,6 +1194,8 @@ async function validate(
     const path = node.path;
     if (path === "") continue;
     const current = state[path];
+    // Unchanged, so there is nothing here to judge.
+    if (held.has(path) && isUnset(current)) continue;
     const ctx = context(state, options, new Set());
 
     // What the field said to say, where it said anything. Only the framework's

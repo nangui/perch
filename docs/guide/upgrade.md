@@ -19,6 +19,32 @@ are collected at the boundary rather than dripped through patches.
 This page starts at `0.2`. Going from `0.1` to `0.2` added things and took nothing away,
 so there was nothing to do, and a section saying so would be a section about nothing.
 
+## 0.5 to 0.6
+
+One thing, about passwords, and the compiler sees none of it.
+
+### A password field no longer opens on the stored value
+
+`TextInput.make("password").password()` used to carry what the row holds into the page. On
+an edit the box now opens empty, and leaving it empty keeps the stored value: it is not
+required, no rule runs on it, and nothing is written. A create is unchanged.
+
+- **A hook that hashes** needs `if ("password" in data)` around it, because the path is
+  absent when nobody typed. Hashing `String(data["password"])` without asking stores the
+  hash of the word `undefined`.
+- **A field that showed a stored secret** behind the reveal button, an API key for
+  instance, opens empty. Leave `.password()` off to go on showing it.
+- **A writable column over a password field** stops the boot, since a cell shows what the
+  row holds. Take it out of the table.
+- **A page with a `submit` of its own**, under a record or not, opens empty too, and blank
+  means "unchanged" only on a record's own form. Your handler receives no password, or an
+  empty one, when nobody typed: keep the stored one yourself, on a page of mail settings
+  for instance. With `.required()` the page asks for one every time.
+
+**Accounts edited before this may be locked out.** Where the save hook hashed whatever
+arrived, saving any other field hashed the stored hash again. Nothing can undo that: those
+accounts need their password reset.
+
 ## 0.4 to 0.5
 
 Four things, and the compiler sees one of them. An export changed name, a field or

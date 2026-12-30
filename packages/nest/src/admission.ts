@@ -50,6 +50,8 @@ export interface Admission {
   readonly operation: Operation;
   readonly user: unknown;
   readonly record: Row | null;
+  /** A form about the record that a handler of its own receives. */
+  readonly standalone?: true;
   /**
    * Loads what a `.relationship()` declares. Admission itself does not need
    * options — neither stage 5 nor validation consults them — but the tree it
@@ -75,6 +77,8 @@ export async function admit(request: Admission): Promise<Admitted> {
   const options = {
     operation: request.operation,
     user: request.user,
+    admitted: true as const,
+    ...(request.standalone === undefined ? {} : { standalone: request.standalone }),
     ...(request.record === null ? {} : { record: request.record }),
     ...(request.loadOptions === undefined ? {} : { loadOptions: request.loadOptions }),
     ...(request.fileUrl === undefined ? {} : { fileUrl: request.fileUrl }),

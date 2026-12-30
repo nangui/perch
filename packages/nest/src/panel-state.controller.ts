@@ -131,6 +131,7 @@ export class PanelStateController {
       ...options,
     });
     const next = await resolveSchema(schema, accepted, {
+      admitted: true,
       operation: decoded.operation,
       dirtyPath: decoded.dirtyPath,
       user,
@@ -212,6 +213,7 @@ export class PanelStateController {
       ...options,
     });
     const next = await resolveSchema(schema, accepted, {
+      admitted: true,
       operation: decoded.operation,
       dirtyPath: decoded.dirtyPath,
       user,

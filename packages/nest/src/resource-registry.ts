@@ -1092,6 +1092,17 @@ export class ResourceRegistry implements OnModuleInit {
             },
           ];
         }
+        // A cell draws what the row holds, which is what this field keeps back.
+        if (field.withholdsStored) {
+          return [
+            {
+              field: column.state.path,
+              problem:
+                "offers a control in the table over a password, and a cell shows " +
+                "what the row holds — the stored value would be on the list",
+            },
+          ];
+        }
         // The path existing is not enough: a switch over a text field wrote a
         // boolean into a text column, because the field takes any scalar and
         // the column only ever asked itself what it wanted.
