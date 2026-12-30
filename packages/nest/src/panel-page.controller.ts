@@ -29,6 +29,8 @@ import type {
 import { buildNavigation, PANEL_NAVIGATION_GROUPS } from "./navigation.js";
 import type { PanelBrand, ResolvedBrand } from "./brand.js";
 import { PANEL_BRAND } from "./brand.js";
+import type { WithCookies } from "./preferences.js";
+import { PANEL_THEME_SWITCH, readPreferences } from "./preferences.js";
 import { buildUserMenu, PANEL_USER_MENU } from "./user-menu.js";
 import { CustomPageRegistry } from "./custom-page-registry.js";
 import { buildRoster } from "./widget-roster.js";
@@ -45,6 +47,7 @@ import { rowsFor } from "./form-plan.js";
 import { withOptions } from "./relationship-options.js";
 import type { PanelAssets } from "./panel-assets.js";
 import { PANEL_ASSETS, PANEL_SCRIPTS, PANEL_STYLES } from "./panel-assets.js";
+import type { ShellOptions } from "./panel-shell.js";
 import { renderShell } from "./panel-shell.js";
 import { authorize } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
@@ -60,6 +63,11 @@ import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
 
+type Frame = Pick<
+  ShellOptions,
+  "brand" | "userMenu" | "theme" | "themeSwitch" | "menuFolded"
+>;
+
 @Controller()
 export class PanelPageController {
   readonly #registry: ResourceRegistry;
@@ -73,6 +81,7 @@ export class PanelPageController {
   readonly #groups: readonly string[];
   readonly #userMenu: UserMenu | undefined;
   readonly #brand: PanelBrand | undefined;
+  readonly #themeSwitch: boolean;
   readonly #urls: Pick<ResolveOptions, "fileUrl">;
   readonly #disks: PanelDisks;
 
@@ -88,11 +97,13 @@ export class PanelPageController {
     @Inject(PANEL_NAVIGATION_GROUPS) groups: readonly string[],
     @Inject(PANEL_USER_MENU) userMenu: UserMenu | undefined,
     @Inject(PANEL_BRAND) brand: PanelBrand | undefined,
+    @Inject(PANEL_THEME_SWITCH) themeSwitch: boolean,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#groups = groups;
     this.#userMenu = userMenu;
     this.#brand = brand;
+    this.#themeSwitch = themeSwitch;
     this.#registry = registry;
     this.#pages = pages;
     this.#widgets = widgets;
@@ -195,8 +206,7 @@ export class PanelPageController {
       operation: "list",
       payload: records,
       navigation: await this.#navigation(request, root, slug),
-      ...this.#named(root),
-      ...(await this.#user(request)),
+      ...(await this.#frame(request, root)),
       scriptFile: entry(this.#assets, "panel.js"),
       ...(this.#scripts.length === 0 ? {} : { scripts: this.#scripts }),
       ...(this.#styles.length === 0 ? {} : { styles: this.#styles }),
@@ -416,8 +426,7 @@ export class PanelPageController {
       operation: "edit",
       payload: serialise(resolved),
       navigation: await this.#navigation(request, root, slug),
-      ...this.#named(root),
-      ...(await this.#user(request)),
+      ...(await this.#frame(request, root)),
       ...(list === undefined
         ? {}
         : { listPath: list, listLabel: resource.metadata.pluralLabel }),
@@ -526,8 +535,7 @@ export class PanelPageController {
       operation: "edit",
       payload: serialise(resolved),
       navigation: await this.#navigation(request, root, path),
-      ...this.#named(root),
-      ...(await this.#user(request)),
+      ...(await this.#frame(request, root)),
       // Absent rather than empty: a page that holds no card, and a page whose
       // every card this reader may not have, both draw no grid at all.
       ...(roster.length === 0 ? {} : { widgets: roster }),
@@ -557,6 +565,23 @@ export class PanelPageController {
       currentSlug,
       this.#pages.all(),
     );
+  }
+
+  /** What is round the page rather than on it, the same whichever page it is. */
+  async #frame(request: IncomingUrl & WithCookies, root: string): Promise<Frame> {
+    const { theme, menuFolded } = readPreferences(request);
+    return {
+      ...this.#named(root),
+      ...(await this.#user(request)),
+      ...(menuFolded === undefined ? {} : { menuFolded }),
+      // A host that took the switch off has one theme, and a choice kept from
+      // before it did so is not a way round that.
+      ...(!this.#themeSwitch
+        ? { themeSwitch: false }
+        : theme === undefined
+          ? {}
+          : { theme }),
+    };
   }
 
   /** The panel's name, and its own address under whatever prefix this is. */
@@ -621,8 +646,7 @@ export class PanelPageController {
 
     return renderShell({
       navigation,
-      ...this.#named(root),
-      ...(await this.#user(page.request)),
+      ...(await this.#frame(page.request, root)),
       ...(strip.length === 0 ? {} : { recordPages: strip }),
       root,
       api: `${root}/api/${page.resource.metadata.slug}`,

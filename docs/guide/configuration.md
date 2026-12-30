@@ -37,6 +37,7 @@ honest or absent, and an option that does nothing is not offered at all.
 | `userResolver` | turns the request your guards let through into the `user` everything reads |
 | `disks` | the stores a `FileUpload` may name |
 | `brand` | the name at the head of the menu, and the logo beside it |
+| `themeSwitch` | `false` takes away the button that turns the panel dark |
 | `navigationGroups` | the order the groups appear in |
 | `userMenu` | who is signed in, and what they can do about it |
 | `redirectAfterCreate` | `"edit"`, `"index"` or `"none"`, for the whole panel |

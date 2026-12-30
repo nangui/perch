@@ -37,6 +37,7 @@ import {
 import { PANEL_NAVIGATION_GROUPS } from "./navigation.js";
 import type { PanelBrand } from "./brand.js";
 import { checkBrand, PANEL_BRAND } from "./brand.js";
+import { PANEL_THEME_SWITCH } from "./preferences.js";
 import { PANEL_USER_MENU } from "./user-menu.js";
 import { resourceMetadata } from "./resource.js";
 import { PANEL_PATH } from "./panel-path.js";
@@ -64,6 +65,13 @@ export interface PanelModuleOptions {
    * chose would be headed by this framework's.
    */
   readonly brand?: PanelBrand;
+  /**
+   * Whether a reader may turn the panel dark. They may, unless this is `false`.
+   *
+   * For a panel whose own stylesheet answers in light only. Its colours outrank
+   * the panel's dark ones, so half of the page would turn and half would not.
+   */
+  readonly themeSwitch?: boolean;
   /**
    * The order navigation groups appear in. A group a resource names and this
    * does not still appears, after these and alphabetically — an order nobody
@@ -204,6 +212,7 @@ export class PanelModule {
         { provide: PANEL_STYLES, useValue: options.styles ?? [] },
         { provide: PANEL_NAVIGATION_GROUPS, useValue: options.navigationGroups ?? [] },
         { provide: PANEL_USER_MENU, useValue: options.userMenu },
+        { provide: PANEL_THEME_SWITCH, useValue: options.themeSwitch ?? true },
         { provide: PANEL_BRAND, useValue: checkBrand(options.brand) },
         // Where the panel is mounted, readable rather than only handed to the
         // router. A harness driving a panel has to address it, and a path

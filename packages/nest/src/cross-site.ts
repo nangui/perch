@@ -20,7 +20,7 @@
  * a file, and it names itself there.
  *
  * Not a token, and nothing stored. A token needs somewhere to keep it, and this
- * package owns no session, no cookie and no storage. What it can read is what
+ * package owns no session and no storage. What it can read is what
  * the browser already refuses to forge.
  *
  * Silent, like every other refusal here. A reader who is not meant to be at a

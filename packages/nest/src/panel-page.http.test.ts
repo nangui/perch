@@ -43,7 +43,11 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function serve(globalPrefix?: string, brand?: PanelBrand): Promise<string> {
+async function serve(
+  globalPrefix?: string,
+  brand?: PanelBrand,
+  themeSwitch?: boolean,
+): Promise<string> {
   const moduleRef = await Test.createTestingModule({
     imports: [
       PanelModule.forRoot({
@@ -51,6 +55,7 @@ async function serve(globalPrefix?: string, brand?: PanelBrand): Promise<string>
         resources: [PersonResource],
         assets: assets(),
         ...(brand === undefined ? {} : { brand }),
+        ...(themeSwitch === undefined ? {} : { themeSwitch }),
       }),
     ],
   }).compile();
@@ -133,6 +138,34 @@ describe("the create page", () => {
       logo: "/logo.svg",
       href: "/api/v1/admin",
     });
+  });
+
+  it("arrives in the theme and the shape its reader left it in", async () => {
+    // From the server rather than a script: a page that draws light and turns
+    // dark is a flash on every link somebody follows at night.
+    const url = await serve();
+    const page = `${url}/admin/people/create`;
+    const plain = await (await fetch(page)).text();
+    const chosen = await (
+      await fetch(page, { headers: { cookie: "perch_theme=dark; perch_menu=folded" } })
+    ).text();
+
+    expect(plain).toContain('<body class="perch-root">');
+    expect(plain).not.toContain("data-menu");
+    expect(chosen).toContain('<body class="perch-root" data-perch-theme="dark">');
+    expect(chosen).toContain('data-menu="folded"');
+  });
+
+  it("keeps to the host's one theme where the switch was taken off", async () => {
+    const url = await serve(undefined, undefined, false);
+    const html = await (
+      await fetch(`${url}/admin/people/create`, {
+        headers: { cookie: "perch_theme=dark" },
+      })
+    ).text();
+
+    expect(html).toContain('<body class="perch-root">');
+    expect(html).toContain('data-theme-switch="false"');
   });
 
   it("says nothing of a name nobody gave", async () => {

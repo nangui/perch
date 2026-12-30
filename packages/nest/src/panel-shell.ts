@@ -34,6 +34,12 @@ export interface ShellOptions {
   readonly navigation?: unknown;
   /** What the panel is called, and the address its name leads to. */
   readonly brand?: ResolvedBrand;
+  /** The theme this reader chose. Absent, whatever the host has on the page. */
+  readonly theme?: "light" | "dark";
+  /** `false` where the host has one theme, and draws no button to change it. */
+  readonly themeSwitch?: boolean;
+  /** Whether this reader put the menu away. */
+  readonly menuFolded?: true;
   /**
    * Who is signed in, already named and already filtered.
    *
@@ -111,7 +117,9 @@ ${(options.styles ?? [])
   .map((href) => `<link rel="stylesheet" href="${attribute(href)}">`)
   .join("\n")}
 </head>
-<body class="perch-root">
+<body class="perch-root"${
+    options.theme === undefined ? "" : ` data-perch-theme="${options.theme}"`
+  }>
 <div id="perch-panel" data-api="${attribute(options.api)}" data-operation="${attribute(options.operation)}"${
     options.id === undefined ? "" : ` data-id="${attribute(options.id)}"`
   }${options.listPath === undefined ? "" : ` data-list-path="${attribute(options.listPath)}"`}${
@@ -142,7 +150,9 @@ ${(options.styles ?? [])
     options.widgets === undefined
       ? ""
       : ` data-widgets="${attribute(JSON.stringify(options.widgets))}"`
-  }${options.saves === false ? ` data-saves="false"` : ""} data-title="${attribute(options.title)}" data-payload="${payload}"></div>
+  }${options.saves === false ? ` data-saves="false"` : ""}${
+    options.themeSwitch === false ? ` data-theme-switch="false"` : ""
+  }${options.menuFolded === true ? ` data-menu="folded"` : ""} data-title="${attribute(options.title)}" data-payload="${payload}"></div>
 <script type="module" src="${attribute(`${options.root}/assets/${options.scriptFile}`)}"></script>
 ${(options.scripts ?? [])
   .map((src) => `<script type="module" src="${attribute(src)}"></script>`)
