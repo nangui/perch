@@ -10,10 +10,10 @@
  */
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { Ir } from "@perchjs/core";
 import type { Finding, Project } from "./doctor.js";
 import type { SchemaReading } from "./schema-fingerprint.js";
@@ -464,13 +464,27 @@ async function readIr(path: string): Promise<Ir> {
   return JSON.parse(await readFile(where, "utf8")) as Ir;
 }
 
-// Only when this file is the program, so importing it runs nothing. Compared as
-// URLs rather than by matching the tail of a path, which is the same check made
-// less carefully and wrong for a relative argv.
-if (
-  process.argv[1] !== undefined &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
+/**
+ * Whether this file is the program, so importing it runs nothing.
+ *
+ * Both sides are followed to the file itself. npm installs a command as a link
+ * in `node_modules/.bin`, and Node resolves that link for `import.meta.url` and
+ * leaves it alone in `argv[1]`: compared as they come, the two never match, and
+ * every `npx perch` ends having done nothing, with a 0.
+ */
+function isProgram(): boolean {
+  const started = process.argv[1];
+  if (started === undefined) return false;
+  try {
+    return realpathSync(started) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    // Under `node -e` the first argument is whatever was typed, and names no
+    // file at all.
+    return false;
+  }
+}
+
+if (isProgram()) {
   run(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;

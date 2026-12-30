@@ -7,10 +7,10 @@
  * here, and is exactly the seam that has been shipped untested before.
  */
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readSchema } from "@perchjs/cli";
 
@@ -41,8 +41,12 @@ interface Run {
 }
 
 function doctor(cwd: string): Promise<Run> {
+  return node([BINARY, "doctor"], cwd);
+}
+
+function node(args: readonly string[], cwd: string): Promise<Run> {
   return new Promise((done) => {
-    execFile("node", [BINARY, "doctor"], { cwd }, (error, stdout, stderr) => {
+    execFile("node", args, { cwd }, (error, stdout, stderr) => {
       done({
         code: (error as { code?: number } | null)?.code ?? 0,
         out: `${stdout}${stderr}`,
@@ -127,6 +131,52 @@ async function project(options: Options = {}): Promise<string> {
   );
   return dir;
 }
+
+/**
+ * npm links `node_modules/.bin/perch` to the file, and Node follows that link
+ * for the module's own address but not for `argv[1]`. Every other test here
+ * names the file itself, which is the one way nobody runs it.
+ */
+function linked(dir: string): string {
+  const bin = join(dir, "node_modules", ".bin");
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(BINARY, join(bin, "perch"));
+  return join(bin, "perch");
+}
+
+describe("the command as npm installs it", () => {
+  it("runs through the link in .bin", async () => {
+    const dir = await project();
+
+    const { code, out } = await node([linked(dir), "doctor"], dir);
+
+    expect(out).toContain("nothing to report");
+    expect(code).toBe(0);
+  });
+
+  it("fails on a command it does not have", async () => {
+    // Silence with a 0 is what a script reads as success.
+    const dir = await project();
+
+    const { code, out } = await node([linked(dir), "bogus"], dir);
+
+    expect(out).toContain('unknown command "bogus"');
+    expect(code).toBe(1);
+  });
+
+  it("runs nothing when it is imported, whatever the arguments are", async () => {
+    // `argv[1]` is anything at all here, a name no file has included.
+    const program = `await import(${JSON.stringify(pathToFileURL(BINARY).href)});`;
+
+    const { code, out } = await node(
+      ["--input-type=module", "-e", program, "no-such-file"],
+      tmpdir(),
+    );
+
+    expect(out).toBe("");
+    expect(code).toBe(0);
+  });
+});
 
 describe("the parser the platform resolves", () => {
   it("is found where a store that does not hoist puts it", async () => {
