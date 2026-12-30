@@ -211,8 +211,14 @@ export function RichEditorSurface({
    * cursor and the value echoed back after a keystroke is the one on screen.
    */
   useEffect(() => {
-    if (editor === null || unreadable || value === null) return;
-    if (same(editor.getJSON() as unknown, value)) return;
+    if (editor === null || unreadable) return;
+    const drawn = editor.getJSON() as RichDocument;
+    if (value === null) {
+      // Emptied by somebody else. An editor with nothing in it already says so.
+      if (!blank(drawn)) editor.commands.clearContent(false);
+      return;
+    }
+    if (same(drawn, value)) return;
     editor.commands.setContent(value as JSONContent, { emitUpdate: false });
   }, [editor, value, unreadable]);
 

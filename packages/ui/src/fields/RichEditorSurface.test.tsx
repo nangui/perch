@@ -306,6 +306,20 @@ describe("what the server says after the editor exists", () => {
     });
   });
 
+  it("empties the editor where somebody else emptied the document", async () => {
+    const { rerender } = render(
+      <RichEditorSurface value={said("Old words")} {...props} />,
+    );
+    expect(await screen.findByText("Old words")).toBeTruthy();
+
+    rerender(<RichEditorSurface value={null} {...props} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Old words")).toBeNull();
+    });
+    expect(props.onValueChange).not.toHaveBeenCalled();
+  });
+
   it("is not announced back the moment the editor is built", async () => {
     // Setting content is an update like any other, so the editor said the
     // document it had just been given: a form dirty on arrival, and a round
