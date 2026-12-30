@@ -416,11 +416,10 @@ export async function resolveSchema(
 
   const nodes = flattenResolved(resolved);
 
-  // PRUNE — an invisible field leaves no value behind.
+  // PRUNE — an invisible field leaves no value behind. By path: a field in a
+  // row may be called what one of the form's own is.
   const pruned = new Set(
-    nodes
-      .filter((n) => n.component instanceof Field && !n.visible)
-      .map((n) => (n.component as Field).name),
+    nodes.filter((n) => n.component instanceof Field && !n.visible).map((n) => n.path),
   );
   const finalState = Object.fromEntries(
     Object.entries(state).filter(([path]) => !pruned.has(path)),

@@ -128,7 +128,7 @@ export class PanelOptionsController {
 
     const found = tree.nodes.find(
       (node): node is typeof node & { component: Select } =>
-        node.component instanceof Select && node.component.name === decoded.path,
+        node.component instanceof Select && node.path === decoded.path,
     );
     if (found === undefined) return { options: [] };
     const select = found.component;
@@ -324,7 +324,7 @@ export class PanelOptionsController {
 
     const found = tree.nodes.find(
       (node): node is typeof node & { component: Select } =>
-        node.component instanceof Select && node.component.name === decoded.path,
+        node.component instanceof Select && node.path === decoded.path,
     );
     if (found === undefined) throw new NotFoundException();
     const select = found.component;

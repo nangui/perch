@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { IncomingFile, Schema, StagedFile, StorageAdapter } from "@perchjs/core";
-import { FileUpload, Schema as Tree, TextInput } from "@perchjs/core";
+import { FileUpload, Repeater, Schema as Tree, TextInput } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
@@ -54,6 +54,8 @@ class PostResource {
   form(): Schema {
     return Tree.make([
       TextInput.make("title"),
+      // Before the field it shares a name with, and stricter than it.
+      Repeater.make("pages").schema([FileUpload.make("cover").maxSize(5)]),
       FileUpload.make("cover").image().maxSize(1000),
       FileUpload.make("brief"),
       FileUpload.make("locked").readOnly(),
@@ -270,6 +272,22 @@ describe("the envelope", () => {
     });
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("a field in a repeater's row", () => {
+  const state = { pages: ["p1"] };
+
+  it("takes a file of its own, by its row", async () => {
+    const small = { ...SMALL, bytes: 4 };
+
+    expect((await send("pages.p1.cover", small, "posts", state)).status).toBe(200);
+    expect((await send("pages.p1.cover", SMALL, "posts", state)).status).toBe(422);
+    expect((await send("pages.p2.cover", small, "posts", state)).status).toBe(404);
+  });
+
+  it("does not answer for the form's own of the same name", async () => {
+    expect((await send("cover", SMALL, "posts", state)).status).toBe(200);
   });
 });
 

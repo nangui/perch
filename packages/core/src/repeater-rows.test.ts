@@ -6,6 +6,7 @@
  * whatever the list names, however its fields are laid out inside it.
  */
 import { describe, expect, it } from "vitest";
+import { Hidden } from "./fields/hidden.js";
 import { Repeater } from "./fields/repeater.js";
 import { TextInput } from "./fields/text-input.js";
 import { Grid, Schema, Section } from "./layout.js";
@@ -263,5 +264,45 @@ describe("a record that moved while the form was open", () => {
     expect(dehydrate(saved, options).relations?.["constructor"]?.delete).toBe(
       undefined,
     );
+  });
+});
+
+describe("a row's field called what one of the form's is", () => {
+  const record = { id: 9, title: "Stored", posts: ROWS };
+  const sent = { title: "Typed", posts: ["1"], "posts.1.title": "Row" };
+  const options: ResolveOptions = { operation: "edit", record, admitted: true };
+  const form = (posts: Repeater) => Schema.make([TextInput.make("title"), posts]);
+  const rows = Repeater.make("posts");
+
+  it.each([
+    ["hidden", rows.schema([TextInput.make("title").visible(false)])],
+    ["in a hidden repeater", rows.schema([TextInput.make("title")]).visible(false)],
+  ])("leaves that one alone when it is %s", async (_, posts) => {
+    const tree = await resolveSchema(form(posts), sent, options);
+
+    expect(tree.state["title"]).toBe("Typed");
+    expect(tree.state).not.toHaveProperty("posts.1.title");
+    expect(dehydrate(tree, options).set).toEqual({ title: "Typed" });
+  });
+
+  it("is left alone when that one is hidden", async () => {
+    const schema = Schema.make([
+      TextInput.make("title").visible(false),
+      rows.schema([TextInput.make("title")]),
+    ]);
+
+    const tree = await resolveSchema(schema, sent, options);
+
+    expect(tree.state).not.toHaveProperty("title");
+    expect(tree.state["posts.1.title"]).toBe("Row");
+  });
+
+  it("leaves that one on the page when it is the server's own", async () => {
+    const schema = form(rows.schema([Hidden.make("title")]));
+
+    const { state } = serialise(await resolveSchema(schema, sent, options));
+
+    expect(state["title"]).toBe("Typed");
+    expect(state).not.toHaveProperty("posts.1.title");
   });
 });

@@ -242,7 +242,7 @@ export class PanelUploadController {
   ): Promise<UploadAnswer> {
     const found = tree.nodes.find(
       (node): node is typeof node & { component: FileUpload } =>
-        node.component instanceof FileUpload && node.component.name === path,
+        node.component instanceof FileUpload && node.path === path,
     );
     if (found === undefined) throw new NotFoundException();
     // A field they may not write is a field they may not fill.

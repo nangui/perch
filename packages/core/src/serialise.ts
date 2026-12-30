@@ -156,9 +156,7 @@ export function serialise(result: ResolveResult): SchemaPayload {
   };
   const visible = new Set(paths(schema));
   const withheld = new Set(
-    result.nodes
-      .filter((node) => !readable(node))
-      .map((node) => (node.component as Field).name),
+    result.nodes.filter((node) => !readable(node)).map((node) => node.path),
   );
   return {
     schema,

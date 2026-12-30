@@ -508,3 +508,29 @@ describe("what the boot refuses", () => {
     expect(await started([PostResource, AuthorResource])).toBe("(it started)");
   });
 });
+
+/** The same name twice: in a row, where it offers nothing, and on the form. */
+@PanelResource({ model: "Post", slug: "posts" })
+class TwiceResource {
+  form(): Schema {
+    return Schema.make([
+      Repeater.make("notes").schema([
+        Select.make("authorId").relationship("author", "name"),
+      ]),
+      creating().searchable(),
+    ]);
+  }
+}
+
+describe("a select called what one in a row is", () => {
+  it("is the one its path names", async () => {
+    await boot([TwiceResource, AuthorResource]);
+    const state = { notes: ["n1"] };
+
+    const dialog = await post("options/form", { ...asking(), state });
+    const search = await post("options", { ...asking(), state, term: "" });
+
+    expect(dialog.status).toBe(200);
+    expect((search.body as { options: unknown[] }).options).not.toEqual([]);
+  });
+});
