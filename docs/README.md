@@ -51,6 +51,7 @@ The structural decisions, with their context, the options set aside and **the ru
 | [0043](adr/0043-what-a-notification-carries.md) | A notification is a title, a body and a tone, and the renderer decides how long it stays |
 | [0044](adr/0044-what-a-password-field-holds.md) | A password field holds what was typed and never what is stored |
 | [0045](adr/0045-which-rows-a-save-may-delete.md) | A save deletes only the rows its form was opened on, and refuses one that somebody else deleted |
+| [0046](adr/0046-what-a-save-does-with-a-value-that-moved.md) | A save is refused once where a value moved while its form was open, and saving again goes through |
 
 ## Perch — a UI framework for NestJS
 
