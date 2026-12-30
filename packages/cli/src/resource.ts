@@ -12,21 +12,33 @@
  * more useful than pretending the column does not exist, and it tells whoever
  * reads the file why the generator left it alone.
  */
-import type { ComponentKind, InferredField, Ir, ModelMeta } from "@perchjs/core";
+import type {
+  ComponentKind,
+  FieldMeta,
+  InferredField,
+  Ir,
+  ModelMeta,
+} from "@perchjs/core";
 import { findModel, inferModel, titled } from "@perchjs/core";
 import type { Entry } from "./module-edit.js";
 import { importFrom, normaliseRoot } from "./module-edit.js";
 
 /**
- * The components `@perchjs/core` actually exports a builder for.
+ * The components this writes, each of which `@perchjs/core` exports a builder
+ * for.
  *
- * `inferModel` names five more — `Textarea`, `Toggle`, `DateTimePicker`,
- * `KeyValue`, `CodeEditor` — which are not built yet. Emitting one of them
- * would import a name that does not exist, and what is generated has to
- * compile. So a field that needs one is written as a comment saying which
- * component it wants, which is a line to finish rather than a build to fix.
+ * `inferModel` names one that is not built yet, `CodeEditor`. Emitting it would
+ * import a name that does not exist, and what is generated has to compile. So a
+ * field that needs one is written as a comment saying which component it wants,
+ * which is a line to finish rather than a build to fix.
  */
-const BUILDABLE = new Set<ComponentKind>(["TextInput", "Select"]);
+const BUILDABLE = new Set<ComponentKind>([
+  "TextInput",
+  "Textarea",
+  "Toggle",
+  "Select",
+  "DateTimePicker",
+]);
 
 export interface ResourceSource {
   readonly path: string;
@@ -126,7 +138,7 @@ function tableBody(meta: ModelMeta, fields: readonly InferredField[]): string {
   const columns = fields
     .filter(
       (field) =>
-        field.excludedFromForm === undefined &&
+        refusal(meta, field) === undefined &&
         field.flavour !== "password" &&
         field.relationship === undefined &&
         field.component === "TextInput",
@@ -157,12 +169,15 @@ function offered(meta: ModelMeta, field: InferredField): boolean {
 /**
  * Why the form does not offer this field, where it does not.
  *
- * What inference refuses, and then the relations no select can write. Half of a
- * one-to-one keeps its key on the other table, so there is no column here; and
+ * What inference refuses, then a list, which none of these fields holds, and
+ * then the relations no select can write. Half of a one-to-one keeps its key on the other table, so there is no column here; and
  * a key of several columns is more than the one value a select holds.
  */
 function refusal(meta: ModelMeta, field: InferredField): string | undefined {
   if (field.excludedFromForm !== undefined) return field.excludedFromForm;
+  if (columnOf(meta, field)?.isList === true) {
+    return "it holds a list, and this field one value";
+  }
   if (field.relationship === undefined) return undefined;
 
   const keys = keysOf(meta, field);
@@ -171,6 +186,11 @@ function refusal(meta: ModelMeta, field: InferredField): string | undefined {
     return `its key is ${keys.join(" + ")}, and a select writes one column`;
   }
   return undefined;
+}
+
+/** The column behind a field, where it is not a relation. */
+function columnOf(meta: ModelMeta, field: InferredField): FieldMeta | undefined {
+  return meta.fields.find((one) => one.name === field.name);
 }
 
 /** The columns of this model a relation is held by. */
@@ -190,14 +210,14 @@ function formLine(meta: ModelMeta, field: InferredField): string {
   }
   // Inference names a relation, and a form writes a column.
   const [name = field.name] = keysOf(meta, field);
-  return `      ${field.component}.make("${name}")${modifiers(field)},`;
+  return `      ${field.component}.make("${name}")${modifiers(meta, field)},`;
 }
 
 /**
  * What the schema already knows, spelled out. Nothing here is a guess: each
  * call answers a piece of metadata the IR carries.
  */
-function modifiers(field: InferredField): string {
+function modifiers(meta: ModelMeta, field: InferredField): string {
   const out: string[] = [];
 
   if (field.relationship !== undefined) {
@@ -218,8 +238,15 @@ function modifiers(field: InferredField): string {
     out.push(`.options({ ${pairs} })`);
   }
   if (field.maxLength !== undefined) out.push(`.maxLength(${String(field.maxLength)})`);
-  if (field.required) out.push(".required()");
-  if (field.unique) out.push(".unique()");
+  if (field.dateOnly === true) out.push(".date()");
+  if (field.component === "Toggle") {
+    const opens = opensOn(field, columnOf(meta, field));
+    if (opens !== undefined) out.push(`.default(${String(opens)})`);
+  } else if (field.required) {
+    out.push(".required()");
+  }
+  // The one field with a word for it.
+  if (field.unique && field.component === "TextInput") out.push(".unique()");
   // `dehydrated(false)` is what a password field needs: left blank, it must not
   // overwrite the stored hash with an empty string.
   if (field.dehydrateWhenEmpty === false) out.push(".dehydrated(false)");
@@ -228,4 +255,20 @@ function modifiers(field: InferredField): string {
   }
 
   return out.join("");
+}
+
+/**
+ * What a switch opens on, where the schema has an opinion.
+ *
+ * The column's own default, or the form shows off, sends nothing, and the
+ * database writes on. And off for a column that takes no null and declares
+ * nothing: a switch has no way to say it was never touched. Not `.required()`,
+ * which on a switch means it has to be on.
+ */
+function opensOn(
+  field: InferredField,
+  column: FieldMeta | undefined,
+): boolean | undefined {
+  if (typeof column?.default === "boolean") return column.default;
+  return field.required ? false : undefined;
 }

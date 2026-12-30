@@ -172,6 +172,60 @@ describe("what it writes", () => {
     expect(generated.contents).toContain('.defaultSort("name")');
   });
 
+  /** The form line written for one column, on a model of nothing else. */
+  function lineFor(column: FieldMeta): string | undefined {
+    const model = { ...COUNTRY, fields: [column] };
+    return generateResource({ models: [model] }, "Country")
+      .contents.split("\n")
+      .find((line) => line.includes(`make("${column.name}")`) || line.includes("//"))
+      ?.trim();
+  }
+
+  it("writes long text as a textarea", () => {
+    expect(lineFor(field("bio", { isLongText: true }))).toBe(
+      'Textarea.make("bio").required(),',
+    );
+  });
+
+  it("writes a date as a picker, without a time where the name is a day's", () => {
+    expect(lineFor(field("startsAt", { type: "DateTime" }))).toBe(
+      'DateTimePicker.make("startsAt").required(),',
+    );
+    expect(lineFor(field("birthDate", { type: "DateTime", isRequired: false }))).toBe(
+      'DateTimePicker.make("birthDate").date(),',
+    );
+  });
+
+  it("opens a toggle on what the schema fills the column with", () => {
+    // Left unsaid, the switch reads off, nothing is sent, and the database
+    // writes true: a row that is not what the form showed.
+    expect(
+      lineFor(field("isActive", { type: "Boolean", hasDefault: true, default: true })),
+    ).toBe('Toggle.make("isActive").default(true),');
+    expect(lineFor(field("isActive", { type: "Boolean", isRequired: false }))).toBe(
+      'Toggle.make("isActive"),',
+    );
+  });
+
+  it("never requires a toggle, which would be requiring it on", () => {
+    // The column refuses null and not false, so off is what it opens on.
+    expect(lineFor(field("isActive", { type: "Boolean" }))).toBe(
+      'Toggle.make("isActive").default(false),',
+    );
+  });
+
+  it("asks for uniqueness only of the field that has a word for it", () => {
+    expect(lineFor(field("bio", { isLongText: true, isUnique: true }))).toBe(
+      'Textarea.make("bio").required(),',
+    );
+  });
+
+  it("comments a column that holds a list", () => {
+    expect(lineFor(field("aliases", { isList: true }))).toBe(
+      "// aliases — not offered: it holds a list, and this field one value",
+    );
+  });
+
   it("imports exactly the components it used", () => {
     const imports = generated.contents.slice(0, generated.contents.indexOf("}"));
 

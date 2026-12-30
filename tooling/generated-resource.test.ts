@@ -6,7 +6,7 @@
  * strings; this runs the real compiler and the real linter over the real
  * output, against the packages a user would have installed.
  *
- * It caught what the strings could not: `inferModel` names five components core
+ * It caught what the strings could not: `inferModel` names components core
  * exports no builder for, and the first draft imported them.
  *
  * And then the panel is started on it, because a file can compile and still be
@@ -77,7 +77,7 @@ function project(model: string): { dir: string; file: string } {
 }
 
 describe("every model of the fixture", () => {
-  it.each(["User", "Post", "Product", "Order", "PostTag"])(
+  it.each(["User", "Post", "Comment", "Product", "Order", "PostTag"])(
     "generates a %s resource that compiles",
     async (model) => {
       const { dir } = project(model);
@@ -153,15 +153,17 @@ describe("a panel started on what it generated", () => {
 
 describe("what it refuses to invent", () => {
   it("comments a field whose component core does not build", async () => {
-    // `Post.body` is `@db.Text`, so inference wants a Textarea, which is not
-    // built yet. Until then a comment is a line to finish rather than a build
-    // to fix.
-    const { file } = project("Post");
+    // `User.preferences` is `Json`, so inference wants a CodeEditor, which is
+    // not built yet. Until then a comment is a line to finish rather than a
+    // build to fix.
+    const { file } = project("User");
     const { readFileSync } = await import("node:fs");
     const contents = readFileSync(file, "utf8");
 
-    expect(contents).toContain("// body — wants Textarea, which is not built yet");
-    expect(contents).not.toContain("Textarea.make");
-    expect(contents.slice(0, contents.indexOf("}"))).not.toContain("Textarea");
+    expect(contents).toContain(
+      "// preferences — wants CodeEditor, which is not built yet",
+    );
+    expect(contents).not.toContain("CodeEditor.make");
+    expect(contents.slice(0, contents.indexOf("}"))).not.toContain("CodeEditor");
   });
 });
