@@ -126,6 +126,8 @@ export class TransportClient {
   /** Paths the user has touched, and whether a submission was ever refused. */
   #touched = new Set<string>();
   #submitted = false;
+  /** Of the paths touched, the ones a submission left without. */
+  #since = new Set<string>();
   /** Paths whose value on screen is one the server has actually judged. */
   #seen = new Set<string>();
   #disposed = false;
@@ -163,6 +165,7 @@ export class TransportClient {
     if (this.#disposed) return;
     this.#draft.set(path, value);
     this.#touched.add(path);
+    if (this.#submitting) this.#since.add(path);
     // Whatever the server said about this field was about the old value.
     this.#seen.delete(path);
     this.#overridden.delete(path);
@@ -206,6 +209,7 @@ export class TransportClient {
     const sent = new Map(this.#draft);
     this.#submitting = true;
     this.#submitted = true;
+    this.#since.clear();
     this.#saved = false;
     this.#failure = undefined;
     this.#emit();
@@ -216,6 +220,7 @@ export class TransportClient {
     }).then(
       (response) => {
         this.#finish(() => {
+          this.#reclaim();
           if (
             response.errors !== undefined &&
             Object.keys(response.errors).length > 0
@@ -224,11 +229,11 @@ export class TransportClient {
             // Only the tree is replaced, which is what carries the errors.
             if (response.payload !== undefined) {
               this.#canonical = response.payload;
-              if (response.moved !== undefined) this.#move(response, sent);
+              if (response.moved !== undefined) this.#move(response);
             }
-            // The server judged exactly what was on screen, so every error it
-            // reports is about a value the user can still see.
-            this.#markSeen(new Map(this.#draft));
+            // The server judged what was on screen when it was sent. An error
+            // about a value typed over since would be about one nobody sees.
+            this.#markSeen(sent);
             return;
           }
           // Written. What the user typed is canonical now — promoted rather
@@ -239,9 +244,12 @@ export class TransportClient {
             state: { ...this.#canonical.state, ...Object.fromEntries(sent) },
             errors: {},
           };
-          for (const path of sent.keys()) this.#draft.delete(path);
+          for (const path of sent.keys()) {
+            if (!this.#since.has(path)) this.#draft.delete(path);
+          }
           if (response.opened !== undefined) this.#opened = response.opened;
-          this.#saved = true;
+          // Not while something typed since is still to be written.
+          this.#saved = this.#draft.size === 0;
           this.#onSaved?.(response);
         });
       },
@@ -254,18 +262,32 @@ export class TransportClient {
   }
 
   /**
+   * Takes back what was typed since the save left and a round trip has already
+   * confirmed. It is in what the server last said and no longer an edit, and
+   * the answer to the save is about to replace the one with a value from before.
+   */
+  #reclaim(): void {
+    for (const path of this.#since) {
+      if (this.#draft.has(path) || !(path in this.#canonical.state)) continue;
+      this.#draft.set(path, this.#canonical.state[path]);
+    }
+  }
+
+  /**
    * The record moved while the form was open, and the payload holds what each
    * of those fields shows from now on: the new value, or the one typed over it.
    *
    * An edit the server judged gives way to it, and one made since does not.
    */
-  #move(response: SaveResponse, sent: ReadonlyMap<string, unknown>): void {
+  #move(response: SaveResponse): void {
     // A round trip that left before this answers with the values from before,
     // and the next save would give them back under marks that say otherwise.
     this.#abandon();
     if (response.payload?.opened !== undefined) this.#opened = response.payload.opened;
     for (const path of response.moved ?? []) {
-      if (this.#draft.get(path) === sent.get(path)) this.#draft.delete(path);
+      if (!this.#since.has(path)) this.#draft.delete(path);
+      // About the record and not about what was typed, so it holds either way.
+      this.#seen.add(path);
     }
   }
 

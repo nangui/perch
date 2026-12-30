@@ -579,3 +579,88 @@ describe("a save refused because a value moved", () => {
     expect(client.snapshot().payload.state["a"]).toBe("theirs");
   });
 });
+
+describe("typing while a save is on its way", () => {
+  /** A form whose save, and whose round trips, answer when they are told to. */
+  function saving() {
+    let answer: (response: SaveResponse) => void = () => undefined;
+    const save = vi.fn<(request: SaveRequest) => Promise<SaveResponse>>(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const client = new TransportClient({
+      initial: payload({ a: "old", b: "old" }),
+      send: (request) => Promise.resolve({ payload: payload({ ...request.state }) }),
+      save,
+      onSnapshot: () => undefined,
+    });
+    const settle = async (response: SaveResponse = {}) => {
+      answer(response);
+      await vi.waitFor(() => {
+        expect(client.snapshot().submitting).toBe(false);
+      });
+    };
+    return { client, save, settle };
+  }
+
+  it("keeps what was typed since, as unsaved", async () => {
+    const { client, save, settle } = saving();
+    client.change("a", "First");
+    client.submit();
+    client.change("a", "First and more");
+    client.change("b", "another");
+    await settle();
+
+    const { payload: shown, pending, saved } = client.snapshot();
+    expect(shown.state).toMatchObject({ a: "First and more", b: "another" });
+    expect([...pending]).toEqual(["a", "b"]);
+    expect(saved).toBe(false);
+
+    client.submit();
+    expect(save.mock.calls[1]?.[0].state).toMatchObject({
+      a: "First and more",
+      b: "another",
+    });
+  });
+
+  it.each([
+    ["written", {}],
+    ["refused", { errors: { b: "No." }, payload: payload({ a: "First" }) }],
+  ])("keeps what a round trip has confirmed since, %s", async (_, response) => {
+    const { client, save, settle } = saving();
+    client.change("a", "First");
+    client.submit();
+    client.change("a", "First and more", { debounce: 0 });
+    await vi.waitFor(() => {
+      expect(client.snapshot().pending.size).toBe(0);
+    });
+    await settle(response);
+
+    expect(client.snapshot().payload.state["a"]).toBe("First and more");
+    expect(client.snapshot().pending.has("a")).toBe(true);
+    client.submit();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("says nothing of a value typed since the one that was refused", async () => {
+    const { client, settle } = saving();
+    client.change("a", "");
+    client.submit();
+    client.change("a", "filled");
+    const errors = { a: "This field is required." };
+    await settle({ errors, payload: { ...payload({ a: "" }), errors } });
+
+    expect(client.snapshot().payload.errors).toEqual({});
+  });
+
+  it("is saved where nothing was typed", async () => {
+    const { client, settle } = saving();
+    client.change("a", "First");
+    client.submit();
+    await settle();
+
+    expect(client.snapshot()).toMatchObject({ saved: true, pending: new Set() });
+  });
+});
