@@ -100,7 +100,7 @@ export interface PanelRelationsProps {
     relation: string,
     childId: string | undefined,
     state: FormState,
-    /** To be sent beside the state. Without it a save removes no row. */
+    /** To be sent beside the state, for the save to be judged against. */
     opened?: SaveRequest["opened"],
   ) => Promise<SaveResponse>;
   /** Stages a file for a field the manager's own form declares. */
@@ -465,6 +465,7 @@ export function PanelRelations({
                     ...(answer.payload === undefined
                       ? {}
                       : { payload: answer.payload }),
+                    ...(answer.moved === undefined ? {} : { moved: answer.moved }),
                   };
                 } finally {
                   setSaving(false);

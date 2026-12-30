@@ -14,12 +14,7 @@ import type { ColumnSpan } from "./component.js";
 import type { LiveConfig } from "./field.js";
 import { Field } from "./field.js";
 import type { Option } from "./option.js";
-import type {
-  FieldErrors,
-  OpenedRows,
-  ResolvedNode,
-  ResolveResult,
-} from "./resolve.js";
+import type { FieldErrors, OpenedOn, ResolvedNode, ResolveResult } from "./resolve.js";
 
 export interface SchemaNode {
   readonly id: string;
@@ -76,12 +71,13 @@ export interface SchemaPayload {
   readonly state: Readonly<Record<string, unknown>>;
   readonly errors: FieldErrors;
   /**
-   * The rows each repeater opened on, for the save to give back untouched.
+   * What the form opened on, for the save to give back untouched.
    *
-   * On the answer that opens a form and on no other. A client holds it and has
-   * no reason to read it.
+   * On the answer that opens a form, and on a save's when the values it was
+   * judged against are no longer the ones the form holds. A client keeps the
+   * last one it was given and has no reason to read it.
    */
-  readonly opened?: OpenedRows;
+  readonly opened?: OpenedOn;
 }
 
 /**

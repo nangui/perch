@@ -18,6 +18,7 @@ import { ImageEntry } from "./entries/image-entry.js";
 import { KeyValueEntry } from "./entries/key-value-entry.js";
 import { pairsOf } from "./pairs.js";
 import { fileAddress } from "./file-address.js";
+import { mark } from "./mark.js";
 import type { ResolvedFlags } from "./field.js";
 import { Field, isDehydrated, isUnset } from "./field.js";
 import { FileUpload } from "./fields/file-upload.js";
@@ -107,13 +108,13 @@ export interface ResolveOptions {
    */
   readonly standalone?: true;
   /**
-   * The rows each repeater was opened on, as the form gives them back.
+   * What the form was opened on, as it gives it back.
    *
    * The record is read again for a save, and by then it may hold a row nobody
    * showed this reader. Only a row named here can be one they removed, so
    * without it a save deletes none.
    */
-  readonly opened?: OpenedRows;
+  readonly opened?: OpenedOn;
   /**
    * Loads what a `.relationship()` declares.
    *
@@ -149,8 +150,13 @@ export interface ResolveOptions {
   readonly previous?: ResolveResult;
 }
 
-/** A repeater's path, and the keys of the rows it was given. */
-export type OpenedRows = Readonly<Record<string, readonly string[]>>;
+/** What a form was given when it opened, for its save to be judged against. */
+export interface OpenedOn {
+  /** A repeater's path, and the keys of the rows it was given. */
+  readonly rows: Readonly<Record<string, readonly string[]>>;
+  /** A field's path, and a digest of the value it was given. */
+  readonly marks: Readonly<Record<string, string>>;
+}
 
 export interface ResolvedNode {
   readonly id: string;
@@ -231,8 +237,8 @@ export interface ResolveResult {
   /** The same nodes, flat, for lookup by id. */
   readonly nodes: readonly ResolvedNode[];
   readonly errors: FieldErrors;
-  /** The rows a form opens on. Absent from anything a client sent. */
-  readonly opened?: OpenedRows;
+  /** What a form opens on. Absent from anything a client sent. */
+  readonly opened?: OpenedOn;
   readonly trace: DependencyTrace;
   readonly passes: number;
   /** Feeds the counter targeted re-evaluation is asserted on. */
@@ -416,7 +422,7 @@ export async function resolveSchema(
     ...(await taken(resolved, finalState, options, invalid)),
     ...vanished(root, nodes, finalState, options),
   };
-  const opened = openedRows(nodes, finalState, options);
+  const opened = openedOn(root, nodes, finalState, options);
 
   return {
     ...(opened === undefined ? {} : { opened }),
@@ -574,10 +580,8 @@ function rowsOf(
 
 /** What the form was opened on at this path. An own key, never an inherited one. */
 function openedAt(options: ResolveOptions, path: string): readonly string[] {
-  const { opened } = options;
-  return opened !== undefined && Object.hasOwn(opened, path)
-    ? (opened[path] ?? [])
-    : [];
+  const rows = options.opened?.rows;
+  return rows !== undefined && Object.hasOwn(rows, path) ? (rows[path] ?? []) : [];
 }
 
 /**
@@ -587,11 +591,12 @@ function openedAt(options: ResolveOptions, path: string): readonly string[] {
  * that came from a client is the reader's own, and saying it back would lose
  * the difference between the two.
  */
-function openedRows(
+function openedOn(
+  root: Component,
   nodes: readonly ResolvedNode[],
   state: FormState,
   options: ResolveOptions,
-): OpenedRows | undefined {
+): OpenedOn | undefined {
   if (options.admitted === true || options.standalone === true) return undefined;
   if (options.record === undefined) return undefined;
 
@@ -601,7 +606,58 @@ function openedRows(
       ? [[node.path, listed] as const]
       : [];
   });
-  return rows.length === 0 ? undefined : Object.fromEntries(rows);
+  const marks = [...standing(root, nodes, state, options)].map(
+    ([path, one]) => [path, one.mark] as const,
+  );
+  if (rows.length === 0 && marks.length === 0) return undefined;
+  return { rows: Object.fromEntries(rows), marks: Object.fromEntries(marks) };
+}
+
+/**
+ * What the record holds for each field a save may write, as the form shows it.
+ *
+ * Whatever its flags say about typing: a field that is locked now may not be by
+ * the time the form is saved, and it was given a value all the same.
+ *
+ * Only where the form shows what is stored. A hook may put something else in its
+ * place, and a digest of the stored value would then say something about one it
+ * had chosen to keep back.
+ */
+export function standing(
+  root: Component,
+  nodes: readonly ResolvedNode[],
+  shown: FormState,
+  options: ResolveOptions,
+): ReadonlyMap<string, { readonly value: unknown; readonly mark: string }> {
+  const { record, operation, standalone } = options;
+  if (record === undefined || operation !== "edit" || standalone === true) {
+    return new Map();
+  }
+
+  const stored = asOpened(root, record, options);
+  const found = new Map<string, { value: unknown; mark: string }>();
+  for (const { component: field, path, visible } of nodes) {
+    if (!(field instanceof Field) || field instanceof Repeater || !visible) continue;
+    if (!field.state.dehydrated || !field.acceptsClient || field.withholdsStored) {
+      continue;
+    }
+    if (!Object.hasOwn(stored, path) || !Object.hasOwn(shown, path)) continue;
+
+    const value = field.fromStorage(shown[path]);
+    const given = mark(value);
+    if (given !== mark(field.fromStorage(stored[path]))) continue;
+    found.set(path, { value, mark: given });
+  }
+  return found;
+}
+
+/** A record as the paths a form opened on it would hold, its rows included. */
+export function asOpened(
+  root: Component,
+  record: FormState,
+  options: ResolveOptions,
+): FormState {
+  return { ...record, ...seedRows(root, {}, { ...options, record }) };
 }
 
 /**

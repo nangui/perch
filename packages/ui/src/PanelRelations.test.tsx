@@ -359,7 +359,7 @@ describe("what a write does to the page", () => {
 
 describe("a form opened on a row that holds rows", () => {
   it("gives back the ones it opened on", async () => {
-    const opened = { tags: ["4"] };
+    const opened = { rows: { tags: ["4"] }, marks: {} };
     const write = writing();
     write.childForm.mockResolvedValue({ ...FORM, opened });
     render(

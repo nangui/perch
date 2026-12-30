@@ -38,6 +38,7 @@ import { listRecords, resourcePath } from "./records.js";
 import { resolveSchema, serialise } from "@perchjs/core";
 import { includeFor } from "./infolist-plan.js";
 import { fileUrls } from "./file-urls.js";
+import { filled } from "./filled.js";
 import { rowsFor } from "./form-plan.js";
 import { withOptions } from "./relationship-options.js";
 import type { PanelAssets } from "./panel-assets.js";
@@ -639,18 +640,4 @@ function entry(assets: PanelAssets, name: string): string {
   // reaching a browser as a broken tag.
   if (file === undefined) throw new Error(`the asset manifest names no "${name}".`);
   return file;
-}
-
-/**
- * The row as the form should open on it.
- *
- * Copied before it is handed over, so a hook that writes to what it was given
- * cannot reach the record the policies and the relation managers are reading.
- */
-async function filled(
-  resource: RegisteredResource,
-  record: Row,
-): Promise<Record<string, unknown>> {
-  const fill = resource.instance.mutateFormDataBeforeFill?.bind(resource.instance);
-  return fill === undefined ? record : await fill({ ...record });
 }

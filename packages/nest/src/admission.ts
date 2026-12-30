@@ -12,7 +12,7 @@
  */
 import type {
   FormState,
-  OpenedRows,
+  OpenedOn,
   Operation,
   ResolveOptions,
   ResolveResult,
@@ -55,7 +55,7 @@ export interface Admission {
   /** A form about the record that a handler of its own receives. */
   readonly standalone?: true;
   /** What a save says its form was opened on. Judged against the record. */
-  readonly opened?: OpenedRows;
+  readonly opened?: OpenedOn;
   /**
    * Loads what a `.relationship()` declares. Admission itself does not need
    * options — neither stage 5 nor validation consults them — but the tree it

@@ -302,7 +302,7 @@ export type {
   FormState,
   OptionsRequest,
   ResolvedNode,
-  OpenedRows,
+  OpenedOn,
   ResolveOptions,
   ResolveResult,
   UniqueRequest,
@@ -315,6 +315,10 @@ export {
   ResolutionCycleError,
   resolveSchema,
 } from "./resolve.js";
+
+// What somebody else wrote while a form was open.
+export type { Moved } from "./moved.js";
+export { movedSince, openedAgain } from "./moved.js";
 
 // What a form promises and cannot keep. Read once, at boot.
 export type { Complaint } from "./audit.js";

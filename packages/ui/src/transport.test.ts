@@ -407,8 +407,8 @@ describe("adopt against an answer still on its way", () => {
   });
 });
 
-describe("the rows a form was opened on", () => {
-  const OPENED = { rows: ["1", "2"] };
+describe("what a form was opened on", () => {
+  const OPENED = { rows: { items: ["1", "2"] }, marks: { a: "m1" } };
 
   function opening(initial: SchemaPayload) {
     const save = vi.fn<(request: SaveRequest) => Promise<SaveResponse>>();
@@ -422,7 +422,7 @@ describe("the rows a form was opened on", () => {
     return { client, save };
   }
 
-  it("go back with every save, whatever the server has answered since", async () => {
+  it("goes back with every save, whatever the server has answered since", async () => {
     const { client, save } = opening({ ...INITIAL, opened: OPENED });
     save.mockResolvedValue({ errors: { a: "No." }, payload: INITIAL });
 
@@ -442,12 +442,111 @@ describe("the rows a form was opened on", () => {
     ]);
   });
 
-  it("are left out where the form opened on none", () => {
+  it("is left out where the form opened on nothing", () => {
     const { client, save } = opening(INITIAL);
     save.mockResolvedValue({});
 
     client.submit();
 
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty("opened");
+  });
+
+  it("is replaced by a save that was written, so the page can be saved again", async () => {
+    const { client, save } = opening({ ...INITIAL, opened: OPENED });
+    const after = { ...OPENED, marks: { a: "m2" } };
+    save.mockResolvedValue({ opened: after });
+
+    client.submit();
+    await vi.waitFor(() => {
+      expect(client.snapshot().saved).toBe(true);
+    });
+    client.change("a", "again");
+    client.submit();
+
+    expect(save.mock.calls[1]?.[0].opened).toEqual(after);
+  });
+});
+
+describe("a save refused because a value moved", () => {
+  const OPENED = { rows: {}, marks: { a: "m1", b: "m1" } };
+  const AFTER = { rows: {}, marks: { a: "m2", b: "m2" } };
+
+  function moving(send?: () => Promise<StateResponse>) {
+    let answer: (response: SaveResponse) => void = () => undefined;
+    const save = vi.fn<(request: SaveRequest) => Promise<SaveResponse>>(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const client = new TransportClient({
+      initial: { ...payload({ a: "old", b: "old" }), opened: OPENED },
+      send: send ?? (() => Promise.resolve({ payload: INITIAL })),
+      save,
+      onSnapshot: () => undefined,
+    });
+    const refuse = async (moved: string[], state: Record<string, unknown>) => {
+      const errors = Object.fromEntries(moved.map((path) => [path, "It moved."]));
+      answer({ errors, moved, payload: { ...payload(state), errors, opened: AFTER } });
+      await vi.waitFor(() => {
+        expect(client.snapshot().submitting).toBe(false);
+      });
+    };
+    return { client, save, refuse };
+  }
+
+  it("shows the new value, and the next save is judged against it", async () => {
+    const { client, save, refuse } = moving();
+    client.change("b", "mine");
+    client.submit();
+    await refuse(["a"], { a: "theirs", b: "mine" });
+
+    expect(client.snapshot().payload.state).toMatchObject({ a: "theirs", b: "mine" });
+    expect(client.snapshot().payload.errors).toEqual({ a: "It moved." });
+
+    client.submit();
+    expect(save.mock.calls[1]?.[0]).toMatchObject({
+      state: { a: "theirs", b: "mine" },
+      opened: AFTER,
+    });
+  });
+
+  it("shows it over an edit that came back to where it started", async () => {
+    // Typed and undone: to the server that is a field nobody touched.
+    const { client, refuse } = moving();
+    client.change("a", "x");
+    client.change("a", "old");
+    client.submit();
+    await refuse(["a"], { a: "theirs" });
+
+    expect(client.snapshot().payload.state["a"]).toBe("theirs");
+  });
+
+  it("keeps what was typed while the save was on its way, and still says it", async () => {
+    const { client, refuse } = moving();
+    client.submit();
+    client.change("a", "mine");
+    await refuse(["a"], { a: "theirs" });
+
+    expect(client.snapshot().payload.state["a"]).toBe("mine");
+    expect(client.snapshot().payload.errors).toEqual({ a: "It moved." });
+  });
+
+  it("is not undone by a round trip that left before it", async () => {
+    let late: (response: StateResponse) => void = () => undefined;
+    const { client, refuse } = moving(
+      () =>
+        new Promise((resolve) => {
+          late = resolve;
+        }),
+    );
+    client.change("b", "mine", { debounce: 0 });
+    client.submit();
+    await refuse(["a"], { a: "theirs", b: "mine" });
+
+    late({ payload: payload({ a: "old", b: "mine" }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(client.snapshot().payload.state["a"]).toBe("theirs");
   });
 });

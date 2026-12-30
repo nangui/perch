@@ -23,26 +23,23 @@ import {
 } from "@nestjs/common";
 import type {
   DataAdapter,
-  FieldErrors,
   NotificationState,
   Row,
   Schema,
-  SchemaPayload,
   WriteTree,
 } from "@perchjs/core";
-import type { DehydratedWrite } from "@perchjs/core";
-import { dehydrate, serialise } from "@perchjs/core";
 import { authorize } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import type { PanelDisks } from "./storage.token.js";
 import { PANEL_STORAGE } from "./storage.token.js";
-import { admit } from "./admission.js";
 import type { CellWriteResponse } from "./cell-write.js";
 import { writeCell } from "./cell-write.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
+import { filled } from "./filled.js";
 import { rowsFor } from "./form-plan.js";
-import { readOpened, readState } from "./form-body.js";
+import type { Judged } from "./judge-save.js";
+import { judgeSave } from "./judge-save.js";
 import { withOptions } from "./relationship-options.js";
 import type { IncomingUrl } from "./panel-root.js";
 import { announce, createRecord, updateRecord } from "./handle-record.js";
@@ -55,28 +52,8 @@ import { PANEL_REDIRECT_AFTER_CREATE } from "./redirect.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
+import type { SaveResponse } from "./save-response.js";
 import { withUniqueness } from "./unique-values.js";
-
-export interface SaveResponse {
-  /** Absent when the write happened. */
-  readonly errors?: FieldErrors;
-  readonly record?: Row;
-  /** Returned with the errors, so the form can show them where they belong. */
-  readonly payload?: SchemaPayload;
-  /**
-   * Where to go now. The server names it because the server owns the routes —
-   * a client guessing them would have to know the panel's own layout.
-   */
-  readonly redirect?: string;
-  /**
-   * What to tell the reader. Present only when the write happened.
-   *
-   * It has to survive the redirect above, which is the client's to carry: the
-   * message is already made here, and carrying it across a navigation the
-   * client performs is not a decision it takes.
-   */
-  readonly notification?: NotificationState;
-}
 
 @Controller("api/:resource")
 export class PanelSaveController {
@@ -199,7 +176,9 @@ export class PanelSaveController {
     const key = recordId(data, model, id);
     if (key === null) throw new NotFoundException();
     const form = this.#registry.formFor(resource);
-    const record = await data.findOne(model, key, rowsFor(data.ir(), model, form));
+    const read = (): Promise<Row | null> =>
+      data.findOne(model, key, rowsFor(data.ir(), model, form));
+    const record = await read();
     if (record === null) throw new NotFoundException();
 
     if ((await authorize(resource.instance.can, "edit", user, record)) !== "allowed") {
@@ -239,7 +218,8 @@ export class PanelSaveController {
 
     return {
       record: identity(data, model, updated),
-      ...(again === undefined ? {} : { redirect: again }),
+      // A page about to be opened again is given its marks then.
+      ...(again === undefined ? await written.reopen(read) : { redirect: again }),
       notification: saved(resource, "saved"),
     };
   }
@@ -292,35 +272,17 @@ export class PanelSaveController {
     body: unknown,
     user: unknown,
     record: Row | null,
-  ): Promise<{ refused: SaveResponse } | { write: DehydratedWrite }> {
-    const operation = record === null ? "create" : "edit";
-    const opened = readOpened(body);
-    const { tree } = await admit({
+  ): Promise<Judged> {
+    return await judgeSave({
       schema,
-      state: readState(body),
-      operation,
+      body,
       user,
       record,
-      ...opened,
+      fill: (row) => filled(resource, row),
       ...withOptions(this.#data, resource.metadata.model),
       ...withUniqueness(this.#data, resource.metadata.model),
       ...fileUrls(this.#disks),
     });
-
-    // Before the write, not after: a form with errors touches nothing, and the
-    // answer carries the tree so the client can put them where they belong.
-    if (Object.keys(tree.errors).length > 0) {
-      return { refused: { errors: tree.errors, payload: serialise(tree) } };
-    }
-
-    return {
-      write: dehydrate(tree, {
-        operation,
-        user,
-        ...opened,
-        ...(record === null ? {} : { record }),
-      }),
-    };
   }
 }
 

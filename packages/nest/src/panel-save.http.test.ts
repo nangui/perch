@@ -16,7 +16,7 @@ import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
 import { PanelResource } from "./resource.js";
 import { key, model, scalar } from "./__fixtures__/ir.js";
-import type { SaveResponse } from "./panel-save.controller.js";
+import type { SaveResponse } from "./save-response.js";
 
 const META = model({
   fields: [

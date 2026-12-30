@@ -26,7 +26,7 @@ export { PANEL_SCHEMA_HOOKS } from "./schema-hook.js";
 export type { PanelDisks } from "./storage.token.js";
 export { PANEL_STORAGE } from "./storage.token.js";
 export { DEFAULT_STAGED_AGE_MS, PanelUploadSweep } from "./upload-sweep.js";
-export type { SaveResponse } from "./panel-save.controller.js";
+export type { SaveResponse } from "./save-response.js";
 export { PanelSaveController } from "./panel-save.controller.js";
 export type { Admission, Admitted } from "./admission.js";
 export { admit, AdmissionCycleError } from "./admission.js";

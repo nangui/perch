@@ -235,7 +235,7 @@ afterEach(async () => {
 
 /** With the rows the form was opened on, which the page gives back. */
 const save = async (state: Record<string, unknown>): Promise<number> => {
-  const opened = { items: ["10", "11"] };
+  const opened = { rows: { items: ["10", "11"] } };
   const response = await fetch(`${url}/admin/api/posts/1`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
@@ -371,9 +371,10 @@ describe("a body that says what it opened on in some other shape", () => {
     [null],
     ["items"],
     [["10", "11"]],
-    [{ items: "11" }],
-    [{ items: [11] }],
-    [{ items: { 0: "11" } }],
+    [{ items: ["10", "11"] }],
+    [{ rows: { items: "11" } }],
+    [{ rows: { items: [11] } }],
+    [{ rows: { items: { 0: "11" } } }],
   ])("%j deletes nothing", async (opened) => {
     const response = await fetch(`${url}/admin/api/posts/1`, {
       method: "PATCH",

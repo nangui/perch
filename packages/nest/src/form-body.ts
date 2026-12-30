@@ -6,7 +6,7 @@
  * decides which of these paths the schema will accept.
  */
 import { NotFoundException } from "@nestjs/common";
-import type { FormState, OpenedRows } from "@perchjs/core";
+import type { FormState, OpenedOn } from "@perchjs/core";
 
 export function readState(body: unknown): FormState {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -20,18 +20,37 @@ export function readState(body: unknown): FormState {
 }
 
 /**
- * The rows the form was opened on, as an option to spread.
+ * What the form was opened on, as an option to spread.
  *
- * Not refused when it is malformed: left out, a save deletes nothing, which is
- * the answer for a caller that does not know to send it.
+ * Not refused when it is malformed. Left out, a save deletes no row and
+ * compares no value, which is the answer for a caller that does not know to
+ * send it.
  */
-export function readOpened(body: unknown): { readonly opened?: OpenedRows } {
-  const held = (body as { opened?: unknown } | null)?.opened;
-  if (typeof held !== "object" || held === null || Array.isArray(held)) return {};
+export function readOpened(body: unknown): { readonly opened?: OpenedOn } {
+  const held = entriesOf(body).find(([name]) => name === "opened")?.[1];
+  if (entriesOf(held).length === 0) return {};
 
-  const rows = Object.entries(held).filter((one): one is [string, string[]] => {
-    const keys: unknown = one[1];
-    return Array.isArray(keys) && keys.every((key) => typeof key === "string");
-  });
-  return { opened: Object.fromEntries(rows) };
+  const { rows, marks } = held as { rows?: unknown; marks?: unknown };
+  return {
+    opened: {
+      rows: Object.fromEntries(
+        entriesOf(rows).filter(
+          (one): one is [string, string[]] =>
+            Array.isArray(one[1]) && one[1].every((key) => typeof key === "string"),
+        ),
+      ),
+      marks: Object.fromEntries(
+        entriesOf(marks).filter(
+          (one): one is [string, string] => typeof one[1] === "string",
+        ),
+      ),
+    },
+  };
+}
+
+/** What an object holds, and nothing for anything that is not one. */
+function entriesOf(value: unknown): readonly [string, unknown][] {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.entries(value)
+    : [];
 }

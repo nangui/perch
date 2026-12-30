@@ -333,6 +333,38 @@ describe("editing a child", () => {
   });
 });
 
+describe("a child that moved while its form was open", () => {
+  const at = "/admin/api/posts/1/relations/comments";
+  const patch = async (body: unknown): Promise<Record<string, unknown>> => {
+    const response = await fetch(`${url}${at}/10`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(200);
+    return (await response.json()) as Record<string, unknown>;
+  };
+
+  it("refuses the save once, then writes what was typed", async () => {
+    const { body: form } = await write(`${at}/form`, { childId: "10" });
+    comments[0] = { ...comments[0], body: "Theirs" };
+
+    const state = { body: "Mine" };
+    const refused = await patch({ state, opened: form["opened"] });
+    expect(refused["moved"]).toEqual(["body"]);
+    expect(comments[0]).toMatchObject({ body: "Theirs" });
+
+    const { opened } = refused["payload"] as { opened: unknown };
+    const written = await patch({ state, opened });
+    expect(written).not.toHaveProperty("errors");
+    expect(comments[0]).toMatchObject({ body: "Mine" });
+
+    // And the marks that came back with it are good for one more.
+    await patch({ state: { body: "Mine, again" }, opened: written["opened"] });
+    expect(comments[0]).toMatchObject({ body: "Mine, again" });
+  });
+});
+
 describe("who may write one", () => {
   it("is refused when the parent may not be seen", async () => {
     // Seeing the parent is what reaching a manager costs. What may then be

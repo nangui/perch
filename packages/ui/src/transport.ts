@@ -30,7 +30,7 @@ export interface StateResponse {
 
 export interface SaveRequest {
   readonly state: Readonly<Record<string, unknown>>;
-  /** What the first payload said the form opened on, given back untouched. */
+  /** What the server last said the form is open on, given back untouched. */
   readonly opened?: SchemaPayload["opened"];
 }
 
@@ -39,6 +39,10 @@ export interface SaveResponse {
   readonly errors?: FieldErrors;
   /** The tree the errors belong to, so they land on the right fields. */
   readonly payload?: SchemaPayload;
+  /** Paths somebody else changed meanwhile, whose value is the payload's. */
+  readonly moved?: readonly string[];
+  /** What the form is open on now that it was written. */
+  readonly opened?: SchemaPayload["opened"];
   readonly record?: unknown;
   /** Where the server says to go now. It owns the routes; the client does not. */
   readonly redirect?: string;
@@ -127,7 +131,7 @@ export class TransportClient {
   #disposed = false;
 
   /** Held apart from the payload, which every answer replaces. */
-  readonly #opened: SchemaPayload["opened"];
+  #opened: SchemaPayload["opened"];
   readonly #send: TransportOptions["send"];
   readonly #save: TransportOptions["save"];
   readonly #onSaved: TransportOptions["onSaved"];
@@ -218,7 +222,10 @@ export class TransportClient {
           ) {
             // Nothing was written, so the edits stay exactly where they are.
             // Only the tree is replaced, which is what carries the errors.
-            if (response.payload !== undefined) this.#canonical = response.payload;
+            if (response.payload !== undefined) {
+              this.#canonical = response.payload;
+              if (response.moved !== undefined) this.#move(response, sent);
+            }
             // The server judged exactly what was on screen, so every error it
             // reports is about a value the user can still see.
             this.#markSeen(new Map(this.#draft));
@@ -233,6 +240,7 @@ export class TransportClient {
             errors: {},
           };
           for (const path of sent.keys()) this.#draft.delete(path);
+          if (response.opened !== undefined) this.#opened = response.opened;
           this.#saved = true;
           this.#onSaved?.(response);
         });
@@ -243,6 +251,22 @@ export class TransportClient {
         });
       },
     );
+  }
+
+  /**
+   * The record moved while the form was open, and the payload holds what each
+   * of those fields shows from now on: the new value, or the one typed over it.
+   *
+   * An edit the server judged gives way to it, and one made since does not.
+   */
+  #move(response: SaveResponse, sent: ReadonlyMap<string, unknown>): void {
+    // A round trip that left before this answers with the values from before,
+    // and the next save would give them back under marks that say otherwise.
+    this.#abandon();
+    if (response.payload?.opened !== undefined) this.#opened = response.payload.opened;
+    for (const path of response.moved ?? []) {
+      if (this.#draft.get(path) === sent.get(path)) this.#draft.delete(path);
+    }
   }
 
   #finish(apply: () => void): void {
@@ -397,16 +421,20 @@ export class TransportClient {
     // only when the network was slow enough. Abandoned rather than raced.
     // What it was carrying stays in the draft zone, unconfirmed, which is what
     // it was before it was sent.
-    if (this.#inFlight !== null) {
-      this.#abandoned.add(this.#inFlight.sequence);
-      this.#inFlight = null;
-      this.#cancelTimeout?.();
-      this.#cancelTimeout = null;
-    }
+    this.#abandon();
 
     this.#failure = undefined;
     this.#canonical = payload;
     this.#emit();
+  }
+
+  /** Stops waiting for the request in flight, whose answer is now out of date. */
+  #abandon(): void {
+    if (this.#inFlight === null) return;
+    this.#abandoned.add(this.#inFlight.sequence);
+    this.#inFlight = null;
+    this.#cancelTimeout?.();
+    this.#cancelTimeout = null;
   }
 
   #reconcile(response: StateResponse, sent: ReadonlyMap<string, unknown>): void {

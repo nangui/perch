@@ -26,7 +26,7 @@ import type { RawQuery } from "./records-query.js";
 import type { RecordsResponse } from "./records.js";
 import { listRecords } from "./records.js";
 import { listChildren } from "./relation-records.js";
-import type { SaveResponse } from "./panel-save.controller.js";
+import type { SaveResponse } from "./save-response.js";
 import type { JoinResponse } from "./relation-join.js";
 import { attachChildren, detachChildren } from "./relation-join.js";
 import { childForm, saveChild } from "./relation-save.js";

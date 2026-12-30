@@ -108,7 +108,7 @@ describe("which rows go", () => {
     operation: "edit",
     admitted: true,
     record: RECORD,
-    opened: { posts: ["1", "2"] },
+    opened: { rows: { posts: ["1", "2"] }, marks: {} },
   };
 
   it("deletes the one the list stopped naming, and no other", async () => {
@@ -162,7 +162,7 @@ describe("the rows a form was opened on", () => {
   it("are said once, for every repeater a reader can see", async () => {
     const { opened } = serialise(await resolveSchema(nested, record, opening));
 
-    expect(opened).toEqual({ posts: ["1"], "posts.1.notes": ["5"] });
+    expect(opened?.rows).toEqual({ posts: ["1"], "posts.1.notes": ["5"] });
   });
 
   it("are not said on a round trip, whose list is the reader's", async () => {
@@ -175,10 +175,16 @@ describe("the rows a form was opened on", () => {
 
   it("are not said where there is no repeater, or no record", async () => {
     const flat = Schema.make([TextInput.make("title")]);
-
-    expect(serialise(await resolveSchema(flat, record, opening))).not.toHaveProperty(
-      "opened",
+    const { opened } = await resolveSchema(
+      flat,
+      { ...record, title: "a" },
+      {
+        ...opening,
+        record: { ...record, title: "a" },
+      },
     );
+
+    expect(opened?.rows).toEqual({});
     expect(
       serialise(await resolveSchema(nested, {}, { operation: "create" })),
     ).not.toHaveProperty("opened");
@@ -186,11 +192,11 @@ describe("the rows a form was opened on", () => {
 });
 
 describe("a record that moved while the form was open", () => {
-  const sent = (opened?: Record<string, string[]>): ResolveOptions => ({
+  const sent = (rows?: Record<string, string[]>): ResolveOptions => ({
     operation: "edit",
     admitted: true,
     record: RECORD,
-    ...(opened === undefined ? {} : { opened }),
+    ...(rows === undefined ? {} : { opened: { rows, marks: {} } }),
   });
 
   it("keeps a row the reader was never shown", async () => {

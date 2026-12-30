@@ -21,8 +21,8 @@ so there was nothing to do, and a section saying so would be a section about not
 
 ## 0.5 to 0.6
 
-Three things, about passwords, the rows of a repeater and unique fields. The compiler sees
-none of them.
+Four things, about passwords, the rows of a repeater, two people on one record and unique
+fields. The compiler sees none of them.
 
 ### A password field no longer opens on the stored value
 
@@ -54,13 +54,29 @@ beside `state`, and gives them back with the save. A row goes only if it is in t
 the list no longer names it. The panel does this by itself.
 
 - **A script that calls the save route** has to send `opened` to delete a row, as in
-  `{ "state": { "lines": ["1"] }, "opened": { "lines": ["1", "2"] } }`. Without it, rows are
-  added and edited and none is removed.
+  `{ "state": { "lines": ["1"] }, "opened": { "rows": { "lines": ["1", "2"] } } }`. Without
+  it, rows are added and edited and none is removed.
 - **A host that draws `PanelRelations` itself** gets the same value as the fourth argument
   of `saveChild`, and has to put it in the body.
 - **A save is refused where a row it names was deleted by somebody else.** It used to come
   back as a new row. The message is on the repeater, and removing the row lets the save
   through.
+
+### A save says when a value changed while its form was open
+
+Two people open a record, the first saves, and the second used to put every old value back
+without either being told. The page now carries a short digest of each value it was given,
+in `opened.marks`. Where the record no longer matches one, the save is refused once: a field
+the reader left alone shows the new value, one they typed in keeps what they typed, and each
+says so. Saving again goes through. The panel does this by itself.
+
+- **A script that calls the save route** and sends no `marks` is written as before.
+- **A host that draws `PanelRelations` itself** returns the whole answer of the save from
+  `saveChild`, `moved` included.
+- **`mutateFormDataBeforeFill` runs on a save too**, to know what the form would show. A
+  field it changes the value of is not compared, so nothing is said when that one moves.
+- **Two saves at the same instant** can still overwrite each other, and a cell written from
+  the table still replaces what is there.
 
 ### `.unique()` is checked
 

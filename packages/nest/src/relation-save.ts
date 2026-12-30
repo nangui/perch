@@ -12,12 +12,12 @@
  */
 import { NotFoundException } from "@nestjs/common";
 import type { DataAdapter, Row, SchemaPayload, WriteTree } from "@perchjs/core";
-import { dehydrate, resolveSchema, serialise } from "@perchjs/core";
-import { admit } from "./admission.js";
+import { resolveSchema, serialise } from "@perchjs/core";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
-import { readOpened, readState } from "./form-body.js";
-import type { SaveResponse } from "./panel-save.controller.js";
+import { rowsFor } from "./form-plan.js";
+import { judgeSave } from "./judge-save.js";
+import type { SaveResponse } from "./save-response.js";
 import { withOptions } from "./relationship-options.js";
 import type { RelationScope } from "./relation-scope.js";
 import { childOf, reachManager } from "./relation-reach.js";
@@ -57,16 +57,12 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
       ? null
       : await childOf(data, scope, owner, request.childId, form);
   const record = found?.row ?? null;
-  const operation = record === null ? "create" : "edit";
 
-  const opened = readOpened(request.body);
-  const { tree } = await admit({
+  const judged = await judgeSave({
     schema: form,
-    state: readState(request.body),
-    operation,
+    body: request.body,
     user: request.user,
     record,
-    ...opened,
     // Both read against the child's model, which is whose columns this form
     // declares. The parent's would offer a dropdown of the wrong table.
     ...withOptions(data, scope.model),
@@ -75,21 +71,13 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   });
 
   // Before the write, not after: a form with errors touches nothing.
-  if (Object.keys(tree.errors).length > 0) {
-    return { errors: tree.errors, payload: serialise(tree) };
-  }
+  if ("refused" in judged) return judged.refused;
 
-  const written = dehydrate(tree, {
-    operation,
-    user: request.user,
-    ...opened,
-    ...(record === null ? {} : { record }),
-  });
   // Files first, the row last: a failure between them leaves a file nobody
   // points at rather than a row pointing at nothing.
   const { write, committed } = await commitUploads(
     form,
-    written,
+    judged.write,
     record,
     request.disks,
   );
@@ -116,6 +104,11 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   // it, a write that worked and a write that did nothing look the same.
   return {
     record: projectOne(saved, new Set([primaryKey])),
+    ...(found === null
+      ? {}
+      : await judged.reopen(() =>
+          data.findOne(scope.model, found.key, rowsFor(data.ir(), scope.model, form)),
+        )),
     notification: {
       title: `${manager.state.label ?? manager.state.relation} ${
         found === null ? "added" : "saved"

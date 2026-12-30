@@ -383,11 +383,11 @@ describe("what a repeater writes", () => {
   const written = async (
     state: Record<string, unknown>,
     record?: Record<string, unknown>,
-    opened: Record<string, string[]> = {},
+    rows: Record<string, string[]> = {},
   ) => {
     const options = {
       operation: "edit" as const,
-      opened,
+      opened: { rows, marks: {} },
       ...(record === undefined ? {} : { record }),
     };
     const tree = await resolveSchema(Schema.make([made()]), state, options);

@@ -30,6 +30,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type {
   DataAdapter,
   Ir,
+  OpenedOn,
   Row,
   Schema as SchemaTree,
   Table as TableTree,
@@ -197,6 +198,38 @@ class InviteResource {
 
 PanelResource({ model: "Author", slug: "invites" })(InviteResource);
 
+/** What two people have open at once: a row, the same row under its parent. */
+class PieceResource {
+  form(): SchemaTree {
+    return Schema.make([TextInput.make("title").required(), TextInput.make("body")]);
+  }
+  table(): Table {
+    return Table.make().columns([TextInputColumn.make("title")]);
+  }
+}
+
+PanelResource({ model: "Post", slug: "pieces" })(PieceResource);
+
+class DeskResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name"),
+      Repeater.make("posts").schema([TextInput.make("title")]),
+    ]);
+  }
+  relations(): readonly RelationManager[] {
+    return [
+      RelationManager.make("posts")
+        .table((table) => table.columns([TextColumn.make("title")]))
+        .form((schema) =>
+          schema.schema([TextInput.make("title"), TextInput.make("body")]),
+        ),
+    ];
+  }
+}
+
+PanelResource({ model: "Author", slug: "desks" })(DeskResource);
+
 function assets(): {
   directory: string;
   entries: Record<string, string>;
@@ -241,6 +274,8 @@ beforeAll(async () => {
           EditorResource,
           NationResource,
           InviteResource,
+          PieceResource,
+          DeskResource,
         ],
         dataAdapter: AppAdapter,
         assets: assets(),
@@ -401,7 +436,7 @@ withDatabase("a repeater, edited over the real adapter", () => {
 
   type Page = {
     readonly state: Record<string, unknown>;
-    readonly opened?: Record<string, string[]>;
+    readonly opened?: OpenedOn;
   };
 
   /** What the Edit page opens on, which is what a browser sends back. */
@@ -727,3 +762,182 @@ interface Answer {
   readonly status: number;
   readonly errors?: Record<string, string>;
 }
+
+const DESK = "desk.panel@example.com";
+const TAKES = "This changed while the form was open, and shows its new value now. ";
+const KEEPS = "This changed while the form was open. What you typed is still here, ";
+
+withDatabase("two people editing one record", () => {
+  interface Page {
+    readonly state: Record<string, unknown>;
+    readonly opened?: OpenedOn;
+  }
+  interface Answer {
+    readonly errors?: Record<string, string>;
+    readonly payload?: Page;
+    readonly opened?: OpenedOn;
+  }
+  let author: string;
+  let post: string;
+
+  const sweep = async (): Promise<void> => {
+    const { rows } = await adapter.findMany({
+      model: "Author",
+      clauses: [{ path: "email", operator: "equals", value: DESK }],
+    });
+    await adapter.forceDelete(
+      "Author",
+      rows.map((row) => Number(row["id"])),
+    );
+  };
+
+  async function send<T = Answer>(
+    path: string,
+    body: unknown,
+    method = "PATCH",
+  ): Promise<T> {
+    const answer = await fetch(`${url}/admin/api/${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(answer.status).toBe(200);
+    return (await answer.json()) as T;
+  }
+
+  async function open(path: string): Promise<Page> {
+    const html = await (await fetch(`${url}/admin/${path}/edit`)).text();
+    const held = /data-payload="([^"]*)"/.exec(html)?.[1] ?? "{}";
+    return JSON.parse(
+      held
+        .replaceAll("&quot;", '"')
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&"),
+    ) as Page;
+  }
+
+  const save = (page: Page, change: Record<string, unknown>): Promise<Answer> =>
+    send(`pieces/${post}`, {
+      state: { ...page.state, ...change },
+      opened: page.opened,
+    });
+
+  const stored = async (): Promise<Row> => {
+    const row = await adapter.findOne("Post", Number(post));
+    return { title: row?.["title"], body: row?.["body"] };
+  };
+
+  beforeEach(async () => {
+    await sweep();
+    const made = await adapter.create("Author", {
+      set: { email: DESK, name: "Joan" },
+      relations: { posts: { create: [{ set: { title: "Title", body: "Body" } }] } },
+    });
+    author = String(made["id"]);
+    const { rows } = await adapter.findMany({
+      model: "Post",
+      clauses: [{ path: "authorId", operator: "equals", value: Number(author) }],
+    });
+    post = String(rows[0]?.["id"]);
+  });
+  afterAll(async () => {
+    if (DATABASE_URL !== undefined) await sweep();
+  });
+
+  it("keeps the field the first one changed, and the second save writes both", async () => {
+    const [a, b] = [await open(`pieces/${post}`), await open(`pieces/${post}`)];
+    await save(a, { title: "By A" });
+
+    const refused = await save(b, { body: "By B" });
+
+    expect(refused.errors?.["title"]).toContain(TAKES);
+    expect(refused.payload?.state).toEqual({ title: "By A", body: "By B" });
+    expect(await stored()).toEqual({ title: "By A", body: "Body" });
+
+    const again = await save(refused.payload as Page, {});
+    expect(again.errors).toBeUndefined();
+    expect(await stored()).toEqual({ title: "By A", body: "By B" });
+  });
+
+  it("asks once before replacing what the first one wrote", async () => {
+    const [a, b] = [await open(`pieces/${post}`), await open(`pieces/${post}`)];
+    await save(a, { title: "By A" });
+
+    const refused = await save(b, { title: "By B" });
+
+    expect(refused.errors?.["title"]).toContain(KEEPS);
+    expect(refused.payload?.state["title"]).toBe("By B");
+    expect((await stored())["title"]).toBe("By A");
+
+    await save(refused.payload as Page, {});
+    expect((await stored())["title"]).toBe("By B");
+  });
+
+  it("keeps a cell written while the form was open", async () => {
+    const page = await open(`pieces/${post}`);
+    await send(`pieces/${post}/cell`, { path: "title", value: "By cell" });
+
+    await save(page, { body: "By B" });
+
+    expect(await stored()).toEqual({ title: "By cell", body: "Body" });
+  });
+
+  it("follows the same rule in a relation manager's form", async () => {
+    const child = `desks/${author}/relations/posts`;
+    const page = await send<Page>(`${child}/form`, { childId: post }, "POST");
+    await send(`pieces/${post}/cell`, { path: "title", value: "By A" });
+
+    const state = { ...page.state, body: "By B" };
+    const refused = await send(`${child}/${post}`, { state, opened: page.opened });
+
+    expect(refused.errors?.["title"]).toContain(TAKES);
+    expect((await stored())["title"]).toBe("By A");
+
+    const { state: shown, opened } = refused.payload as Page;
+    await send(`${child}/${post}`, { state: shown, opened });
+    expect(await stored()).toEqual({ title: "By A", body: "By B" });
+  });
+
+  it("follows it in a repeater's row, saved for the parent's name", async () => {
+    const page = await open(`desks/${author}`);
+    await send(`pieces/${post}/cell`, { path: "title", value: "By A" });
+
+    const refused = await send(`desks/${author}`, {
+      state: { ...page.state, name: "Joan B" },
+      opened: page.opened,
+    });
+
+    expect(Object.keys(refused.errors ?? {})).toEqual([`posts.${post}.title`]);
+    expect((await stored())["title"]).toBe("By A");
+  });
+
+  it("lets one person save the same page twice", async () => {
+    const page = await open(`pieces/${post}`);
+    const once = await save(page, { title: "Once" });
+
+    const twice = await save({ ...page, ...once }, { title: "Twice" });
+
+    expect(twice.errors).toBeUndefined();
+    expect((await stored())["title"]).toBe("Twice");
+  });
+
+  it("says so beside what else is wrong, and does not lose either", async () => {
+    const page = await open(`pieces/${post}`);
+    await send(`pieces/${post}/cell`, { path: "title", value: "By cell" });
+
+    const refused = await save(page, { title: "" });
+    expect(refused.errors?.["title"]).toContain(KEEPS);
+
+    const again = await save(refused.payload as Page, {});
+    expect(again.errors?.["title"]).toBeDefined();
+    expect(again.errors?.["title"]).not.toContain(KEEPS);
+    expect((await stored())["title"]).toBe("By cell");
+  });
+
+  it("writes for a script that says nothing about what it read", async () => {
+    await send(`pieces/${post}`, { state: { title: "Script" } });
+
+    expect(await stored()).toEqual({ title: "Script", body: "Body" });
+  });
+});
