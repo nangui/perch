@@ -49,6 +49,7 @@ The structural decisions, with their context, the options set aside and **the ru
 | [0041](adr/0041-what-the-stylesheet-migration-cost.md) | What the stylesheet migration cost and found, and the procedure it retires |
 | [0042](adr/0042-the-pointer-target-floor-has-two-forms.md) | A pointer target conforms by its size or by its spacing, and the panel uses both |
 | [0043](adr/0043-what-a-notification-carries.md) | A notification is a title, a body and a tone, and the renderer decides how long it stays |
+| [0044](adr/0044-what-a-password-field-holds.md) | A password field holds what was typed and never what is stored |
 
 ## Perch — a UI framework for NestJS
 
