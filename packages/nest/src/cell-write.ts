@@ -23,6 +23,7 @@ import { recordId } from "./record-id.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import type { PanelDisks } from "./storage.token.js";
 import { withOptions } from "./relationship-options.js";
+import { withUniqueness } from "./unique-values.js";
 
 export interface CellWriteResponse {
   /** What the cell holds now, which after a refusal is what it held before. */
@@ -83,6 +84,7 @@ export async function writeCell(request: CellWrite): Promise<CellWriteResponse> 
     user,
     record,
     ...withOptions(data, model),
+    ...withUniqueness(data, model),
     ...fileUrls(request.disks),
   });
 

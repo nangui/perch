@@ -24,6 +24,7 @@ import { FileUpload } from "./fields/file-upload.js";
 import { Placeholder } from "./fields/placeholder.js";
 import { Repeater } from "./fields/repeater.js";
 import { Select } from "./fields/select.js";
+import { TextInput } from "./fields/text-input.js";
 import type { Option, OptionsInput } from "./option.js";
 import { readPath } from "./path.js";
 import { normaliseOptions } from "./option.js";
@@ -64,6 +65,26 @@ export interface OptionsRequest {
   readonly term?: string;
 }
 
+/**
+ * One column, and every value a form would write to it.
+ *
+ * Together rather than one at a time: a repeater puts the same field in every
+ * row, and a question each would be a query each.
+ */
+export interface UniqueRequest {
+  /** From the form's own model to the column's: a repeater's relation per step. */
+  readonly relations: readonly string[];
+  readonly field: string;
+  readonly values: readonly UniqueValue[];
+}
+
+export interface UniqueValue {
+  /** What the column would hold, transforms included. */
+  readonly value: unknown;
+  /** The row this value is already on, which is not counted against it. */
+  readonly record?: Row;
+}
+
 export interface ResolveOptions {
   readonly operation: Operation;
   readonly user?: unknown;
@@ -102,6 +123,13 @@ export interface ResolveOptions {
    * which is a dropdown a reader cannot choose from.
    */
   readonly loadOptions?: (request: OptionsRequest) => Promise<readonly Option[]>;
+  /**
+   * Which of these values another row already holds, in the order given.
+   *
+   * What `.unique()` needs, and core cannot query. Supplied where a form is
+   * about to be written and nowhere else, so without it the check is not made.
+   */
+  readonly findTaken?: (request: UniqueRequest) => Promise<readonly boolean[]>;
   /**
    * Where a stored file can be fetched.
    *
@@ -382,8 +410,10 @@ export async function resolveSchema(
   );
 
   // VALIDATE — visible fields only.
+  const invalid = await validate(nodes, finalState, options, held);
   const errors = {
-    ...(await validate(nodes, finalState, options, held)),
+    ...invalid,
+    ...(await taken(resolved, finalState, options, invalid)),
     ...vanished(root, nodes, finalState, options),
   };
   const opened = openedRows(nodes, finalState, options);
@@ -441,9 +471,8 @@ function branch(
     }
 
     if (field instanceof Repeater) {
-      const written = rowsOf(field, node, result, options, record);
-      if (written !== undefined)
-        relations[field.state.relationship ?? field.name] = written;
+      const rows = rowsOf(field, node, result, options, record);
+      if (rows !== undefined) relations[field.state.relationship ?? field.name] = rows;
       continue;
     }
 
@@ -457,11 +486,7 @@ function branch(
       continue;
     }
 
-    let value = field.toStorage(result.state[node.path]);
-    const transform = field.state.dehydrateStateUsing;
-    if (transform !== undefined) {
-      value = transform(value, context(result.state, options, new Set()));
-    }
+    const value = written(field, result.state[node.path], result.state, options);
     if (!isDehydrated(field, flagsOf(node), value)) continue;
     // A field the form never carried a value for is absent from the write, not
     // present and empty. `null` is how a column is cleared; `undefined` would
@@ -1297,6 +1322,127 @@ async function validate(
     }
   }
   return errors;
+}
+
+/**
+ * The unique fields whose value somebody else has.
+ *
+ * After every other rule and only where they passed: a value that is refused
+ * already is not worth a query. Asked about what would be written, since a
+ * transform that lowers an address decides which addresses are the same.
+ */
+async function taken(
+  root: ResolvedNode,
+  state: FormState,
+  options: ResolveOptions,
+  invalid: FieldErrors,
+): Promise<FieldErrors> {
+  if (options.findTaken === undefined) return {};
+
+  const columns = new Map<string, UniqueColumn>();
+  gatherUnique([root], state, options, invalid, { relations: [] }, columns);
+
+  const errors: Record<string, string> = {};
+  for (const { relations, field, held } of columns.values()) {
+    const answers = await options.findTaken({
+      relations,
+      field,
+      values: held.map(({ value, record }) => ({
+        value,
+        ...(record === undefined ? {} : { record }),
+      })),
+    });
+    // Two rows of one form can hold the same value, and no table knows yet.
+    const seen = new Set<unknown>();
+    for (const [at, { path, value, said }] of held.entries()) {
+      if (answers[at] === true || seen.has(value)) {
+        errors[path] = said ?? "This value is already taken.";
+      }
+      seen.add(value);
+    }
+  }
+  return errors;
+}
+
+interface UniqueColumn {
+  readonly relations: readonly string[];
+  readonly field: string;
+  readonly held: (UniqueValue & {
+    readonly path: string;
+    readonly said: string | undefined;
+  })[];
+}
+
+/** Walked the way the write is, so each value meets the row it belongs to. */
+function gatherUnique(
+  nodes: readonly ResolvedNode[],
+  state: FormState,
+  options: ResolveOptions,
+  invalid: FieldErrors,
+  at: { readonly relations: readonly string[]; readonly record?: Row | undefined },
+  into: Map<string, UniqueColumn>,
+): void {
+  const record = at.relations.length === 0 ? options.record : at.record;
+  for (const node of nodes) {
+    const field = node.component;
+    if (field instanceof Repeater) {
+      if (!isDehydrated(field, flagsOf(node), state[node.path])) continue;
+      const rows = loadedRows(record, field);
+      const relations = [...at.relations, field.state.relationship ?? field.name];
+      for (const child of node.children) {
+        const key = rowKeyOf(node, child);
+        const row = key === undefined ? undefined : rows.get(key);
+        gatherUnique(
+          [child],
+          state,
+          options,
+          invalid,
+          { relations, record: row },
+          into,
+        );
+      }
+      continue;
+    }
+    if (!(field instanceof Field)) {
+      gatherUnique(node.children, state, options, invalid, at, into);
+      continue;
+    }
+    if (!(field instanceof TextInput) || field.state.unique === undefined) continue;
+    if (node.path in invalid) continue;
+
+    const value = written(field, state[node.path], state, options);
+    // Null is the absence of a value, and any number of rows may have none.
+    if (value === undefined || value === null) continue;
+    if (!isDehydrated(field, flagsOf(node), value)) continue;
+
+    const id = [...at.relations, field.name].join(".");
+    const column = into.get(id) ?? {
+      relations: at.relations,
+      field: field.name,
+      held: [],
+    };
+    into.set(id, column);
+    column.held.push({
+      path: node.path,
+      value,
+      said: field.state.validationMessages?.unique,
+      ...(field.state.unique.ignoreRecord && record !== undefined ? { record } : {}),
+    });
+  }
+}
+
+/** The value a column would be given, from the one a form holds. */
+function written(
+  field: Field,
+  held: unknown,
+  state: FormState,
+  options: ResolveOptions,
+): unknown {
+  const value = field.toStorage(held);
+  const transform = field.state.dehydrateStateUsing;
+  return transform === undefined
+    ? value
+    : transform(value, context(state, options, new Set()));
 }
 
 function context(

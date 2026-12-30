@@ -40,7 +40,8 @@ export type RuleKind =
   | "minDate"
   | "maxDate"
   | "minItems"
-  | "maxItems";
+  | "maxItems"
+  | "unique";
 
 /**
  * A check, and what it is checking, where the framework wrote it.

@@ -49,6 +49,7 @@ import { optionLoader, optionTarget, withOptions } from "./relationship-options.
 import { ResourceRegistry } from "./resource-registry.js";
 import type { UserResolver } from "./user-resolver.js";
 import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { withUniqueness } from "./unique-values.js";
 
 const OPERATIONS = new Set<Operation>(["create", "edit", "view"]);
 
@@ -210,6 +211,7 @@ export class PanelOptionsController {
       user,
       record: null,
       ...withOptions(data, target.model),
+      ...withUniqueness(data, target.model),
       ...fileUrls(this.#disks),
     });
 

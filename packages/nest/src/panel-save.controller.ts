@@ -56,6 +56,7 @@ import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import type { UserResolver } from "./user-resolver.js";
 import { PANEL_USER_RESOLVER } from "./user-resolver.js";
+import { withUniqueness } from "./unique-values.js";
 
 export interface SaveResponse {
   /** Absent when the write happened. */
@@ -303,6 +304,7 @@ export class PanelSaveController {
       record,
       ...opened,
       ...withOptions(this.#data, resource.metadata.model),
+      ...withUniqueness(this.#data, resource.metadata.model),
       ...fileUrls(this.#disks),
     });
 

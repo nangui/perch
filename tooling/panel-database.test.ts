@@ -42,7 +42,9 @@ import {
   Table,
   TextColumn,
   TextFilter,
+  Select,
   TextInput,
+  TextInputColumn,
 } from "@perchjs/core";
 import { PrismaDataAdapter } from "@perchjs/prisma";
 import { PanelModule, PanelResource, RelationManager } from "@perchjs/nest";
@@ -153,6 +155,48 @@ class EditorResource {
 
 PanelResource({ model: "Author", slug: "editors" })(EditorResource);
 
+/** Unique at both depths, over a model that marks its rows rather than destroying them. */
+class NationResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name").required().unique(),
+      Repeater.make("authors").schema([
+        TextInput.make("name"),
+        TextInput.make("email").unique(),
+      ]),
+    ]);
+  }
+  relations(): readonly RelationManager[] {
+    return [
+      RelationManager.make("authors")
+        .table((table) => table.columns([TextColumn.make("email")]))
+        .form((schema) =>
+          schema.schema([TextInput.make("name"), TextInput.make("email").unique()]),
+        ),
+    ];
+  }
+}
+
+PanelResource({ model: "Country", slug: "nations" })(NationResource);
+
+/** Unique on the row of a manager's form, and on a cell written in a table. */
+class InviteResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name"),
+      TextInput.make("email").unique(),
+      Select.make("countryId")
+        .relationship("country", "name")
+        .createOptionForm(Schema.make([TextInput.make("name").unique()])),
+    ]);
+  }
+  table(): Table {
+    return Table.make().columns([TextInputColumn.make("email")]);
+  }
+}
+
+PanelResource({ model: "Author", slug: "invites" })(InviteResource);
+
 function assets(): {
   directory: string;
   entries: Record<string, string>;
@@ -191,7 +235,13 @@ beforeAll(async () => {
     imports: [
       PanelModule.forRoot({
         path: "/admin",
-        resources: [AuthorResource, WriterResource, EditorResource],
+        resources: [
+          AuthorResource,
+          WriterResource,
+          EditorResource,
+          NationResource,
+          InviteResource,
+        ],
         dataAdapter: AppAdapter,
         assets: assets(),
       }),
@@ -554,3 +604,126 @@ withDatabase("a repeater, edited over the real adapter", () => {
     expect(await left()).toBe(0);
   });
 });
+
+/** Everything this block writes, so that a second run finds none of it. */
+const TAKEN = "taken.panel@example.com";
+const FREE = "free.panel@example.com";
+const NATIONS = ["Panel Unique A", "Panel Unique B"];
+
+withDatabase("a unique field over the real adapter", () => {
+  let holder: Row;
+  let nation: Row;
+
+  const sweep = async (): Promise<void> => {
+    for (const [model, path, values] of [
+      ["Author", "email", [TAKEN, FREE]],
+      ["Country", "name", NATIONS],
+    ] as const) {
+      const { rows } = await adapter.findMany({
+        model,
+        clauses: [{ path, operator: "in", value: values }],
+        deleted: "with",
+      });
+      await adapter.forceDelete(
+        model,
+        rows.map((row) => row["id"] as never),
+      );
+    }
+  };
+
+  const send = async (path: string, method: string, body: unknown): Promise<Answer> => {
+    const answer = await fetch(`${url}/admin/api/${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: answer.status, ...((await answer.json()) as object) };
+  };
+
+  beforeEach(async () => {
+    await sweep();
+    holder = await adapter.create("Author", { set: { email: TAKEN, name: "Holder" } });
+    nation = await adapter.create("Country", { set: { name: NATIONS[0] } });
+  });
+  afterAll(sweep);
+
+  it("answers on the field rather than failing the write", async () => {
+    const refused = await send("invites", "POST", {
+      state: { name: "Other", email: TAKEN },
+    });
+
+    expect(refused.errors).toEqual({ email: "This value is already taken." });
+  });
+
+  it("lets a record keep its own value", async () => {
+    const saved = await send(`invites/${String(holder["id"])}`, "PATCH", {
+      state: { name: "Renamed", email: TAKEN },
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.errors).toBeUndefined();
+  });
+
+  it("counts a row that is only marked as deleted, because the column does", async () => {
+    await adapter.delete("Country", [nation["id"] as never]);
+
+    const refused = await send("nations", "POST", {
+      state: { name: NATIONS[0], authors: [] },
+    });
+
+    expect(refused.errors).toEqual({ name: "This value is already taken." });
+  });
+
+  it("reaches the rows of a repeater, in the model they are written to", async () => {
+    const refused = await send(`nations/${String(nation["id"])}`, "PATCH", {
+      state: {
+        name: NATIONS[0],
+        authors: ["a", "b"],
+        "authors.a.name": "One",
+        "authors.a.email": FREE,
+        "authors.b.name": "Two",
+        "authors.b.email": TAKEN,
+      },
+    });
+
+    expect(refused.errors).toEqual({
+      "authors.b.email": "This value is already taken.",
+    });
+  });
+
+  it("holds on a cell written from the table", async () => {
+    const other = await adapter.create("Author", {
+      set: { email: FREE, name: "Other" },
+    });
+
+    const refused = await send(`invites/${String(other["id"])}/cell`, "PATCH", {
+      path: "email",
+      value: TAKEN,
+    });
+
+    expect(refused.status).toBe(200);
+    expect(JSON.stringify(refused)).toContain("This value is already taken.");
+  });
+
+  it("holds in a relation manager's form, and in the dialog creating an option", async () => {
+    const child = await send(
+      `nations/${String(nation["id"])}/relations/authors`,
+      "POST",
+      { state: { name: "Child", email: TAKEN } },
+    );
+    const option = await send("invites/options/create", "POST", {
+      path: "countryId",
+      operation: "create",
+      state: {},
+      data: { name: NATIONS[0] },
+    });
+
+    expect(child.errors).toEqual({ email: "This value is already taken." });
+    expect(option.errors).toEqual({ name: "This value is already taken." });
+  });
+});
+
+interface Answer {
+  readonly status: number;
+  readonly errors?: Record<string, string>;
+}

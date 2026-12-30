@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Test } from "@nestjs/testing";
-import { Schema, TextInput } from "@perchjs/core";
+import { Action, Schema, Table, TextColumn, TextInput } from "@perchjs/core";
 import { describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
@@ -34,11 +34,17 @@ function assets(): PanelAssets {
   };
 }
 
-async function boot(pages: readonly ResourcePageClass[]): Promise<void> {
+async function boot(
+  pages: readonly ResourcePageClass[],
+  table: Table = Table.make(),
+): Promise<void> {
   @PanelResource({ model: "Post", slug: "posts", pages })
   class PostResource {
     form(): Schema {
       return Schema.make([TextInput.make("title")]);
+    }
+    table(): Table {
+      return table.columns([TextColumn.make("title")]);
     }
   }
 
@@ -152,5 +158,42 @@ describe("what the boot reads of a page", () => {
     }
 
     await expect(boot([Marked])).rejects.toThrow(/has no drawing for/);
+  });
+});
+
+describe("a form whose submit is the author's", () => {
+  it("cannot ask for a unique value, on a page under a record", async () => {
+    @PanelResourcePage({ path: "invite" })
+    class Invite {
+      schema(): Schema {
+        return Schema.make([TextInput.make("email").unique()]);
+      }
+    }
+
+    await expect(boot([Invite])).rejects.toThrow(
+      /`invite: email` declares `\.unique\(\)`/,
+    );
+  });
+
+  it("cannot either, in the modal of an action", async () => {
+    class InviteAction extends Action {
+      override get type(): string {
+        return "InviteAction";
+      }
+      protected override with(state: ConstructorParameters<typeof Action>[0]): this {
+        return new InviteAction(state) as this;
+      }
+    }
+
+    await expect(
+      boot(
+        [],
+        Table.make().actions([
+          new InviteAction({})
+            .form(Schema.make([TextInput.make("email").unique()]))
+            .action(() => undefined),
+        ]),
+      ),
+    ).rejects.toThrow(/`InviteAction: email` declares `\.unique\(\)`/);
   });
 });

@@ -305,6 +305,8 @@ export type {
   OpenedRows,
   ResolveOptions,
   ResolveResult,
+  UniqueRequest,
+  UniqueValue,
 } from "./resolve.js";
 export type { DehydratedWrite } from "./resolve.js";
 export {

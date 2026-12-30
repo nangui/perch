@@ -108,6 +108,19 @@ describe("a page comes from the container", () => {
   });
 });
 
+describe("a page asking for a unique value", () => {
+  it("stops the boot, because a page has no table to ask", async () => {
+    @PanelPage({ path: "signup" })
+    class Signup {
+      schema(): Schema {
+        return Schema.make([TextInput.make("email").unique()]);
+      }
+    }
+
+    await expect(boot([Signup])).rejects.toThrow(/`email` declares `\.unique\(\)`/);
+  });
+});
+
 describe("two things at one address", () => {
   it("stops the boot where two pages claim it", async () => {
     @PanelPage({ path: "settings" })

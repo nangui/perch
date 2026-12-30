@@ -665,6 +665,10 @@ function inspectMessages(field: Field, into: Complaint[]): void {
     field.declaredRules.flatMap((rule) => (rule.kind === undefined ? [] : [rule.kind])),
   );
   if (field.state.required !== undefined) kinds.add("required");
+  // Asked of the database rather than of the value, so no rule carries it.
+  if (field instanceof TextInput && field.state.unique !== undefined) {
+    kinds.add("unique");
+  }
 
   for (const kind of Object.keys(said) as RuleKind[]) {
     if (kinds.has(kind)) continue;

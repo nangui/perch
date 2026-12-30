@@ -21,7 +21,8 @@ so there was nothing to do, and a section saying so would be a section about not
 
 ## 0.5 to 0.6
 
-Two things, about passwords and about the rows of a repeater. The compiler sees neither.
+Three things, about passwords, the rows of a repeater and unique fields. The compiler sees
+none of them.
 
 ### A password field no longer opens on the stored value
 
@@ -60,6 +61,17 @@ the list no longer names it. The panel does this by itself.
 - **A save is refused where a row it names was deleted by somebody else.** It used to come
   back as a new row. The message is on the repeater, and removing the row lets the save
   through.
+
+### `.unique()` is checked
+
+It was declared and never asked. A value another row holds is now refused when the form is
+saved, with a message on the field, where the write used to fail on the column's constraint.
+
+- **A `.unique()` over a column with no constraint** starts refusing values it let through.
+  Take it off if two rows may share one.
+- **A `.unique()` in the form of an action or of a page** stops the boot, since the panel
+  does not write those and nothing would ask. Check it with `.rule()`, or where the values
+  are used.
 
 ## 0.4 to 0.5
 

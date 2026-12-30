@@ -21,6 +21,7 @@ import type {
 } from "@perchjs/core";
 import { resolveSchema, sanitize } from "@perchjs/core";
 import type { OptionLoader } from "./relationship-options.js";
+import type { TakenFinder } from "./unique-values.js";
 
 /** Same bound as the resolution cycle, and the same posture past it. */
 const MAX_PASSES = 5;
@@ -62,6 +63,11 @@ export interface Admission {
    * time a form comes back with an error is worse than the error.
    */
   readonly loadOptions?: OptionLoader;
+  /**
+   * Answers `.unique()`. Only a form about to be written asks: a round trip
+   * while somebody types writes nothing.
+   */
+  readonly findTaken?: TakenFinder;
   /** Resolves a stored key to an address. Same reason as the loader above. */
   readonly fileUrl?: ResolveOptions["fileUrl"];
 }
@@ -85,6 +91,7 @@ export async function admit(request: Admission): Promise<Admitted> {
     ...(request.opened === undefined ? {} : { opened: request.opened }),
     ...(request.record === null ? {} : { record: request.record }),
     ...(request.loadOptions === undefined ? {} : { loadOptions: request.loadOptions }),
+    ...(request.findTaken === undefined ? {} : { findTaken: request.findTaken }),
     ...(request.fileUrl === undefined ? {} : { fileUrl: request.fileUrl }),
   };
 

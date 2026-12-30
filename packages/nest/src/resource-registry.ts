@@ -55,6 +55,7 @@ import { resourceMetadata } from "./resource.js";
 import type { ResourcePageClass } from "./resource.js";
 import { resourcePageMetadata } from "./resource-page.js";
 import type { PanelResourcePage } from "./resource-page.js";
+import { refuseUnique } from "./unique-values.js";
 
 export const PANEL_RESOURCE_TYPES = Symbol("PERCH_PANEL_RESOURCE_TYPES");
 
@@ -241,6 +242,10 @@ export class ResourceRegistry implements OnModuleInit {
         ...this.#unknownModel(metadata),
         ...this.#undrawableIcon(metadata),
         ...this.#brokenPages(metadata),
+        ...[
+          ...(table === undefined ? [] : [table]),
+          ...managers.map((manager) => manager.state.table),
+        ].flatMap((one) => uniqueInModals(one)),
         ...(table === undefined ? [] : auditTable(table)),
         ...this.#unknownDisks(form),
         ...this.#unknownColumnDisks(table),
@@ -1253,6 +1258,7 @@ export class ResourceRegistry implements OnModuleInit {
           ...one,
           field: `${page?.path ?? type.name}: ${one.field}`,
         })),
+        ...refuseUnique(instance.schema(), page?.path ?? type.name),
         ...refuseIcon(page?.icon, `the "${page?.path ?? type.name}" page`),
       ];
     });
@@ -1348,6 +1354,15 @@ function ownFields(nodes: readonly Component[]): readonly Field[] {
     if (node instanceof Field) return [node];
     return ownFields(node.children);
   });
+}
+
+/** An action's form is handed to its own `run`, so the panel writes none of it. */
+function uniqueInModals(table: Table): readonly { field: string; problem: string }[] {
+  return [...declaredActions(table).values()].flatMap((action) =>
+    action.state.form === undefined
+      ? []
+      : refuseUnique(action.state.form, action.state.name ?? action.type),
+  );
 }
 
 /** Every dialog form a form carries, at any depth, repeaters included. */

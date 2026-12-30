@@ -19,6 +19,7 @@ import type { PageMetadata, PanelPage } from "./custom-page.js";
 import { pageMetadata } from "./custom-page.js";
 import { PANEL_RESOURCE_TYPES } from "./resource-registry.js";
 import { resourceMetadata } from "./resource.js";
+import { refuseUnique } from "./unique-values.js";
 import { WidgetRegistry } from "./widget-registry.js";
 
 export const PANEL_PAGE_TYPES = Symbol("PERCH_PANEL_PAGE_TYPES");
@@ -125,6 +126,7 @@ export class CustomPageRegistry implements OnModuleInit {
     for (const { metadata, instance } of this.all()) {
       const complaints = [
         ...auditSchema(instance.schema()),
+        ...refuseUnique(instance.schema()),
         ...refuseIcon(metadata.icon, "its entry in the menu"),
       ];
       if (complaints.length > 0) {
