@@ -227,31 +227,34 @@ export async function resolveSchema(
   const carried = new Map(options.previous?.nodes.map((n) => [n.id, n]) ?? []);
   const counter = { calls: 0 };
 
-  // HYDRATE — a first load fills the blanks from `default()`.
+  // HYDRATE — a first load fills the blanks, from the row and then `default()`.
   if (options.dirtyPath === undefined) {
     for (const { id, component, path } of flatTree) {
       if (!(component instanceof Field)) continue;
       if (path === "" || path in state) continue;
 
-      // The row first, for a field no client is allowed to echo back. On an
-      // edit its stored value is the server's own answer, and `default()` is
-      // for the create where there is no row to ask.
+      // The row first, wherever it has an answer. On an edit its stored value
+      // is the server's own, and `default()` is for the create where there is
+      // no row to ask.
+      //
+      // A path missing here is not a blank column. The boundary drops what a
+      // disabled field carried and a hidden one never carries anything, so on a
+      // save both arrive as an absence, and filling that from `default()` would
+      // write it over whatever the row holds.
+      const fallback = component.state.defaultValue;
       if (
-        !component.acceptsClient &&
+        (!component.acceptsClient || fallback !== undefined) &&
         options.record !== undefined &&
         path in options.record
       ) {
         // Through the same normalisation as anything else arriving from the
         // row. This branch fills after the pass that normalises, so without
-        // asking the field again a server-owned column would keep the driver's
-        // shape all the way to the renderer. No field is both server-owned and
-        // converting today, so nothing observes this — it is here because the
-        // two entry paths have to agree, not because a test caught it.
+        // asking the field again the column would keep the driver's shape all
+        // the way to the renderer.
         state[path] = component.fromStorage(options.record[path]);
         continue;
       }
 
-      const fallback = component.state.defaultValue;
       if (fallback === undefined) continue;
       const reads = new Set<string>();
       state[path] = await read(fallback, context(state, options, reads));

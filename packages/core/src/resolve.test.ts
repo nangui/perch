@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { Schema, Section } from "./layout.js";
+import { Repeater } from "./fields/repeater.js";
 import { Select } from "./fields/select.js";
 import { TextInput } from "./fields/text-input.js";
 import { dehydrate, ResolutionCycleError, resolveSchema } from "./resolve.js";
@@ -168,6 +169,58 @@ describe("defaults", () => {
     expect(
       (await resolveSchema(form, { status: "live" }, CREATE)).state["status"],
     ).toBe("live");
+  });
+
+  // What a save resolves. The boundary has dropped what a disabled field
+  // carried, so the state arrives without it and the row is the only place
+  // left that knows what the column holds.
+  it("does not write a default over what the row holds", async () => {
+    const form = Schema.make([
+      TextInput.make("title"),
+      TextInput.make("status").default("draft").disabled(),
+    ]);
+    const edit: ResolveOptions = {
+      operation: "edit",
+      record: { id: 1, title: "a", status: "published" },
+    };
+
+    const result = await resolveSchema(form, { title: "b" }, edit);
+
+    expect(result.state["status"]).toBe("published");
+    expect(dehydrate(result, edit).set).toEqual({ title: "b", status: "published" });
+  });
+
+  it("leaves a column empty where the row holds nothing in it", async () => {
+    const form = Schema.make([TextInput.make("status").default("draft").disabled()]);
+    const edit: ResolveOptions = { operation: "edit", record: { id: 1, status: null } };
+
+    expect((await resolveSchema(form, {}, edit)).state["status"]).toBeNull();
+  });
+
+  it("still fills a field the row has no column for", async () => {
+    const form = Schema.make([TextInput.make("reason").default("typo")]);
+    const edit: ResolveOptions = { operation: "edit", record: { id: 1 } };
+
+    expect((await resolveSchema(form, {}, edit)).state["reason"]).toBe("typo");
+  });
+
+  it("fills a row added on an edit, and not the ones already there", async () => {
+    const form = Schema.make([
+      Repeater.make("posts").schema([
+        TextInput.make("title"),
+        TextInput.make("status").default("draft").disabled(),
+      ]),
+    ]);
+    const edit: ResolveOptions = {
+      operation: "edit",
+      record: { id: 1, posts: [{ id: 7, title: "a", status: "published" }] },
+    };
+    const sent = { posts: ["7", "new"], "posts.7.title": "a", "posts.new.title": "b" };
+
+    const { state } = await resolveSchema(form, sent, edit);
+
+    expect(state["posts.7.status"]).toBe("published");
+    expect(state["posts.new.status"]).toBe("draft");
   });
 });
 
