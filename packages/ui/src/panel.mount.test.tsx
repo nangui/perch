@@ -607,6 +607,9 @@ describe("a shell that says too little", () => {
     });
 
     act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    });
+    act(() => {
       fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "ada" } });
       fireEvent.submit(screen.getByRole("search"));
     });

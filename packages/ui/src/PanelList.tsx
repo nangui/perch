@@ -7,9 +7,12 @@
  * implementation of the ordering, and the one the client cannot see past the
  * page it holds.
  */
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import * as Popover from "@radix-ui/react-popover";
 import { headingOf } from "./heading.js";
+import { AppliedFilters } from "./AppliedFilters.js";
+import { appliedFilters } from "./applied-filters.js";
 import { ListSelect } from "./ListSelect.js";
 import { IconMark } from "./icons.js";
 import { ColumnMenu, hiddenAtFirst } from "./ColumnMenu.js";
@@ -21,6 +24,7 @@ import type {
   ModalWidth,
   ColumnNode,
   ColumnTree,
+  FilterNode,
   FormState,
   GroupCount,
   Row,
@@ -233,6 +237,11 @@ export function PanelList({
     asEntered(initial),
   );
   const [reconciled, setReconciled] = useState(stamp(initial));
+  // Whether the panel holding the filters is open. What is entered in it is
+  // read from the page each time it opens, so a value nobody applied does not
+  // wait in there for the next search to send it.
+  const [filtering, setFiltering] = useState(false);
+  const filterButton = useRef<HTMLButtonElement>(null);
   if (stamp(page) !== reconciled) {
     setReconciled(stamp(page));
     setTyped(page.search ?? "");
@@ -633,35 +642,68 @@ export function PanelList({
   // does, and a second `<h1>` under the page's own would say the record is
   // called after its relation.
   const Frame = within === true ? "section" : "main";
+  const actions = headerActions(page);
+  const applied = appliedFilters(page.columns.filters, page.filters ?? {});
 
   return (
     <Frame className="perch-list" ref={frame}>
-      <div className="perch-list__header">
-        {within === true ? null : (
-          // Reachable by script, not by Tab: it is where the focus goes when
-          // an action empties the table it was in.
-          <h1 className="perch-list__title" tabIndex={-1}>
-            {title}
-          </h1>
-        )}
-        <div className="perch-list__tools">
-          <ColumnMenu
-            columns={page.columns.columns}
-            hidden={hidden}
-            onToggle={(path) => {
-              setHidden((was) => {
-                const next = new Set(was);
-                if (next.has(path)) next.delete(path);
-                else next.add(path);
-                remember(page.resourcePath, { hidden: [...next] });
-                return next;
-              });
-            }}
-          />
-          {headerActions(page)}
+      {within === true && actions === null ? null : (
+        <div className="perch-list__header">
+          {within === true ? null : (
+            // Reachable by script, not by Tab: it is where the focus goes when
+            // an action empties the table it was in.
+            <h1 className="perch-list__title" tabIndex={-1}>
+              {title}
+            </h1>
+          )}
+          <div className="perch-list__tools">{actions}</div>
         </div>
+      )}
+      <div className="perch-list__toolbar">
+        {narrowing(
+          page,
+          find,
+          {
+            typed,
+            setTyped,
+            entered,
+            setEntered,
+            open: filtering,
+            setOpen: (next) => {
+              setFiltering(next);
+              setEntered(asEntered(page));
+            },
+            applied: applied.length,
+            button: filterButton,
+          },
+          listId,
+        )}
+        <ColumnMenu
+          columns={page.columns.columns}
+          hidden={hidden}
+          onToggle={(path) => {
+            setHidden((was) => {
+              const next = new Set(was);
+              if (next.has(path)) next.delete(path);
+              else next.add(path);
+              remember(page.resourcePath, { hidden: [...next] });
+              return next;
+            });
+          }}
+        />
       </div>
-      {narrowing(page, find, { typed, setTyped, entered, setEntered }, listId)}
+      {find === undefined ? null : (
+        <AppliedFilters
+          applied={applied}
+          onKeep={(filters) => {
+            // The chip pressed goes with its filter, and the focus with it:
+            // the button the filters are behind is where they can be put back.
+            filterButton.current?.focus();
+            find(page.search ?? "", filters);
+          }}
+          filters={page.filters ?? {}}
+        />
+      )}
       {failed ? (
         // One sentence for both round trips this page makes. "Could not
         // reorder" was the only one when reordering was the only one, and it
@@ -938,6 +980,27 @@ interface Narrowing {
   readonly setTyped: (term: string) => void;
   readonly entered: Readonly<Record<string, string>>;
   readonly setEntered: (values: Readonly<Record<string, string>>) => void;
+  /** Whether the filters are on screen, and how many are at work if not. */
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+  readonly applied: number;
+  readonly button: Ref<HTMLButtonElement>;
+}
+
+/** Whether there is a control to draw for a filter. */
+function drawable(filter: FilterNode): boolean {
+  if (isChoice(filter)) return (filter.options?.length ?? 0) > 0;
+  if (filter.type === "SchemaFilter") return filter.schema !== undefined;
+  return filter.type === "TextFilter" || RANGES[filter.type] !== undefined;
+}
+
+/** A filter that holds one of a closed set. */
+function isChoice(filter: FilterNode): boolean {
+  return (
+    filter.type === "SelectFilter" ||
+    filter.type === "TrashedFilter" ||
+    filter.type === "TernaryFilter"
+  );
 }
 
 function narrowing(
@@ -949,7 +1012,7 @@ function narrowing(
   base: string,
 ): ReactNode {
   const searchable = page.columns.searchable === true;
-  const filters = page.columns.filters;
+  const filters = page.columns.filters.filter(drawable);
   if (find === undefined || (!searchable && filters.length === 0)) return null;
 
   return (
@@ -965,199 +1028,244 @@ function narrowing(
       aria-label="Narrow the list"
       onSubmit={(event) => {
         event.preventDefault();
-        find(state.typed.trim(), trimmed(state.entered));
+        // Only an open panel has anything to say. Closed, the filters are the
+        // ones at work, whatever was typed in there before it shut.
+        find(state.typed.trim(), trimmed(state.open ? state.entered : asEntered(page)));
+        if (state.open) state.setOpen(false);
       }}
     >
       {searchable ? (
-        <label className="perch-list__narrow">
-          <span className="perch-list__narrow-name">Search</span>
-          <input
-            className="perch-control"
-            type="search"
-            name="search"
-            value={state.typed}
-            onChange={(event) => {
-              state.setTyped(event.target.value);
-            }}
-          />
-        </label>
+        <div className="perch-list__find">
+          <label>
+            <span className="perch-visually-hidden">Search</span>
+            <input
+              className="perch-control"
+              type="search"
+              name="search"
+              placeholder="Search…"
+              value={state.typed}
+              onChange={(event) => {
+                state.setTyped(event.target.value);
+              }}
+            />
+          </label>
+          {/* The mark is the button. Enter does the same, and nothing on the
+              screen says so to a reader who came with a mouse. */}
+          <button type="submit" className="perch-list__find-run">
+            <IconMark name="search" className="perch-list__find-mark" />
+            <span className="perch-visually-hidden">Run the search</span>
+          </button>
+        </div>
       ) : null}
-      {filters.map((filter) => {
-        // `key` is passed on the element, never through the spread: React 19
-        // warns about that and — the part that matters — does not use it, so a
-        // list of controls would reconcile by position and hand a reader's
-        // focus and half-typed value to a different filter when one is added.
-        // The name is on a `<label>` around the control rather than on the
-        // control itself: an `aria-label` names it for a screen reader and
-        // leaves a row of boxes all reading "Any" for everybody else.
-        const named = headingOf({ label: filter.label, path: filter.name });
-        const shared = {
-          className: "perch-control",
-          name: filter.name,
-          value: state.entered[filter.name] ?? "",
-          onChange: (event: { target: { value: string } }) => {
-            state.setEntered({ ...state.entered, [filter.name]: event.target.value });
-          },
-        };
-
-        if (filter.type === "TextFilter") {
-          return (
-            <label key={filter.name} className="perch-list__narrow">
-              <span className="perch-list__narrow-name">{named}</span>
-              <input {...shared} type="text" />
-            </label>
-          );
-        }
-        // A choice with nothing to choose from is a control that can only be
-        // put back where it started. The trashed filter is drawn the same way:
-        // three states, one of which is the empty one, and nothing about it is
-        // the client's to know beyond that.
-        if (
-          (filter.type === "SelectFilter" ||
-            filter.type === "TrashedFilter" ||
-            filter.type === "TernaryFilter") &&
-          (filter.options?.length ?? 0) > 0
-        ) {
-          // Named by `aria-labelledby` rather than a wrapping `<label>`: inside a
-          // form, Radix renders a hidden native select beside its trigger, and
-          // a label round both would name whichever came first.
-          const nameId = `${base}-filter-${filter.name}`;
-          return (
-            <div key={filter.name} className="perch-list__narrow">
-              <span id={nameId} className="perch-list__narrow-name">
-                {named}
-              </span>
-              <ListSelect
-                value={shared.value}
-                options={filter.options ?? []}
-                onValueChange={(value) => {
-                  shared.onChange({ target: { value } });
-                }}
-                labelledBy={nameId}
-                // An empty choice, or the control cannot be put back.
-                none="Any"
-              />
-            </div>
-          );
-        }
-        // Two ends of one value. They travel as `from..to` in a single
-        // parameter, so a narrowed page stays one link a reader can send —
-        // and either end may be left empty, which is what "since" and "until"
-        // are. Both empty is the control put back, and an empty value is what
-        // the bar drops rather than sends.
-        //
-        // Neither end bounds the other. `min` and `max` between them read as
-        // help and are not: a reader who picks the far end first makes both
-        // boxes invalid, and the bar is one form — so the browser refuses to
-        // submit it and the search box and every other filter stop working
-        // with it. The server already answers a range whose ends cross, with
-        // the empty table that range describes.
-        // A filter that carries its own form. The tree came resolved, so the
-        // same renderers that draw a form draw this — a `Select` inside one
-        // has its options because the server worked them out, not because the
-        // bar knows anything about options.
-        //
-        // Its values travel one parameter per field, `filter.<name>.<path>`,
-        // which is why they are kept under a dotted key here: the transport
-        // puts `filter.` in front of whatever it is given.
-        if (filter.type === "SchemaFilter") {
-          // No tree means the server did not resolve one — nothing to draw, and
-          // guessing a form from a name is not a thing a client may do.
-          if (filter.schema === undefined) return null;
-
-          const own: Record<string, unknown> = { ...filter.state };
-          for (const [key, value] of Object.entries(state.entered)) {
-            if (key.startsWith(`${filter.name}.`)) {
-              own[key.slice(filter.name.length + 1)] = value;
+      {filters.length === 0 ? null : (
+        <Popover.Root open={state.open} onOpenChange={state.setOpen}>
+          <Popover.Trigger
+            ref={state.button}
+            type="button"
+            className="perch-button perch-list__filter"
+            aria-label={
+              state.applied === 0
+                ? "Filters"
+                : `Filters, ${String(state.applied)} applied`
             }
-          }
+          >
+            <IconMark name="filter" className="perch-list__filter-mark" />
+            Filters
+            {state.applied === 0 ? null : (
+              <span className="perch-list__filter-count">{state.applied}</span>
+            )}
+          </Popover.Trigger>
+          {/* Not in a portal: what it holds belongs to the form round it, so
+              Enter in any box applies them all. */}
+          <Popover.Content
+            className="perch-popover perch-list__filters"
+            aria-label="Filters"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+          >
+            <div className="perch-list__filters-body">
+              {filters.map((filter) => {
+                // `key` is passed on the element, never through the spread: React 19
+                // warns about that and — the part that matters — does not use it, so a
+                // list of controls would reconcile by position and hand a reader's
+                // focus and half-typed value to a different filter when one is added.
+                // The name is on a `<label>` around the control rather than on the
+                // control itself: an `aria-label` names it for a screen reader and
+                // leaves a row of boxes all reading "Any" for everybody else.
+                const named = headingOf({ label: filter.label, path: filter.name });
+                const shared = {
+                  className: "perch-control",
+                  name: filter.name,
+                  value: state.entered[filter.name] ?? "",
+                  onChange: (event: { target: { value: string } }) => {
+                    state.setEntered({
+                      ...state.entered,
+                      [filter.name]: event.target.value,
+                    });
+                  },
+                };
 
-          return (
-            <fieldset key={filter.name} className="perch-list__form">
-              <legend className="perch-list__narrow-name">{named}</legend>
-              <SchemaRenderer
-                payload={{ schema: filter.schema, state: own, errors: {} }}
-                onChange={(path, value) => {
-                  // Text, because a link carries text. What it means is the
-                  // field's to say, on the server, where it already has to be
-                  // said for a value that was forged. A value that could not be
-                  // written in a link is left alone rather than sent as
-                  // `[object Object]` — and the boot refuses a field that holds
-                  // one, so this is the second half of a rule, not a guess.
-                  const written = writable(value);
-                  if (written === undefined) return;
-                  state.setEntered({
-                    ...state.entered,
-                    [`${filter.name}.${path}`]: written,
-                  });
-                }}
-              />
-            </fieldset>
-          );
-        }
+                if (filter.type === "TextFilter") {
+                  return (
+                    <label key={filter.name} className="perch-list__narrow">
+                      <span className="perch-list__narrow-name">{named}</span>
+                      <input {...shared} type="text" />
+                    </label>
+                  );
+                }
+                // A choice with nothing to choose from is a control that can only be
+                // put back where it started. The trashed filter is drawn the same way:
+                // three states, one of which is the empty one, and nothing about it is
+                // the client's to know beyond that.
+                if (isChoice(filter)) {
+                  // Named by `aria-labelledby` rather than a wrapping `<label>`: inside a
+                  // form, Radix renders a hidden native select beside its trigger, and
+                  // a label round both would name whichever came first.
+                  const nameId = `${base}-filter-${filter.name}`;
+                  return (
+                    <div key={filter.name} className="perch-list__narrow">
+                      <span id={nameId} className="perch-list__narrow-name">
+                        {named}
+                      </span>
+                      <ListSelect
+                        value={shared.value}
+                        options={filter.options ?? []}
+                        onValueChange={(value) => {
+                          shared.onChange({ target: { value } });
+                        }}
+                        labelledBy={nameId}
+                        // An empty choice, or the control cannot be put back.
+                        none="Any"
+                      />
+                    </div>
+                  );
+                }
+                // Two ends of one value. They travel as `from..to` in a single
+                // parameter, so a narrowed page stays one link a reader can send —
+                // and either end may be left empty, which is what "since" and "until"
+                // are. Both empty is the control put back, and an empty value is what
+                // the bar drops rather than sends.
+                //
+                // Neither end bounds the other. `min` and `max` between them read as
+                // help and are not: a reader who picks the far end first makes both
+                // boxes invalid, and the bar is one form — so the browser refuses to
+                // submit it and the search box and every other filter stop working
+                // with it. The server already answers a range whose ends cross, with
+                // the empty table that range describes.
+                // A filter that carries its own form. The tree came resolved, so the
+                // same renderers that draw a form draw this — a `Select` inside one
+                // has its options because the server worked them out, not because the
+                // bar knows anything about options.
+                //
+                // Its values travel one parameter per field, `filter.<name>.<path>`,
+                // which is why they are kept under a dotted key here: the transport
+                // puts `filter.` in front of whatever it is given.
+                if (filter.type === "SchemaFilter") {
+                  // No tree means the server did not resolve one — nothing to draw, and
+                  // guessing a form from a name is not a thing a client may do.
+                  if (filter.schema === undefined) return null;
 
-        const range = RANGES[filter.type];
-        if (range !== undefined) {
-          // Split and shown as they are. Tidying here instead — dropping a half
-          // that is not yet a value — erases what a reader is halfway through
-          // typing: `1.` is not a number yet and `-` is not yet anything, so a
-          // decimal and a negative could not be entered at all. What the server
-          // would not read is dropped once, where the answer arrives.
-          const held = state.entered[filter.name] ?? "";
-          // Cut at the last separator, the same way the server does: `1.` and
-          // an empty far end join into `1...`, and cutting at the front takes
-          // the reader's decimal point for the separator.
-          const at = held.lastIndexOf("..");
-          const from = at === -1 ? "" : held.slice(0, at);
-          const to = at === -1 ? "" : held.slice(at + 2);
-          const set = (start: string, end: string): void => {
-            state.setEntered({
-              ...state.entered,
-              [filter.name]: start === "" && end === "" ? "" : `${start}..${end}`,
-            });
-          };
+                  const own: Record<string, unknown> = { ...filter.state };
+                  for (const [key, value] of Object.entries(state.entered)) {
+                    if (key.startsWith(`${filter.name}.`)) {
+                      own[key.slice(filter.name.length + 1)] = value;
+                    }
+                  }
 
-          return (
-            <fieldset key={filter.name} className="perch-list__range">
-              {/* A group with a name, because two boxes under one word is what
+                  return (
+                    <fieldset key={filter.name} className="perch-list__form">
+                      <legend className="perch-list__narrow-name">{named}</legend>
+                      <SchemaRenderer
+                        payload={{ schema: filter.schema, state: own, errors: {} }}
+                        onChange={(path, value) => {
+                          // Text, because a link carries text. What it means is the
+                          // field's to say, on the server, where it already has to be
+                          // said for a value that was forged. A value that could not be
+                          // written in a link is left alone rather than sent as
+                          // `[object Object]` — and the boot refuses a field that holds
+                          // one, so this is the second half of a rule, not a guess.
+                          const written = writable(value);
+                          if (written === undefined) return;
+                          state.setEntered({
+                            ...state.entered,
+                            [`${filter.name}.${path}`]: written,
+                          });
+                        }}
+                      />
+                    </fieldset>
+                  );
+                }
+
+                const range = RANGES[filter.type];
+                if (range !== undefined) {
+                  // Split and shown as they are. Tidying here instead — dropping a half
+                  // that is not yet a value — erases what a reader is halfway through
+                  // typing: `1.` is not a number yet and `-` is not yet anything, so a
+                  // decimal and a negative could not be entered at all. What the server
+                  // would not read is dropped once, where the answer arrives.
+                  const held = state.entered[filter.name] ?? "";
+                  // Cut at the last separator, the same way the server does: `1.` and
+                  // an empty far end join into `1...`, and cutting at the front takes
+                  // the reader's decimal point for the separator.
+                  const at = held.lastIndexOf("..");
+                  const from = at === -1 ? "" : held.slice(0, at);
+                  const to = at === -1 ? "" : held.slice(at + 2);
+                  const set = (start: string, end: string): void => {
+                    state.setEntered({
+                      ...state.entered,
+                      [filter.name]:
+                        start === "" && end === "" ? "" : `${start}..${end}`,
+                    });
+                  };
+
+                  return (
+                    <fieldset key={filter.name} className="perch-list__range">
+                      {/* A group with a name, because two boxes under one word is what
                   it is. Each box is named again for a screen reader, which
                   reads them one at a time and would otherwise meet two dates
                   with nothing to tell them apart. */}
-              <legend className="perch-list__narrow-name">{named}</legend>
-              <label className="perch-list__range-end">
-                <span className="perch-visually-hidden">{named} from</span>
-                <input
-                  className="perch-control"
-                  {...range.box}
-                  value={from}
-                  onChange={(event) => {
-                    set(event.target.value, to);
-                  }}
-                />
-              </label>
-              <span className="perch-list__range-to" aria-hidden="true">
-                –
-              </span>
-              <label className="perch-list__range-end">
-                <span className="perch-visually-hidden">{named} to</span>
-                <input
-                  className="perch-control"
-                  {...range.box}
-                  value={to}
-                  onChange={(event) => {
-                    set(from, event.target.value);
-                  }}
-                />
-              </label>
-            </fieldset>
-          );
-        }
-        // A type the renderer has no meaning for is skipped, not guessed at.
-        return null;
-      })}
-      <button type="submit" className="perch-button">
-        Apply
-      </button>
+                      <legend className="perch-list__narrow-name">{named}</legend>
+                      <label className="perch-list__range-end">
+                        <span className="perch-visually-hidden">{named} from</span>
+                        <input
+                          className="perch-control"
+                          {...range.box}
+                          value={from}
+                          onChange={(event) => {
+                            set(event.target.value, to);
+                          }}
+                        />
+                      </label>
+                      <span className="perch-list__range-to" aria-hidden="true">
+                        –
+                      </span>
+                      <label className="perch-list__range-end">
+                        <span className="perch-visually-hidden">{named} to</span>
+                        <input
+                          className="perch-control"
+                          {...range.box}
+                          value={to}
+                          onChange={(event) => {
+                            set(from, event.target.value);
+                          }}
+                        />
+                      </label>
+                    </fieldset>
+                  );
+                }
+                // A type the renderer has no meaning for is skipped, not guessed at.
+                return null;
+              })}
+            </div>
+            <div className="perch-list__filters-foot">
+              <button type="submit" className="perch-button perch-button--primary">
+                Apply
+              </button>
+            </div>
+          </Popover.Content>
+        </Popover.Root>
+      )}
     </form>
   );
 }
@@ -1353,12 +1461,14 @@ function pagination(
     <nav className="perch-pagination" aria-label="Pagination">
       <PageButton
         label="Previous"
+        mark="chevron-left"
         to={page.page - 1}
         spent={page.page <= 1}
         turn={turn}
       />
       <PageButton
         label="Next"
+        mark="chevron-right"
         to={page.page + 1}
         spent={page.page >= pages}
         turn={turn}
@@ -1386,15 +1496,20 @@ function pagination(
  */
 function PageButton({
   label,
+  mark,
   to,
   spent,
   turn,
 }: {
   readonly label: string;
+  readonly mark: "chevron-left" | "chevron-right";
   readonly to: number;
   readonly spent: boolean;
   readonly turn: (to: number) => void;
 }): ReactNode {
+  // On the side the page is on: back before the word, on after it.
+  const drawn = "perch-pagination__mark";
+
   return (
     <button
       type="button"
@@ -1405,7 +1520,9 @@ function PageButton({
         if (!spent) turn(to);
       }}
     >
+      {mark === "chevron-left" ? <IconMark name={mark} className={drawn} /> : null}
       {label}
+      {mark === "chevron-right" ? <IconMark name={mark} className={drawn} /> : null}
     </button>
   );
 }
@@ -1509,6 +1626,7 @@ function headerActions(page: RecordsPage, only?: readonly string[]): ReactNode {
         className="perch-button perch-button--primary"
         href={`${path}/create`}
       >
+        <IconMark name="plus" className="perch-list__create-mark" />
         {action.label ?? "Create"}
       </a>
     ));

@@ -61,6 +61,11 @@ function rowItem(name: string | RegExp, row = 0): HTMLElement {
   return screen.getByRole("menuitem", { name });
 }
 
+/** Opens what the filters are kept behind. */
+function openFilters(): void {
+  fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+}
+
 describe("the list page", () => {
   it("shows the rows it was handed, and how many there are", () => {
     render(<PanelList initial={PAGE} title="Posts" />);
@@ -677,12 +682,14 @@ describe("narrowing by a filter", () => {
     // panel grows, and naming it after its box left two things answering to
     // "Search".
     render(<PanelList initial={filtered()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByRole("search", { name: "Narrow the list" })).toBeTruthy();
   });
 
   it("draws a control per declared filter, by the label it was given", () => {
     render(<PanelList initial={filtered()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByLabelText("Headline")).toBeTruthy();
     // No search declared, so no search box beside it.
@@ -699,6 +706,7 @@ describe("narrowing by a filter", () => {
       },
     });
     render(<PanelList initial={page} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByLabelText("Job title")).toBeTruthy();
   });
@@ -706,6 +714,7 @@ describe("narrowing by a filter", () => {
   it("sends the value under the name the server named", () => {
     const fetchPage = vi.fn(() => Promise.resolve(filtered()));
     render(<PanelList initial={filtered()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "ada" } });
     fireEvent.submit(screen.getByRole("search"));
@@ -718,6 +727,7 @@ describe("narrowing by a filter", () => {
   it("sends a blank control as no filter at all", () => {
     const fetchPage = vi.fn(() => Promise.resolve(filtered()));
     render(<PanelList initial={filtered()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "  " } });
     fireEvent.submit(screen.getByRole("search"));
@@ -741,6 +751,7 @@ describe("narrowing by a filter", () => {
         fetchPage={fetchPage}
       />,
     );
+    openFilters();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -756,13 +767,14 @@ describe("narrowing by a filter", () => {
       Promise.resolve(filtered({ filters: { headline: "ad" } })),
     );
     render(<PanelList initial={filtered()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "adaaa" } });
     fireEvent.submit(screen.getByRole("search"));
 
-    await waitFor(() => {
-      expect(screen.getByLabelText("Headline")).toHaveProperty("value", "ad");
-    });
+    await screen.findByText("Headline: ad");
+    openFilters();
+    expect(screen.getByLabelText("Headline")).toHaveProperty("value", "ad");
   });
 
   it("empties a control the server dropped entirely", async () => {
@@ -774,29 +786,35 @@ describe("narrowing by a filter", () => {
         fetchPage={fetchPage}
       />,
     );
+    openFilters();
 
     fireEvent.submit(screen.getByRole("search"));
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Headline")).toHaveProperty("value", "");
+      expect(screen.queryByText("Headline: ada")).toBeNull();
     });
+    openFilters();
+    expect(screen.getByLabelText("Headline")).toHaveProperty("value", "");
   });
 
-  it("keeps the focus in the control it was applied from", async () => {
+  it("gives the focus back to the button the filters are behind", async () => {
     const fetchPage = vi.fn(() =>
       Promise.resolve(filtered({ filters: { headline: "ada" } })),
     );
     render(<PanelList initial={filtered()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     const box = screen.getByLabelText("Headline");
     box.focus();
     fireEvent.change(box, { target: { value: "ada" } });
     fireEvent.submit(screen.getByRole("search"));
 
-    await waitFor(() => {
-      expect(screen.getByLabelText("Headline")).toHaveProperty("value", "ada");
-    });
-    expect(document.activeElement).toBe(screen.getByLabelText("Headline"));
+    // The panel shuts on Apply, and what was focused in it goes with it.
+    await screen.findByText("Headline: ada");
+    expect(screen.queryByLabelText("Headline")).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /^Filters/ }),
+    );
   });
 
   it("skips a filter type the renderer has no meaning for", () => {
@@ -833,6 +851,7 @@ describe("narrowing by a range of dates", () => {
     // A row of date boxes all reading "Created" is a row a screen reader cannot
     // tell apart, and one that reads nothing at all is worse.
     render(<PanelList initial={ranged()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByRole("group", { name: "Created" })).toBeTruthy();
     expect(screen.getByLabelText("Created from")).toBeTruthy();
@@ -843,6 +862,7 @@ describe("narrowing by a range of dates", () => {
     // One parameter, so a narrowed page is still one link a reader can send.
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Created from"), {
       target: { value: "2026-01-01" },
@@ -860,6 +880,7 @@ describe("narrowing by a range of dates", () => {
   it("sends one end as a range with the other left open", () => {
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Created from"), {
       target: { value: "2026-01-01" },
@@ -875,6 +896,7 @@ describe("narrowing by a range of dates", () => {
     // Otherwise `..` crosses the wire and the control cannot be put back.
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     const from = screen.getByLabelText("Created from");
     fireEvent.change(from, { target: { value: "2026-01-01" } });
@@ -897,6 +919,7 @@ describe("narrowing by a range of dates", () => {
         fetchPage={vi.fn()}
       />,
     );
+    openFilters();
 
     expect(screen.getByLabelText<HTMLInputElement>("Created from").value).toBe(
       "2026-01-01",
@@ -913,6 +936,7 @@ describe("narrowing by a range of dates", () => {
     // stopped working with it.
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     const from = screen.getByLabelText("Created from");
     const to = screen.getByLabelText("Created to");
@@ -940,6 +964,7 @@ describe("narrowing by a range of dates", () => {
         fetchPage={fetchPage}
       />,
     );
+    openFilters();
 
     expect(screen.getByLabelText<HTMLInputElement>("Created from").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Created to").value).toBe(
@@ -969,6 +994,7 @@ describe("narrowing by a range of numbers", () => {
 
   it("draws two boxes under one name, each named for a screen reader", () => {
     render(<PanelList initial={ranged()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByRole("group", { name: "Price" })).toBeTruthy();
     expect(screen.getByLabelText("Price from")).toBeTruthy();
@@ -980,6 +1006,7 @@ describe("narrowing by a range of numbers", () => {
     // trap — and it holds `1e` as an empty value it calls bad input, which
     // makes it invalid. One invalid box in this form stops every filter in it.
     render(<PanelList initial={ranged()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
 
     for (const name of ["Price from", "Price to"]) {
       const box = screen.getByLabelText(name);
@@ -991,6 +1018,7 @@ describe("narrowing by a range of numbers", () => {
   it("sends both ends as one value, under one name", () => {
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     fireEvent.change(screen.getByLabelText("Price from"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Price to"), { target: { value: "20" } });
@@ -1004,6 +1032,7 @@ describe("narrowing by a range of numbers", () => {
   it("sends both boxes emptied as no filter at all", () => {
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     const from = screen.getByLabelText("Price from");
     fireEvent.change(from, { target: { value: "10" } });
@@ -1023,6 +1052,7 @@ describe("narrowing by a range of numbers", () => {
         fetchPage={vi.fn()}
       />,
     );
+    openFilters();
 
     expect(screen.getByLabelText<HTMLInputElement>("Price from").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Price to").value).toBe("20");
@@ -1035,6 +1065,7 @@ describe("narrowing by a range of numbers", () => {
     // values the server accepts.
     const fetchPage = vi.fn(() => Promise.resolve(ranged()));
     render(<PanelList initial={ranged()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     const from = screen.getByLabelText<HTMLInputElement>("Price from");
     for (const so_far of ["1", "1.", "1.5"]) {
@@ -1062,6 +1093,7 @@ describe("narrowing by a range of numbers", () => {
         fetchPage={vi.fn()}
       />,
     );
+    openFilters();
 
     expect(screen.getByLabelText<HTMLInputElement>("Price from").value).toBe("-40");
     expect(screen.getByLabelText<HTMLInputElement>("Price to").value).toBe("2.75");
@@ -1107,6 +1139,7 @@ describe("narrowing by a choice", () => {
 
   it("draws the choices the server declared, and no others", () => {
     render(<PanelList initial={chooser()} title="Posts" fetchPage={vi.fn()} />);
+    openFilters();
     fireEvent.click(status());
 
     expect(
@@ -1125,6 +1158,7 @@ describe("narrowing by a choice", () => {
         fetchPage={fetchPage}
       />,
     );
+    openFilters();
 
     expect(status().textContent).toBe("Draft");
     pick("Any");
@@ -1138,6 +1172,7 @@ describe("narrowing by a choice", () => {
   it("sends the value it was given, which the server turns back", () => {
     const fetchPage = vi.fn(() => Promise.resolve(chooser()));
     render(<PanelList initial={chooser()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     pick("Draft");
     fireEvent.submit(screen.getByRole("search"));
@@ -1152,13 +1187,14 @@ describe("narrowing by a choice", () => {
       Promise.resolve(chooser({ filters: { status: "published" } })),
     );
     render(<PanelList initial={chooser()} title="Posts" fetchPage={fetchPage} />);
+    openFilters();
 
     pick("Draft");
     fireEvent.submit(screen.getByRole("search"));
 
-    await waitFor(() => {
-      expect(status().textContent).toBe("Published");
-    });
+    await screen.findByText("Status: Published");
+    openFilters();
+    expect(status().textContent).toBe("Published");
   });
 
   it("draws nothing for a select the server sent no choices for", () => {
@@ -1208,6 +1244,7 @@ describe("the controls that narrow a list", () => {
     // Measured on screen before this: three boxes reading "Any", side by side,
     // with nothing to say which was which unless you read the page by ear.
     render(<PanelList initial={narrowed} title="People" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByText("Country")).toBeTruthy();
     expect(screen.getByText("Role")).toBeTruthy();
@@ -1216,6 +1253,7 @@ describe("the controls that narrow a list", () => {
 
   it("are still named for a reader who is not looking at them", () => {
     render(<PanelList initial={narrowed} title="People" fetchPage={vi.fn()} />);
+    openFilters();
 
     expect(screen.getByRole("combobox", { name: "Country" })).toBeTruthy();
     expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
@@ -1235,6 +1273,7 @@ describe("the controls that narrow a list", () => {
         fetchPage={vi.fn()}
       />,
     );
+    openFilters();
 
     expect(screen.getByRole("textbox", { name: "Email" })).toBeTruthy();
   });
@@ -1287,5 +1326,203 @@ describe("a table with nothing to show", () => {
 
     expect(container.querySelectorAll(".perch-table__empty p")).toHaveLength(1);
     expect(container.querySelector(".perch-table__empty-icon")).toBeNull();
+  });
+});
+
+describe("the toolbar over a list", () => {
+  const narrowed = (over: Partial<RecordsPage> = {}): RecordsPage => ({
+    ...PAGE,
+    columns: {
+      ...PAGE.columns,
+      searchable: true,
+      filters: [
+        {
+          type: "SelectFilter",
+          name: "status",
+          label: "Status",
+          options: [{ value: "draft", label: "Draft" }],
+        },
+        { type: "NumberRangeFilter", name: "price", label: "Price" },
+        { type: "TextFilter", name: "headline", label: "Headline" },
+      ],
+    },
+    ...over,
+  });
+  const applied = narrowed({
+    search: "ada",
+    filters: { status: "draft", price: "10..", headline: "gra" },
+  });
+
+  it("keeps the filters behind one button until they are asked for", () => {
+    render(<PanelList initial={narrowed()} title="Posts" fetchPage={vi.fn()} />);
+
+    expect(screen.queryByLabelText("Headline")).toBeNull();
+    openFilters();
+    expect(screen.getByLabelText("Headline")).toBeTruthy();
+  });
+
+  it("says how many are at work, on the button that hides them", () => {
+    render(<PanelList initial={applied} title="Posts" fetchPage={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Filters, 3 applied" })).toBeTruthy();
+  });
+
+  it("offers no filter button where only a search was declared", () => {
+    const page = narrowed({
+      columns: { ...PAGE.columns, searchable: true },
+    });
+    render(<PanelList initial={page} title="Posts" fetchPage={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
+  });
+
+  it("runs the search from a button as well as from Enter", () => {
+    const fetchPage = vi.fn(() => Promise.resolve(narrowed()));
+    render(<PanelList initial={narrowed()} title="Posts" fetchPage={fetchPage} />);
+
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "ada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run the search" }));
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ search: "ada" }));
+  });
+
+  it("names each filter at work in the words a reader chose it by", () => {
+    render(<PanelList initial={applied} title="Posts" fetchPage={vi.fn()} />);
+
+    const said = screen.getByRole("list", { name: "Filters applied" });
+    expect(
+      [...said.querySelectorAll(".perch-list__chip-text")].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual(["Status: Draft", "Price: from 10", "Headline: gra"]);
+  });
+
+  it("takes one off and keeps the others and the search", () => {
+    const fetchPage = vi.fn(() => Promise.resolve(narrowed()));
+    render(<PanelList initial={applied} title="Posts" fetchPage={fetchPage} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Price" }));
+
+    expect(fetchPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        search: "ada",
+        filters: { status: "draft", headline: "gra" },
+        page: 1,
+      }),
+    );
+    // The button pressed is about to go, and the focus with it.
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /^Filters/ }),
+    );
+  });
+
+  it("takes them all off at once and keeps the search", () => {
+    const fetchPage = vi.fn(() => Promise.resolve(narrowed()));
+    render(<PanelList initial={applied} title="Posts" fetchPage={fetchPage} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(fetchPage).toHaveBeenCalledWith(
+      expect.objectContaining({ search: "ada", page: 1 }),
+    );
+    expect(fetchPage).toHaveBeenCalledWith(
+      expect.not.objectContaining({ filters: expect.anything() }),
+    );
+  });
+
+  it("counts a filter with a form of its own once, by its own names", () => {
+    const page = narrowed({
+      columns: {
+        ...PAGE.columns,
+        filters: [
+          {
+            type: "SchemaFilter",
+            name: "last",
+            label: "Last name",
+            narrows: true,
+            schema: {
+              id: "s",
+              type: "Schema",
+              children: [
+                { id: "a", type: "TextInput", path: "term", label: "Term" },
+                {
+                  id: "b",
+                  type: "Select",
+                  path: "how",
+                  label: "Read as",
+                  options: [{ value: "contains", label: "Contains" }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+      // As an address may carry them, which is not the order they are drawn in.
+      filters: { "last.how": "contains", "last.term": "hop" },
+    });
+    const fetchPage = vi.fn(() => Promise.resolve(page));
+    render(<PanelList initial={page} title="Posts" fetchPage={fetchPage} />);
+
+    expect(screen.getByRole("button", { name: "Filters, 1 applied" })).toBeTruthy();
+    expect(screen.getByText("Last name: hop, Contains")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Last name" }));
+    expect(fetchPage).toHaveBeenCalledWith(
+      expect.not.objectContaining({ filters: expect.anything() }),
+    );
+  });
+
+  it("counts no filter that only holds its own defaults", () => {
+    const page = narrowed({
+      columns: {
+        ...PAGE.columns,
+        filters: [
+          {
+            type: "SchemaFilter",
+            name: "last",
+            schema: {
+              id: "s",
+              type: "Schema",
+              children: [{ id: "b", type: "TextInput", path: "how" }],
+            },
+          },
+        ],
+      },
+      filters: { "last.how": "contains" },
+    });
+    render(<PanelList initial={page} title="Posts" fetchPage={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Filters applied" })).toBeNull();
+  });
+
+  it("forgets what was entered and never applied", () => {
+    // Left in the closed panel, it would be sent by the next search, by a
+    // reader who had walked away from it.
+    const fetchPage = vi.fn(() => Promise.resolve(narrowed()));
+    render(<PanelList initial={narrowed()} title="Posts" fetchPage={fetchPage} />);
+
+    openFilters();
+    fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "x" } });
+    openFilters();
+    fireEvent.submit(screen.getByRole("search"));
+
+    expect(fetchPage).toHaveBeenCalledWith(
+      expect.not.objectContaining({ filters: expect.anything() }),
+    );
+  });
+
+  it("draws no empty header over a table inside another page", () => {
+    const { container } = render(
+      <PanelList
+        initial={{ ...PAGE, columns: { ...PAGE.columns, headerActions: [] } }}
+        title="Tasks"
+        within
+        fetchPage={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector(".perch-list__header")).toBeNull();
   });
 });

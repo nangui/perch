@@ -41,7 +41,7 @@ export function ColumnMenu({ columns, hidden, onToggle }: ColumnMenuProps): Reac
     // Not modal, as a row's menu is not: the table under it stays readable,
     // and a column taken off is seen going while the menu is still open.
     <Menu.Root modal={false}>
-      <Menu.Trigger className="perch-columns__button">
+      <Menu.Trigger className="perch-button perch-columns__button">
         Columns
         <span className="perch-columns__chevron" aria-hidden="true">
           <ChevronDown />

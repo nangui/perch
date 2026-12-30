@@ -200,7 +200,7 @@
     @apply absolute top-[50%] left-[4px] w-[14px] h-[14px] bg-surface;
     content: "";
     border-radius: 50%;
-    box-shadow: var(--perch-shadow-popover);
+    box-shadow: var(--perch-shadow-raised);
     transform: translateY(-50%);
     transition: left 120ms ease;
   }
@@ -224,13 +224,23 @@
     box-shadow: var(--perch-focus-ring);
   }
 
+  /* The target is the floor's 24px and the box inside it is the size of every
+     other checkbox here. */
   .perch-cell__tick-input {
-    @apply w-[24px] h-[24px] m-0 rounded-sm appearance-none bg-surface cursor-pointer;
+    @apply inline-flex items-center justify-center w-[24px] h-[24px] m-0
+      ml-[-3px] rounded-sm appearance-none bg-transparent cursor-pointer;
+    border: 0;
+  }
+
+  .perch-cell__tick-input::before {
+    @apply w-[18px] h-[18px] rounded-sm bg-surface;
+    content: "";
+    box-sizing: border-box;
     border: 1px solid var(--perch-border-strong);
   }
 
-  .perch-cell__tick-input:checked {
-    @apply border-accent bg-accent-surface;
+  .perch-cell__tick-input:checked::before {
+    @apply border-accent bg-accent;
   }
 
   .perch-cell__tick-input:disabled {
@@ -238,7 +248,7 @@
   }
 
   .perch-cell__tick .perch-cell__mark {
-    @apply absolute left-0 w-[24px] text-accent text-control text-center
+    @apply absolute left-[-3px] w-[24px] text-content-inverse text-sm text-center
       pointer-events-none;
     line-height: 24px;
   }
@@ -295,7 +305,7 @@
      both sides, and on a select the right one is where the arrow stands. */
   .perch-table__cell .perch-cell__choice,
   .perch-table__cell select {
-    @apply pr-(--perch-space-8);
+    @apply pr-(--perch-space-9);
   }
 
   /* Focus is not a hint that something can be reached, it is the mark of where
@@ -344,7 +354,7 @@
   }
 
   .perch-cell__code {
-    @apply font-mono text-base;
+    @apply font-mono text-sm whitespace-nowrap;
   }
 
   .perch-cell__copy {
@@ -377,12 +387,12 @@
     @apply w-full border-collapse text-base text-content;
   }
 
-  /* Quieter than the rows it names: a step smaller, on a tinted band, under
-     the same rule that divides the container from the page. The strong edge
-     a control owes its surface is a ruled line across a table. */
+  /* Quieter than the rows it names: a step smaller and muted, over the same
+     rule that divides the container from the page. No band behind it: a row
+     under the pointer is what a ground says in this table. */
   .perch-table__head {
     @apply px-(--perch-space-6) py-(--perch-space-5) text-left align-middle text-sm
-      text-content-muted bg-surface-muted whitespace-nowrap;
+      text-content-muted whitespace-nowrap;
     font-weight: 500;
     border-bottom: 1px solid var(--perch-border);
   }
@@ -480,7 +490,7 @@
   }
 
   .perch-table__empty {
-    @apply p-(--perch-space-7) text-center text-content-muted;
+    @apply px-(--perch-space-7) py-(--perch-space-10) text-center text-content-muted;
   }
 
   .perch-table__empty p {
@@ -519,7 +529,7 @@
   /* The pairing is `flex` with a control-height minimum, which is right in a
      form row and too tall in a table row. */
   .perch-table__pick .perch-checkbox {
-    @apply inline-flex min-h-0;
+    @apply inline-flex min-h-0 align-middle;
   }
 
   /* As narrow as the control it holds, so the row of data is not pushed across
@@ -712,6 +722,11 @@
       @apply flex items-center justify-between gap-(--perch-space-4)
         px-(--perch-space-4) py-(--perch-space-3) text-right;
       border-bottom: 1px solid var(--perch-border-subtle);
+    }
+
+    /* Alone on its line, it stands where the values above it end. */
+    .perch-table__actions {
+      @apply justify-end;
     }
 
     .perch-table__head--wide-only,

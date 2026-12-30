@@ -222,22 +222,18 @@ describe("a table's footer in a narrow window", () => {
   });
 });
 
-describe("a filter bar's Apply", () => {
-  const rule = /\.perch-list__search > button\[type="submit"\]\s*\{([^}]*)\}/;
+describe("the panel the filters are in", () => {
+  it("never outgrows the window it opens in", () => {
+    // Eight filters are taller than a phone. Past the window the list of them
+    // scrolls, and the button that applies them stays under it.
+    const panel = /\.perch-list__filters\s*\{([^}]*)\}/.exec(STYLES)?.[1] ?? "";
+    const body = /\.perch-list__filters-body\s*\{([^}]*)\}/.exec(STYLES)?.[1] ?? "";
 
-  it("sits in the next cell rather than on a row of its own", () => {
-    // Its own row left a band of empty panel under two boxes, with the button
-    // stranded at the far end of it.
-    const wide = rule.exec(STYLES)?.[1];
-    expect(wide).toBeDefined();
-    expect(wide).not.toContain("grid-column");
-    expect(wide).toContain("align-self: end");
-  });
-
-  it("takes the whole line on a phone, as each filter does", () => {
-    expect(rule.exec(narrowBlockNaming(".perch-list__search > button"))?.[1]).toContain(
-      "justify-self: stretch",
+    expect(panel).toContain("max-width: calc(100vw");
+    expect(panel).toContain(
+      "max-height: var(--radix-popover-content-available-height)",
     );
+    expect(body).toContain("overflow-y: auto");
   });
 });
 
