@@ -24,6 +24,7 @@ import { QueryUserResolver } from "./who.js";
     PrismaModule,
     PanelModule.forRoot({
       path: "/admin",
+      brand: { name: "Bird sightings" },
       resources: [SightingsResource, SpeciesResource, ObserversResource, SitesResource],
       // The front door, and the cards it holds. The page names them and the
       // boot checks that the names are ones these widgets answer to.

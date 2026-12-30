@@ -22,6 +22,14 @@ export class AppServices {}
   imports: [
     PanelModule.forRoot({
       path: "/admin",
+      // The head of the menu, and its foot. A real panel reads the second off
+      // whatever its own guards left on the request; this one signs nobody in.
+      brand: { name: "Aviary" },
+      userMenu: {
+        name: () => "Ada Lovelace",
+        description: () => "ada@example.com",
+        items: [{ label: "Profile", href: "/admin/people/1/edit", icon: "user" }],
+      },
       resources: [PersonResource, TeamResource],
       // Where a create lands. "edit" is the default; "index" sends you back to
       // the table you came from.

@@ -12,7 +12,12 @@ import { PanelResource } from "@perchjs/nest";
 import { Schema, Table, TextColumn, TextInput } from "@perchjs/core";
 
 @Injectable()
-@PanelResource({ model: "Team", slug: "teams", navigationGroup: "Directory" })
+@PanelResource({
+  model: "Team",
+  slug: "teams",
+  navigationGroup: "Directory",
+  icon: "users",
+})
 export class TeamResource {
   form(): Schema {
     return Schema.make([TextInput.make("name").label("Name").required().maxLength(60)]);

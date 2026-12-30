@@ -49,6 +49,7 @@ const worry = (value: unknown): "danger" | "warning" | "neutral" | "success" =>
   // "Specieses" and puts that in the navigation and every breadcrumb.
   pluralLabel: "Species",
   navigationGroup: "Reference",
+  icon: "tag",
 })
 export class SpeciesResource implements PanelResource {
   form(): Schema {

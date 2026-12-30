@@ -137,7 +137,12 @@ const ROLE_TONES: Readonly<Record<string, EntryTone>> = {
   guest: "warning",
 };
 
-@PanelResource({ model: "Person", slug: "people", navigationGroup: "Directory" })
+@PanelResource({
+  model: "Person",
+  slug: "people",
+  navigationGroup: "Directory",
+  icon: "user",
+})
 export class PersonResource {
   readonly #cities: Cities;
 

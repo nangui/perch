@@ -21,7 +21,7 @@ const HABITAT = {
   urban: "Urban",
 };
 
-@PanelResource({ model: "Site", navigationGroup: "Reference" })
+@PanelResource({ model: "Site", navigationGroup: "Reference", icon: "link" })
 export class SitesResource implements PanelResource {
   form(): Schema {
     return Schema.make([

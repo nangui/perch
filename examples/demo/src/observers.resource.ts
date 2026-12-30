@@ -13,7 +13,7 @@ import {
 import { PanelResource } from "@perchjs/nest";
 import { isWarden } from "./who.js";
 
-@PanelResource({ model: "Observer", navigationGroup: "Reference" })
+@PanelResource({ model: "Observer", navigationGroup: "Reference", icon: "users" })
 export class ObserversResource implements PanelResource {
   form(): Schema {
     return Schema.make([

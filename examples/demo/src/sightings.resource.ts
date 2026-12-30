@@ -35,7 +35,7 @@ const CERTAINTY = {
   possible: "Possible",
 };
 
-@PanelResource({ model: "Sighting", navigationGroup: "Records" })
+@PanelResource({ model: "Sighting", navigationGroup: "Records", icon: "eye" })
 export class SightingsResource implements PanelResource {
   form(): Schema {
     return Schema.make([
