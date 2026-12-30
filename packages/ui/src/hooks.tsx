@@ -39,7 +39,7 @@ export const HOOK_POSITIONS = [
   /** Above everything, inside the shell. The banner position. */
   "shell.start",
   "shell.end",
-  /** In the bar across the top, before and after who is signed in. */
+  /** In the bar over the page, between the menu's button and the theme's. */
   "topbar.start",
   "topbar.end",
   /** Inside the navigation, before and after its groups. */

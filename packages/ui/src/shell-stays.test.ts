@@ -31,11 +31,15 @@ describe("the shell while the page scrolls", () => {
     expect(wide(".perch-nav__groups")).toContain("overflow-y: auto");
   });
 
-  it("keeps the bar at the top, and the menu under it", () => {
+  it("keeps the bar at the top, beside the menu and not over it", () => {
     expect(wide(".perch-topbar")).toContain("position: sticky");
-    expect(wide(".perch-topbar + .perch-shell__body > .perch-nav")).toContain(
-      "calc(100dvh - var(--perch-topbar-height",
-    );
+  });
+
+  it("takes the menu away where it was folded, and only where it is a column", () => {
+    // On a phone the menu has a fold of its own, and one put away at a desk
+    // must not be missing there.
+    expect(wide('.perch-nav[data-folded="true"]')).toContain("display: none");
+    expect(STYLES.split('[data-folded="true"]')).toHaveLength(2);
   });
 
   it("never leaves what the keyboard reached under the bar", () => {

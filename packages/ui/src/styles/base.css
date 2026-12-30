@@ -188,6 +188,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* The window's own scrollbar follows the document and not the body, where the
+     theme is stamped: a light bar down the side of a dark page. */
+  html:has(> body[data-perch-theme="dark"]) {
+    color-scheme: dark;
+  }
+
   .perch-root *,
   .perch-root *::before,
   .perch-root *::after {

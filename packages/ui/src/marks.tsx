@@ -263,3 +263,47 @@ export function MenuMark(): ReactNode {
     </svg>
   );
 }
+
+/** A window with its side column, on the button that folds the menu. */
+export function FoldMark(): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+    >
+      <rect x="1.7" y="2.2" width="12.6" height="11.6" rx="2" />
+      <path d="M6 2.2v11.6" />
+    </svg>
+  );
+}
+
+/** The theme on the page: a sun by day and a moon by night. */
+export function ThemeMark({ dark }: { readonly dark: boolean }): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {dark ? (
+        <path d="M13.8 9.6A6 6 0 0 1 6.4 2.2a6 6 0 1 0 7.4 7.4z" />
+      ) : (
+        <>
+          <circle cx="8" cy="8" r="2.8" />
+          <path d="M8 1.2v1.4M8 13.4v1.4M1.2 8h1.4M13.4 8h1.4M3.2 3.2l1 1M11.8 11.8l1 1M12.8 3.2l-1 1M4.2 11.8l-1 1" />
+        </>
+      )}
+    </svg>
+  );
+}

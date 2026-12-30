@@ -10,27 +10,51 @@
   }
 
   /**
-   * The bar across the top, and who is signed in.
+   * The bar over the page: the menu's button, the theme's, and a plugin's own.
    *
-   * Drawn only when something is in it — the component decides that, not this
+   * Beside the menu and not over it, so the panel's name keeps its corner.
+   * Drawn only when something is in it: the component decides that, not this
    * file, because an empty bar that is merely invisible still takes its space.
    */
   .perch-topbar {
-    @apply flex items-center gap-(--perch-space-3) px-(--perch-space-5)
-      py-(--perch-space-2) bg-surface;
+    @apply flex items-center gap-(--perch-space-4) px-(--perch-space-9)
+      py-(--perch-space-4) bg-surface-page;
     border-bottom: 1px solid var(--perch-border);
   }
 
-  /* A height of its own, because the menu starts where it ends. */
   @variant wide {
     .perch-topbar {
       @apply sticky top-0 z-15;
       height: var(--perch-topbar-height, 56px);
     }
+  }
 
-    .perch-topbar + .perch-shell__body > .perch-nav {
-      top: var(--perch-topbar-height, 56px);
-      height: calc(100dvh - var(--perch-topbar-height, 56px));
+  @variant narrow {
+    .perch-topbar {
+      @apply px-(--perch-space-7);
+    }
+
+    /* The menu folds behind a button of its own there. */
+    .perch-topbar__fold {
+      @apply hidden;
+    }
+
+    /* One button does not earn a line of a phone: it goes up beside the
+       panel's name. A plugin's bar keeps its line, and so does the bar of a
+       panel with no name to sit beside. */
+    .perch-nav:has(> .perch-brand)
+      + .perch-shell__column
+      > .perch-topbar:not([data-plugin]) {
+      @apply absolute top-0 right-0;
+      /* The menu's own ground shows through. */
+      background: none;
+      border-bottom: 0;
+      height: 64px;
+    }
+
+    /* The name's link stops short of the button beside it. */
+    .perch-nav > .perch-brand {
+      @apply mr-[48px];
     }
   }
 
@@ -149,12 +173,17 @@
      stayed a column beside the page, as wide as its longest link. */
   @variant narrow {
     .perch-shell__body {
-      @apply block;
+      @apply relative block;
     }
   }
 
-  .perch-shell__main {
+  /* The bar and the page under it, beside the menu. */
+  .perch-shell__column {
     @apply flex-1 min-w-0;
+  }
+
+  .perch-shell__main {
+    @apply min-w-0;
     padding: var(--perch-space-8) var(--perch-space-9) var(--perch-space-10);
   }
 
@@ -198,6 +227,14 @@
 
     .perch-nav > .perch-brand ~ .perch-nav__groups {
       @apply pt-(--perch-space-6);
+    }
+  }
+
+  /* Put away, and only here: on a phone the menu has a fold of its own, and one
+     put away at a desk would be missing there with nothing to bring it back. */
+  @variant wide {
+    .perch-nav[data-folded="true"] {
+      @apply hidden;
     }
   }
 

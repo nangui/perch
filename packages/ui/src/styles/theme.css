@@ -40,6 +40,7 @@
   --color-success-surface: var(--perch-success-surface);
   --color-surface: var(--perch-surface);
   --color-surface-muted: var(--perch-surface-muted);
+  --color-surface-page: var(--perch-surface-page);
   --color-surface-raised: var(--perch-surface-raised);
   --color-surface-skeleton: var(--perch-surface-skeleton);
   --color-surface-skeleton-strong: var(--perch-surface-skeleton-strong);

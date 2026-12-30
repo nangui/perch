@@ -10,7 +10,7 @@
  * path and the same file works under any `setGlobalPrefix`.
  */
 import { RenderHooks } from "./hooks.js";
-import { PanelTopbar } from "./PanelTopbar.js";
+import { PanelShell } from "./PanelShell.js";
 import { RecordPages } from "./RecordPages.js";
 import type { RecordPage } from "./RecordPages.js";
 import type { PanelUserMenu } from "./PanelUser.js";
@@ -25,7 +25,6 @@ import { PanelView } from "./PanelView.js";
 import { keepFlash, takeFlash } from "./flash.js";
 import type { Brand } from "./PanelBrand.js";
 import type { NavigationGroup } from "./PanelNav.js";
-import { PanelNav } from "./PanelNav.js";
 import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
 import { PanelList } from "./PanelList.js";
 import type { ManagedRelation } from "./PanelRelations.js";
@@ -68,13 +67,14 @@ export function mount(element: HTMLElement): void {
 
   const brand = brandOf(element.dataset["brand"]);
   const who = userMenuOf(element.dataset["userMenu"]);
-  const menu = (
-    <PanelNav
-      groups={groupsOf(navigation)}
-      {...(brand === undefined ? {} : { brand })}
-      {...(who === undefined ? {} : { user: who })}
-    />
-  );
+  // The menu and the bar, the same round every page.
+  const frame = {
+    groups: groupsOf(navigation),
+    ...(brand === undefined ? {} : { brand }),
+    ...(who === undefined ? {} : { user: who }),
+    folded: element.dataset["menu"] === "folded",
+    themeSwitch: element.dataset["themeSwitch"] !== "false",
+  };
   const recordPages = recordPagesOf(element.dataset["recordPages"]);
   const cards = widgetsOf(element.dataset["widgets"]);
   // Only the shell can know. Absent means savable, which is every form route;
@@ -86,32 +86,24 @@ export function mount(element: HTMLElement): void {
     // reader here, said here instead.
     const flash = takeFlash();
     createRoot(element).render(
-      <div className="perch-shell">
-        <RenderHooks at="shell.start" />
-        <PanelTopbar />
-        <div className="perch-shell__body">
-          {menu}
-          <div className="perch-shell__main">
-            <RenderHooks at="page.start" />
-            <PanelList
-              initial={JSON.parse(payload) as RecordsPage}
-              title={title}
-              {...(flash === undefined ? {} : { flash })}
-              fetchPage={(request) => records(api, request)}
-              runAction={(name, ids, data, key) => runAction(api, name, ids, data, key)}
-              writeCell={(id, path, value) => writeCell(api, id, path, value)}
-              actionForm={(name, ids) => actionForm(api, name, ids)}
-              actionContent={(name, ids) => actionContent(api, name, ids)}
-              actionState={(name) => (request) =>
-                send(api, "create", undefined, request, name)
-              }
-              onPage={remember}
-            />
-            <RenderHooks at="page.end" />
-          </div>
-        </div>
-        <RenderHooks at="shell.end" />
-      </div>,
+      <PanelShell {...frame}>
+        <RenderHooks at="page.start" />
+        <PanelList
+          initial={JSON.parse(payload) as RecordsPage}
+          title={title}
+          {...(flash === undefined ? {} : { flash })}
+          fetchPage={(request) => records(api, request)}
+          runAction={(name, ids, data, key) => runAction(api, name, ids, data, key)}
+          writeCell={(id, path, value) => writeCell(api, id, path, value)}
+          actionForm={(name, ids) => actionForm(api, name, ids)}
+          actionContent={(name, ids) => actionContent(api, name, ids)}
+          actionState={(name) => (request) =>
+            send(api, "create", undefined, request, name)
+          }
+          onPage={remember}
+        />
+        <RenderHooks at="page.end" />
+      </PanelShell>,
     );
     return;
   }
@@ -119,32 +111,24 @@ export function mount(element: HTMLElement): void {
   // The trail, the heading and the shell are the same on both: what differs is
   // whether the page can be changed.
   const framed = (body: ReactNode): ReactNode => (
-    <div className="perch-shell">
-      <RenderHooks at="shell.start" />
-      <PanelTopbar />
-      <div className="perch-shell__body">
-        {menu}
-        <div className="perch-shell__main">
-          <Breadcrumb
-            {...(listPath === undefined ? {} : { listPath })}
-            {...(listLabel === undefined ? {} : { listLabel })}
-            current={title}
-          />
-          {/* The list page names itself. A form page had only the trail that led
+    <PanelShell {...frame}>
+      <Breadcrumb
+        {...(listPath === undefined ? {} : { listPath })}
+        {...(listLabel === undefined ? {} : { listLabel })}
+        current={title}
+      />
+      {/* The list page names itself. A form page had only the trail that led
             to it, which says where you came from but not what you are on. */}
-          <h1 className="perch-page__title">{title}</h1>
-          <RecordPages pages={recordPages} />
-          <RenderHooks at="page.start" />
-          {/* Above the page's own tree, because a dashboard is cards with
+      <h1 className="perch-page__title">{title}</h1>
+      <RecordPages pages={recordPages} />
+      <RenderHooks at="page.start" />
+      {/* Above the page's own tree, because a dashboard is cards with
               whatever the page declared under them — and a page that declared
               no card draws nothing here at all. */}
-          <PanelWidgets widgets={cards} load={(card) => stats(card.href)} />
-          {body}
-          <RenderHooks at="page.end" />
-        </div>
-      </div>
-      <RenderHooks at="shell.end" />
-    </div>
+      <PanelWidgets widgets={cards} load={(card) => stats(card.href)} />
+      {body}
+      <RenderHooks at="page.end" />
+    </PanelShell>
   );
 
   // Read once and drawn once. No store to create, because there is no state to

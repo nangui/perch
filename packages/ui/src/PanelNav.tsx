@@ -37,9 +37,11 @@ export interface PanelNavProps {
   readonly brand?: Brand;
   /** Who is signed in. Absent, the menu ends at its links. */
   readonly user?: PanelUserMenu;
+  /** Put away by the reader. Only where it is a column: see the stylesheet. */
+  readonly folded?: boolean;
 }
 
-export function PanelNav({ groups, brand, user }: PanelNavProps): ReactNode {
+export function PanelNav({ groups, brand, user, folded }: PanelNavProps): ReactNode {
   // Whether the menu is open where it is folded. A reader's own business, held
   // here and nowhere else; wider than the fold the button is not drawn and the
   // list always is, so this changes nothing there.
@@ -53,7 +55,12 @@ export function PanelNav({ groups, brand, user }: PanelNavProps): ReactNode {
   const here = groups.flatMap((group) => group.items).find((item) => item.current);
 
   return (
-    <nav className="perch-nav" aria-label="Panel" data-open={open ? "true" : undefined}>
+    <nav
+      className="perch-nav"
+      aria-label="Panel"
+      data-open={open ? "true" : undefined}
+      data-folded={folded === true ? "true" : undefined}
+    >
       <RenderHooks at="sidebar.start" />
       {brand === undefined ? null : <PanelBrand brand={brand} />}
       <button
