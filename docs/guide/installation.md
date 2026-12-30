@@ -110,7 +110,9 @@ npx perch resource Person
 
 The first writes the module and registers it. The second reads a model out of the
 generated representation and writes a resource whose form and table match its columns:
-a file that compiles, passes your lint and runs without editing.
+a file that compiles, passes your lint and runs without editing. A model with a password is
+the exception: the file refuses to save one until you write the hash, in the two hooks it
+leaves for it.
 
 ## Putting it behind your own auth
 

@@ -121,8 +121,42 @@ ${tableBody(meta, fields)}
 ${fields.map((field) => formLine(meta, field)).join("\n")}
     ]);
   }
-}
+${passwordHooks(meta, fields)}}
 `;
+}
+
+/**
+ * What stands between a typed password and a column holding it in clear.
+ *
+ * The algorithm is whatever checks the password at sign-in, which this cannot
+ * know, so each hook refuses until somebody writes it. The one place where a
+ * generated file does not work as it is, and it says where to finish it.
+ */
+function passwordHooks(meta: ModelMeta, fields: readonly InferredField[]): string {
+  const names = fields
+    .filter((field) => field.flavour === "password" && offered(meta, field))
+    .map((field) => field.name);
+  if (names.length === 0) return "";
+
+  return ["mutateFormDataBeforeCreate", "mutateFormDataBeforeSave"]
+    .map(
+      (hook) => `
+  ${hook}(data: Record<string, unknown>): Record<string, unknown> {
+${names
+  .map(
+    (name) => `    if ("${name}" in data) {
+      // Replace with the hash your sign-in checks, and return it in \`data\`.
+      throw new Error(
+        "Hash ${meta.name}.${name} in ${hook} before it is written.",
+      );
+    }`,
+  )
+  .join("\n")}
+    return data;
+  }
+`,
+    )
+    .join("");
 }
 
 /**
@@ -247,9 +281,6 @@ function modifiers(meta: ModelMeta, field: InferredField): string {
   }
   // The one field with a word for it.
   if (field.unique && field.component === "TextInput") out.push(".unique()");
-  // `dehydrated(false)` is what a password field needs: left blank, it must not
-  // overwrite the stored hash with an empty string.
-  if (field.dehydrateWhenEmpty === false) out.push(".dehydrated(false)");
   if (field.helperText !== undefined) {
     out.push(`.helperText(${JSON.stringify(field.helperText)})`);
   }

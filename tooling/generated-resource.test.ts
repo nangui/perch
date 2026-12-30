@@ -149,6 +149,23 @@ describe("a panel started on what it generated", () => {
     }
     expect(resources).toHaveLength(12);
   }, 60_000);
+
+  it.each(["mutateFormDataBeforeCreate", "mutateFormDataBeforeSave"])(
+    "refuses a password until %s hashes it",
+    async (name) => {
+      // Called rather than read, because the file is the only thing between
+      // what was typed and a column holding it in clear.
+      const User = await load("User");
+      const hooks = new User() as Record<string, (data: unknown) => unknown>;
+
+      expect(() => hooks[name]?.({ passwordHash: "typed" })).toThrow(
+        /Hash User\.passwordHash in \w+ before it is written/,
+      );
+      // A save that touches no password has nothing to hash.
+      expect(hooks[name]?.({ email: "a@b.c" })).toEqual({ email: "a@b.c" });
+    },
+    60_000,
+  );
 });
 
 describe("what it refuses to invent", () => {

@@ -99,9 +99,29 @@ describe("what it writes", () => {
       'TextInput.make("email").email().maxLength(255).required().unique(),',
     );
     expect(generated.contents).toContain('TextInput.make("name").maxLength(120),');
-    expect(generated.contents).toContain(".password()");
-    // A password left blank must not overwrite the stored hash with "".
-    expect(generated.contents).toContain(".dehydrated(false)");
+  });
+
+  it("saves the password it asks for", () => {
+    // `.dehydrated(false)` stood here, which is "never saved": the form asked
+    // for a password and threw it away.
+    expect(generated.contents).toContain(
+      'TextInput.make("password").password().required(),',
+    );
+    expect(generated.contents).not.toContain(".dehydrated(false)");
+  });
+
+  it("writes no hook on a model with no password", () => {
+    const { contents } = generateResource(IR, "Country");
+
+    expect(contents).not.toContain("mutateFormData");
+  });
+
+  it("writes no hook over a password the form does not offer", () => {
+    const listed = { ...USER, fields: [field("passwords", { isList: true })] };
+    const { contents } = generateResource({ models: [listed, COUNTRY] }, "User");
+
+    expect(contents).toContain("// passwords — not offered");
+    expect(contents).not.toContain("mutateFormData");
   });
 
   it("turns a to-one relation into a select on the key it writes", () => {
