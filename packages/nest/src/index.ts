@@ -49,6 +49,7 @@ export type {
   UserMenuItem,
 } from "./user-menu.js";
 export { buildUserMenu, PANEL_USER_MENU } from "./user-menu.js";
+export type { PanelBrand } from "./brand.js";
 export type {
   PanelResourcePageOptions,
   ResourcePageMetadata,

@@ -35,6 +35,8 @@ import {
   PANEL_STYLES,
 } from "./panel-assets.js";
 import { PANEL_NAVIGATION_GROUPS } from "./navigation.js";
+import type { PanelBrand } from "./brand.js";
+import { checkBrand, PANEL_BRAND } from "./brand.js";
 import { PANEL_USER_MENU } from "./user-menu.js";
 import { resourceMetadata } from "./resource.js";
 import { PANEL_PATH } from "./panel-path.js";
@@ -55,6 +57,13 @@ import { PANEL_USER_RESOLVER, RequestUserResolver } from "./user-resolver.js";
 export interface PanelModuleOptions {
   /** Where the panel lives, e.g. `/admin`. */
   readonly path: string;
+  /**
+   * What the panel is called, at the head of its menu, and the logo beside it.
+   *
+   * Absent, the menu starts at its links: a panel headed by a name nobody
+   * chose would be headed by this framework's.
+   */
+  readonly brand?: PanelBrand;
   /**
    * The order navigation groups appear in. A group a resource names and this
    * does not still appears, after these and alphabetically — an order nobody
@@ -195,6 +204,7 @@ export class PanelModule {
         { provide: PANEL_STYLES, useValue: options.styles ?? [] },
         { provide: PANEL_NAVIGATION_GROUPS, useValue: options.navigationGroups ?? [] },
         { provide: PANEL_USER_MENU, useValue: options.userMenu },
+        { provide: PANEL_BRAND, useValue: checkBrand(options.brand) },
         // Where the panel is mounted, readable rather than only handed to the
         // router. A harness driving a panel has to address it, and a path
         // written a second time in a test file is one that drifts from this

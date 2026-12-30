@@ -1,3 +1,5 @@
+import type { ResolvedBrand } from "./brand.js";
+
 /**
  * The one page the panel is served as.
  *
@@ -30,6 +32,8 @@ export interface ShellOptions {
   readonly listLabel?: string;
   /** The panel's own menu, already filtered by what this user may reach. */
   readonly navigation?: unknown;
+  /** What the panel is called, and the address its name leads to. */
+  readonly brand?: ResolvedBrand;
   /**
    * Who is signed in, already named and already filtered.
    *
@@ -118,6 +122,10 @@ ${(options.styles ?? [])
     options.navigation === undefined
       ? ""
       : ` data-navigation="${attribute(JSON.stringify(options.navigation))}"`
+  }${
+    options.brand === undefined
+      ? ""
+      : ` data-brand="${attribute(JSON.stringify(options.brand))}"`
   }${
     options.userMenu === undefined
       ? ""

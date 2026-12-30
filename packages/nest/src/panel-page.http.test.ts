@@ -8,6 +8,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { Schema, Select, TextInput } from "@perchjs/core";
 import { afterEach, describe, expect, it } from "vitest";
+import type { PanelBrand } from "./brand.js";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
 import { PanelResource } from "./resource.js";
@@ -42,13 +43,14 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function serve(globalPrefix?: string): Promise<string> {
+async function serve(globalPrefix?: string, brand?: PanelBrand): Promise<string> {
   const moduleRef = await Test.createTestingModule({
     imports: [
       PanelModule.forRoot({
         path: "/admin",
         resources: [PersonResource],
         assets: assets(),
+        ...(brand === undefined ? {} : { brand }),
       }),
     ],
   }).compile();
@@ -117,6 +119,27 @@ describe("the create page", () => {
     const html = await (await fetch(`${url}/admin/%70eople/create`)).text();
 
     expect(html).toContain('data-api="/admin/api/people"');
+  });
+
+  it("says what the panel is called, and where its front door is", async () => {
+    // The address is worked out from the request, as every other one is: a
+    // prefix is the host's, and the option never hears of it.
+    const url = await serve("api/v1", { name: "Acme", logo: "/logo.svg" });
+    const html = await (await fetch(`${url}/api/v1/admin/people/create`)).text();
+    const raw = /data-brand="([^"]*)"/.exec(html)?.[1] ?? "{}";
+
+    expect(JSON.parse(raw.replaceAll("&quot;", '"'))).toEqual({
+      name: "Acme",
+      logo: "/logo.svg",
+      href: "/api/v1/admin",
+    });
+  });
+
+  it("says nothing of a name nobody gave", async () => {
+    const url = await serve();
+    const html = await (await fetch(`${url}/admin/people/create`)).text();
+
+    expect(html).not.toContain("data-brand");
   });
 
   it("answers 404 for a resource that is not registered", async () => {

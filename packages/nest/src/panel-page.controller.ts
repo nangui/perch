@@ -27,6 +27,8 @@ import type {
   Schema,
 } from "@perchjs/core";
 import { buildNavigation, PANEL_NAVIGATION_GROUPS } from "./navigation.js";
+import type { PanelBrand, ResolvedBrand } from "./brand.js";
+import { PANEL_BRAND } from "./brand.js";
 import { buildUserMenu, PANEL_USER_MENU } from "./user-menu.js";
 import { CustomPageRegistry } from "./custom-page-registry.js";
 import { buildRoster } from "./widget-roster.js";
@@ -70,6 +72,7 @@ export class PanelPageController {
   readonly #data: DataAdapter | null;
   readonly #groups: readonly string[];
   readonly #userMenu: UserMenu | undefined;
+  readonly #brand: PanelBrand | undefined;
   readonly #urls: Pick<ResolveOptions, "fileUrl">;
   readonly #disks: PanelDisks;
 
@@ -84,10 +87,12 @@ export class PanelPageController {
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
     @Inject(PANEL_NAVIGATION_GROUPS) groups: readonly string[],
     @Inject(PANEL_USER_MENU) userMenu: UserMenu | undefined,
+    @Inject(PANEL_BRAND) brand: PanelBrand | undefined,
     @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#groups = groups;
     this.#userMenu = userMenu;
+    this.#brand = brand;
     this.#registry = registry;
     this.#pages = pages;
     this.#widgets = widgets;
@@ -190,6 +195,7 @@ export class PanelPageController {
       operation: "list",
       payload: records,
       navigation: await this.#navigation(request, root, slug),
+      ...this.#named(root),
       ...(await this.#user(request)),
       scriptFile: entry(this.#assets, "panel.js"),
       ...(this.#scripts.length === 0 ? {} : { scripts: this.#scripts }),
@@ -410,6 +416,7 @@ export class PanelPageController {
       operation: "edit",
       payload: serialise(resolved),
       navigation: await this.#navigation(request, root, slug),
+      ...this.#named(root),
       ...(await this.#user(request)),
       ...(list === undefined
         ? {}
@@ -519,6 +526,7 @@ export class PanelPageController {
       operation: "edit",
       payload: serialise(resolved),
       navigation: await this.#navigation(request, root, path),
+      ...this.#named(root),
       ...(await this.#user(request)),
       // Absent rather than empty: a page that holds no card, and a page whose
       // every card this reader may not have, both draw no grid at all.
@@ -549,6 +557,13 @@ export class PanelPageController {
       currentSlug,
       this.#pages.all(),
     );
+  }
+
+  /** The panel's name, and its own address under whatever prefix this is. */
+  #named(root: string): { brand?: ResolvedBrand } {
+    if (this.#brand === undefined) return {};
+    // Empty for a panel mounted at the root, and an empty address is this page.
+    return { brand: { ...this.#brand, href: root === "" ? "/" : root } };
   }
 
   /**
@@ -606,6 +621,7 @@ export class PanelPageController {
 
     return renderShell({
       navigation,
+      ...this.#named(root),
       ...(await this.#user(page.request)),
       ...(strip.length === 0 ? {} : { recordPages: strip }),
       root,
