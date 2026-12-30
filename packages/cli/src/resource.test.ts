@@ -104,10 +104,46 @@ describe("what it writes", () => {
     expect(generated.contents).toContain(".dehydrated(false)");
   });
 
-  it("turns a to-one relation into a select on the target's label", () => {
+  it("turns a to-one relation into a select on the key it writes", () => {
+    // Named after the column and labelled after the relation: the panel refuses
+    // a field that names no column, and nobody reads "Country id".
     expect(generated.contents).toContain(
-      'Select.make("country").relationship("country", "name"),',
+      'Select.make("countryId").label("Country").relationship("country", "name"),',
     );
+  });
+
+  it("comments a to-one whose key is on the other side", () => {
+    // Half of a one-to-one. This table has nothing to write.
+    const inverse: RelationMeta = {
+      ...country,
+      name: "passport",
+      foreignKeyFields: [],
+      referencedFields: [],
+    };
+    const { contents } = generateResource(
+      { models: [{ ...USER, relations: [inverse] }, COUNTRY] },
+      "User",
+    );
+
+    expect(contents).toContain("// passport — not offered: its key is on Country");
+    expect(contents).not.toContain("Select");
+  });
+
+  it("comments a to-one held by several columns", () => {
+    const composite: RelationMeta = {
+      ...country,
+      foreignKeyFields: ["countryId", "regionId"],
+      referencedFields: ["id", "region"],
+    };
+    const { contents } = generateResource(
+      { models: [{ ...USER, relations: [composite] }, COUNTRY] },
+      "User",
+    );
+
+    expect(contents).toContain(
+      "// country — not offered: its key is countryId + regionId, and a select writes one column",
+    );
+    expect(contents).not.toContain("Select");
   });
 
   it("comments an excluded field where it would have been, with the reason", () => {
@@ -118,8 +154,8 @@ describe("what it writes", () => {
     expect(generated.contents).toContain("// deletedAt — not offered: soft-delete");
   });
 
-  it("never writes a foreign key, which the relation already carries", () => {
-    expect(generated.contents).not.toContain("countryId");
+  it("offers a foreign key once, through its relation", () => {
+    expect(generated.contents.match(/countryId/g)).toHaveLength(1);
   });
 
   it("never puts a password in the table", () => {

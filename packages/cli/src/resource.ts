@@ -13,7 +13,7 @@
  * reads the file why the generator left it alone.
  */
 import type { ComponentKind, InferredField, Ir, ModelMeta } from "@perchjs/core";
-import { findModel, inferModel } from "@perchjs/core";
+import { findModel, inferModel, titled } from "@perchjs/core";
 import type { Entry } from "./module-edit.js";
 import { importFrom, normaliseRoot } from "./module-edit.js";
 
@@ -82,7 +82,7 @@ export function resourceEntry(generated: ResourceSource, src = "src"): Entry {
 
 function file(meta: ModelMeta, fields: readonly InferredField[]): string {
   const used = new Set<string>(
-    fields.filter((field) => offered(field)).map((field) => field.component),
+    fields.filter((field) => offered(meta, field)).map((field) => field.component),
   );
   used.add("Schema");
   used.add("Table");
@@ -106,7 +106,7 @@ ${tableBody(meta, fields)}
 
   form(): Schema {
     return Schema.make([
-${fields.map((field) => formLine(field)).join("\n")}
+${fields.map((field) => formLine(meta, field)).join("\n")}
     ]);
   }
 }
@@ -149,20 +149,48 @@ ${shown
       .defaultSort("${meta.labelField}");`;
 }
 
-/** True when this field can be written as a line that compiles. */
-function offered(field: InferredField): boolean {
-  return field.excludedFromForm === undefined && BUILDABLE.has(field.component);
+/** True when this field can be written as a line that compiles and boots. */
+function offered(meta: ModelMeta, field: InferredField): boolean {
+  return refusal(meta, field) === undefined && BUILDABLE.has(field.component);
+}
+
+/**
+ * Why the form does not offer this field, where it does not.
+ *
+ * What inference refuses, and then the relations no select can write. Half of a
+ * one-to-one keeps its key on the other table, so there is no column here; and
+ * a key of several columns is more than the one value a select holds.
+ */
+function refusal(meta: ModelMeta, field: InferredField): string | undefined {
+  if (field.excludedFromForm !== undefined) return field.excludedFromForm;
+  if (field.relationship === undefined) return undefined;
+
+  const keys = keysOf(meta, field);
+  if (keys.length === 0) return `its key is on ${field.relationship.model}`;
+  if (keys.length > 1) {
+    return `its key is ${keys.join(" + ")}, and a select writes one column`;
+  }
+  return undefined;
+}
+
+/** The columns of this model a relation is held by. */
+function keysOf(meta: ModelMeta, field: InferredField): readonly string[] {
+  const relation = meta.relations.find((one) => one.name === field.name);
+  return relation?.foreignKeyFields ?? [];
 }
 
 /** A field the form does not offer, written where it would have been. */
-function formLine(field: InferredField): string {
-  if (field.excludedFromForm !== undefined) {
-    return `      // ${field.name} — not offered: ${field.excludedFromForm}`;
+function formLine(meta: ModelMeta, field: InferredField): string {
+  const refused = refusal(meta, field);
+  if (refused !== undefined) {
+    return `      // ${field.name} — not offered: ${refused}`;
   }
   if (!BUILDABLE.has(field.component)) {
     return `      // ${field.name} — wants ${field.component}, which is not built yet`;
   }
-  return `      ${field.component}.make("${field.name}")${modifiers(field)},`;
+  // Inference names a relation, and a form writes a column.
+  const [name = field.name] = keysOf(meta, field);
+  return `      ${field.component}.make("${name}")${modifiers(field)},`;
 }
 
 /**
@@ -173,6 +201,9 @@ function modifiers(field: InferredField): string {
   const out: string[] = [];
 
   if (field.relationship !== undefined) {
+    // Labelled after the relation, or the heading is read off the column and
+    // says "Country id".
+    out.push(`.label("${titled(field.name)}")`);
     out.push(`.relationship("${field.name}", "${field.relationship.labelField}")`);
   }
   if (field.flavour === "email") out.push(".email()");
