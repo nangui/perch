@@ -69,6 +69,13 @@ describe.each(RAMPS)("the %s ramp", (which) => {
         4.5,
       );
     }
+    // And on the page's own ground, where a breadcrumb and a filter's name sit.
+    for (const name of ["content-secondary", "content-muted"]) {
+      expect(
+        against(name, "surface-page"),
+        `${name} on the page`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
     // Subtle is for what a reader may skip past — a hint, a unit — so it is held
     // to what large text asks rather than to what body text does.
     expect(against("content-subtle", "surface")).toBeGreaterThanOrEqual(3);

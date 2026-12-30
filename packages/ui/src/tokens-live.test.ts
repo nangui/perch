@@ -119,4 +119,18 @@ describe("the token sheet", () => {
 
     expect([...new Set(missing)]).toEqual([]);
   });
+
+  it("writes no step of a scale the scale does not have", () => {
+    // `gap: "9"` with no ninth step is not an error to the engine either: it
+    // writes `gap: 9`, which no browser reads. The space between a form's
+    // sections was that, and so was nothing.
+    const sheet = readFileSync(join(HERE, "panda.css"), "utf8");
+    const raw = [
+      ...sheet.matchAll(
+        /^\s*((?:padding|margin|inset)(?:-[a-z]+)*|(?:row-|column-)?gap|font-size|(?:[a-z]+-)*radius|box-shadow):\s*([1-9]\d*|xs|sm|md|lg|\d?xl|base|control|panel|raised);/gm,
+      ),
+    ].map((found) => `${found[1] ?? ""}: ${found[2] ?? ""}`);
+
+    expect(raw).toEqual([]);
+  });
 });

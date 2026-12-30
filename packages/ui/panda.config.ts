@@ -33,80 +33,80 @@ import { defineConfig } from "@pandacss/dev";
 const RAMP: Readonly<
   Record<`--perch-${string}`, readonly [light: string, dark: string]>
 > = {
-  "--perch-accent": ["#21594a", "#6cbfa5"],
-  "--perch-accent-border": ["#dbe6e2", "#24413a"],
-  "--perch-accent-hover": ["#163f34", "#8ed4bd"],
-  "--perch-accent-ring": ["rgb(33 89 74 / 0.28)", "rgb(108 191 165 / 0.32)"],
-  "--perch-accent-surface": ["#f2f7f5", "#14231f"],
-  "--perch-accent-track": ["#a8bdb5", "#3d6b5e"],
-  "--perch-accent-track-border": ["#8ba79d", "#4e8071"],
-  "--perch-border": ["#dfe3e6", "#333c41"],
-  "--perch-border-hover": ["#59646a", "#8c979d"],
-  "--perch-border-strong": ["#8a9398", "#6b757b"],
-  "--perch-border-subtle": ["#eef0f1", "#262d31"],
-  "--perch-content": ["#14181a", "#eef0f1"],
-  "--perch-content-inverse": ["#ffffff", "#0d1012"],
-  "--perch-content-muted": ["#59646a", "#a3adb2"],
-  "--perch-content-secondary": ["#3c464b", "#c4cace"],
-  "--perch-content-subtle": ["#616c72", "#8c979d"],
-  "--perch-danger": ["#a32b1c", "#e8705c"],
-  "--perch-danger-border": ["#e3c9c4", "#4a2622"],
-  "--perch-danger-content": ["#7d2114", "#f4a396"],
-  "--perch-danger-surface": ["#fdf4f2", "#241412"],
-  "--perch-danger-surface-strong": ["#fbe9e5", "#2e1a17"],
-  "--perch-overlay-scrim": ["rgb(20 24 26 / 0.4)", "rgb(0 0 0 / 0.6)"],
-  "--perch-pending-border": ["#c9c3a8", "#4a4635"],
-  "--perch-pending-surface": ["#fbfaf5", "#1f1d16"],
+  "--perch-accent": ["#18181b", "#fafafa"],
+  "--perch-accent-border": ["#d4d4d8", "#3f3f46"],
+  "--perch-accent-hover": ["#3f3f46", "#d4d4d8"],
+  "--perch-accent-ring": ["rgb(113 113 122 / 0.45)", "rgb(161 161 170 / 0.45)"],
+  "--perch-accent-surface": ["#f1f1f3", "#27272a"],
+  "--perch-accent-track": ["#a1a1aa", "#71717a"],
+  "--perch-accent-track-border": ["#8f8f98", "#8b8b94"],
+  "--perch-border": ["#e4e4e7", "#2e2e33"],
+  "--perch-border-hover": ["#6b6b74", "#a1a1aa"],
+  "--perch-border-strong": ["#92929a", "#6c6c76"],
+  "--perch-border-subtle": ["#f1f1f3", "#26262a"],
+  "--perch-content": ["#09090b", "#fafafa"],
+  "--perch-content-inverse": ["#ffffff", "#18181b"],
+  "--perch-content-muted": ["#6b6b74", "#a1a1aa"],
+  "--perch-content-secondary": ["#3f3f46", "#d4d4d8"],
+  "--perch-content-subtle": ["#71717a", "#8b8b94"],
+  "--perch-danger": ["#c81e1e", "#f87171"],
+  "--perch-danger-border": ["#f5c6c6", "#5b2323"],
+  "--perch-danger-content": ["#991b1b", "#fca5a5"],
+  "--perch-danger-surface": ["#fef2f2", "#2a1515"],
+  "--perch-danger-surface-strong": ["#fee2e2", "#3a1a1a"],
+  "--perch-overlay-scrim": ["rgb(9 9 11 / 0.5)", "rgb(0 0 0 / 0.65)"],
+  "--perch-pending-border": ["#e2d9b5", "#4a4430"],
+  "--perch-pending-surface": ["#fefcf3", "#201e16"],
   "--perch-shadow-dragging": [
-    "0 8px 18px rgb(20 24 26 / 0.14)",
+    "0 8px 18px rgb(9 9 11 / 0.14)",
     "0 8px 18px rgb(0 0 0 / 0.6)",
   ],
   "--perch-shadow-overlay": [
-    "0 12px 32px rgb(20 24 26 / 0.14)",
+    "0 12px 32px rgb(9 9 11 / 0.14)",
     "0 14px 36px rgb(0 0 0 / 0.6)",
   ],
   "--perch-shadow-panel": [
-    "0 1px 2px rgb(20 24 26 / 0.05), 0 4px 12px rgb(20 24 26 / 0.07)",
+    "0 1px 3px rgb(9 9 11 / 0.06), 0 1px 2px rgb(9 9 11 / 0.04)",
     "0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px rgb(0 0 0 / 0.45)",
   ],
   "--perch-shadow-popover": [
-    "0 6px 16px rgb(20 24 26 / 0.1)",
+    "0 6px 16px rgb(9 9 11 / 0.1)",
     "0 6px 16px rgb(0 0 0 / 0.5)",
   ],
   "--perch-shadow-raised": [
-    "0 1px 1px rgb(20 24 26 / 0.04), 0 2px 4px rgb(20 24 26 / 0.06)",
-    "0 1px 1px rgb(0 0 0 / 0.3), 0 2px 4px rgb(0 0 0 / 0.4)",
+    "0 1px 2px rgb(9 9 11 / 0.05)",
+    "0 1px 2px rgb(0 0 0 / 0.3)",
   ],
-  "--perch-success-content": ["#15503a", "#86d0ac"],
-  "--perch-success-surface": ["#dff0e7", "#14261d"],
-  "--perch-surface": ["#ffffff", "#181d20"],
-  "--perch-surface-muted": ["#f6f7f8", "#23292c"],
-  "--perch-surface-page": ["#e9ebec", "#0b0e0f"],
-  "--perch-surface-raised": ["#ffffff", "#22282b"],
-  "--perch-surface-skeleton": ["#e2e6e8", "#283034"],
-  "--perch-surface-skeleton-strong": ["#eceef0", "#222a2d"],
-  "--perch-surface-sunken": ["#eef0f1", "#232a2e"],
-  "--perch-warning-content": ["#6b4700", "#e5c07b"],
-  "--perch-warning-surface": ["#f6ecd6", "#2a2013"],
+  "--perch-success-content": ["#166534", "#86efac"],
+  "--perch-success-surface": ["#e9f9ef", "#12261a"],
+  "--perch-surface": ["#ffffff", "#18181b"],
+  "--perch-surface-muted": ["#f4f4f5", "#242428"],
+  "--perch-surface-page": ["#f1f1f3", "#09090b"],
+  "--perch-surface-raised": ["#ffffff", "#232327"],
+  "--perch-surface-skeleton": ["#e4e4e7", "#2a2a2f"],
+  "--perch-surface-skeleton-strong": ["#eeeef0", "#27272a"],
+  "--perch-surface-sunken": ["#eeeef0", "#1f1f23"],
+  "--perch-warning-content": ["#854d0e", "#fcd34d"],
+  "--perch-warning-surface": ["#fef6dc", "#2b210c"],
 };
 
 /**
  * What does not change with the ramp: the type stack, the scales, the sizes.
  */
 const FIXED: Properties = {
-  "--perch-control-height": "34px",
-  "--perch-control-height-inner": "32px",
-  "--perch-control-height-sm": "28px",
+  "--perch-control-height": "36px",
+  "--perch-control-height-inner": "34px",
+  "--perch-control-height-sm": "32px",
   "--perch-focus-ring":
     "0 0 0 1px var(--perch-surface), 0 0 0 3px var(--perch-accent-ring)",
   "--perch-font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   "--perch-font-sans":
     'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  "--perch-help-line-height": "18px",
+  "--perch-help-line-height": "20px",
   "--perch-modal-width": "28rem",
-  "--perch-radius": "6px",
-  "--perch-radius-lg": "10px",
-  "--perch-radius-sm": "4px",
+  "--perch-radius": "8px",
+  "--perch-radius-lg": "12px",
+  "--perch-radius-sm": "6px",
   "--perch-space-1": "2px",
   "--perch-space-10": "32px",
   "--perch-space-2": "4px",
@@ -117,8 +117,8 @@ const FIXED: Properties = {
   "--perch-space-7": "16px",
   "--perch-space-8": "20px",
   "--perch-space-9": "24px",
-  "--perch-text-2xl": "26px",
-  "--perch-text-base": "13px",
+  "--perch-text-2xl": "24px",
+  "--perch-text-base": "14px",
   "--perch-text-control": "14px",
   "--perch-text-lg": "16px",
   "--perch-text-sm": "12px",
@@ -279,8 +279,9 @@ export default defineConfig({
      * did before this moved, and reordering would have quietly changed it.
      */
 
-    /* The same card the sections are, so a form ends on the surface it was
-       written on rather than with a button loose on the page ground. */
+    /* Under the card and on the page's own ground: a card holding one button
+       and nothing else weighed as much as the fields above it. The line sits
+       close enough to the last of them to read as theirs. */
 
     /**
      * A value from a closed set: the shape says "one of a few things" before
@@ -418,15 +419,14 @@ export default defineConfig({
      */
     ".perch-list__search": {
       display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))",
+      // Ten rem and not eleven, so that a search, a choice, a range and one more
+      // leave Apply a cell on their own line at a laptop's width.
+      gridTemplateColumns: "repeat(auto-fill, minmax(10rem, 1fr))",
       alignItems: "start",
-      gap: "var(--perch-space-4) var(--perch-space-5)",
-      padding: "5",
-      marginBottom: "6",
-      background: "surface",
-      borderRadius: "lg",
-      // A panel, not a card — it holds the controls for everything below it.
-      boxShadow: "panel",
+      gap: "var(--perch-space-6) var(--perch-space-5)",
+      // On the page rather than in a card: the controls carry their own frames,
+      // and a card round them competed with the one holding the rows.
+      marginBottom: "7",
     },
 
     /* Apply in the next cell after the last filter, on the line of the
@@ -530,7 +530,7 @@ export default defineConfig({
       gap: "1",
       background: "surface",
       border: "1px solid var(--perch-border)",
-      borderRadius: "var(--perch-space-2)",
+      borderRadius: "md",
       boxShadow: "popover",
     },
 
@@ -545,13 +545,21 @@ export default defineConfig({
       background: "surface",
       border: "1px solid var(--perch-border)",
       borderRadius: "lg",
+      boxShadow: "panel",
+      // Each row is a card of its own there, and this was a frame round them.
+      _narrow: {
+        background: "none",
+        border: "0",
+        borderRadius: "0",
+        boxShadow: "none",
+      },
     },
 
     ".perch-list__failure": { marginBottom: "5", color: "danger-content" },
 
     /* Each control under its own name. A row of boxes all reading "Any" is
        three identical controls to anybody reading the page by eye. */
-    ".perch-list__narrow": { display: "flex", flexDirection: "column", gap: "1" },
+    ".perch-list__narrow": { display: "flex", flexDirection: "column", gap: "2" },
 
     /* The same treatment a field's label gets, because it is the same thing:
        the name of the control under it. */
@@ -582,14 +590,16 @@ export default defineConfig({
       gridTemplateAreas: '"name name name name" "from dash to ."',
       gridTemplateColumns: "auto auto auto 1fr",
       alignItems: "center",
-      gap: "var(--perch-space-1) var(--perch-space-2)",
+      gap: "2",
       minWidth: "0",
+      // Both are the browser's, two pixels each, off the line of every other.
+      margin: "0",
       padding: "0",
       border: "0",
       _narrow: { gridColumn: "1 / -1" },
     },
 
-    ".perch-list__range > .perch-list__narrow-name": { gridArea: "name" },
+    ".perch-list__range > .perch-list__narrow-name": { gridArea: "name", padding: "0" },
 
     ".perch-list__range-end": { display: "block", minWidth: "0" },
 
@@ -633,11 +643,9 @@ export default defineConfig({
       alignItems: "center",
       gap: "2",
       paddingInline: "2",
-      color: "content-muted",
-      fontSize: "sm",
-      fontWeight: "600",
-      letterSpacing: "0.07em",
-      textTransform: "uppercase",
+      color: "content",
+      fontSize: "control",
+      fontWeight: "500",
     },
 
     /* Under the title, above what the layout holds. */
@@ -719,6 +727,7 @@ export default defineConfig({
     ".perch-layout--section": {
       padding: "8",
       background: "surface",
+      border: "1px solid var(--perch-border)",
       borderRadius: "lg",
       // Lifted rather than outlined: a border was the only thing separating
       // this from the page, and every other rectangle had the same one.
@@ -726,6 +735,23 @@ export default defineConfig({
     },
 
     ".perch-layout--schema > .perch-layout__body": { gap: "9" },
+
+    /* A form that declares no section is drawn on one card, the surface a
+       section would have given it: its fields lay bare on the page ground.
+       Under the shell's main, because a dialog is a surface already. */
+    ".perch-shell__main .perch-form > .perch-layout--schema:not(:has(.perch-layout--section)):has(> .perch-layout__body > *)":
+      {
+        padding: "9",
+        background: "surface",
+        border: "1px solid var(--perch-border)",
+        borderRadius: "lg",
+        boxShadow: "raised",
+      },
+    /* Each field keeps a line under it for its message, which is most of the
+       space between two already. */
+    ".perch-shell__main .perch-form > .perch-layout--schema:not(:has(.perch-layout--section)) > .perch-layout__body":
+      { rowGap: "4" },
+    ".perch-layout__body > .perch-toggle-row": { paddingBottom: "7" },
 
     /* The whole heading is the control where a section folds: a title beside a
        small arrow is a target most people aim at and miss. */
@@ -1218,7 +1244,7 @@ export default defineConfig({
       display: "flex",
       alignItems: "center",
       gap: "5",
-      height: "42px",
+      minHeight: "52px",
       padding: "0 var(--perch-space-7)",
       borderBottom: "1px solid var(--perch-border)",
     },
@@ -1391,9 +1417,9 @@ export default defineConfig({
       display: "inline-flex",
       alignItems: "center",
       padding: "var(--perch-space-1) var(--perch-space-3)",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       fontSize: "sm",
-      fontWeight: "600",
+      fontWeight: "500",
     },
 
     ".perch-badge--success": {
@@ -1434,11 +1460,7 @@ export default defineConfig({
       display: "flex",
       alignItems: "center",
       gap: "5",
-      marginTop: "9",
-      padding: "var(--perch-space-6) var(--perch-space-8)",
-      background: "surface",
-      border: "1px solid var(--perch-border)",
-      borderRadius: "lg",
+      marginTop: "8",
     },
 
     ".perch-form-actions__status": { fontSize: "base", color: "content-muted" },
@@ -1458,6 +1480,8 @@ export default defineConfig({
     /* The platform's own element, opened with `showModal()`. The focus trap,
        the Escape key and painting above everything else come with it. */
     ".perch-modal": {
+      // A question of three words drew a box three words wide.
+      minWidth: "min(24rem, calc(100vw - var(--perch-space-8) * 2))",
       maxWidth: "min(28rem, calc(100vw - var(--perch-space-8) * 2))",
       padding: "0",
       border: "1px solid var(--perch-border)",
@@ -1891,7 +1915,9 @@ export default defineConfig({
     ".perch-control__track-fill--draft": { background: "accent" },
 
     ':where(:root), :where([data-perch-theme="light"])': ramp(0),
-    ':where([data-perch-theme="dark"])': ramp(1),
+    // `color-scheme` beside the ramp, so what the browser draws itself follows
+    // it: a date box's calendar was black on black.
+    ':where([data-perch-theme="dark"])': { ...ramp(1), colorScheme: "dark" },
 
     /**
      * The last twelve, and with them the last rule written by hand.
@@ -1904,7 +1930,7 @@ export default defineConfig({
     ".perch-skeleton": {
       display: "block",
       height: "9px",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       background: "surface-skeleton",
     },
 
@@ -1935,7 +1961,7 @@ export default defineConfig({
 
     ".perch-popover": {
       overflow: "hidden",
-      border: "1px solid var(--perch-border-strong)",
+      border: "1px solid var(--perch-border)",
       borderRadius: "lg",
       background: "surface",
       boxShadow: "popover",
@@ -2122,7 +2148,7 @@ export default defineConfig({
       gap: "1",
       background: "surface",
       border: "1px solid var(--perch-border)",
-      borderRadius: "var(--perch-space-2)",
+      borderRadius: "md",
       boxShadow: "popover",
       outline: "none",
     },
@@ -2135,7 +2161,7 @@ export default defineConfig({
       alignItems: "center",
       gap: "3",
       padding: "var(--perch-space-3) var(--perch-space-4)",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       color: "content",
       fontSize: "sm",
       outline: "none",
@@ -2167,6 +2193,7 @@ export default defineConfig({
     ".perch-tabs__list": {
       display: "flex",
       gap: "1",
+      marginBottom: "7",
       borderBottom: "1px solid var(--perch-border)",
     },
 
@@ -2315,7 +2342,7 @@ export default defineConfig({
       minHeight: "24px",
       padding: "0",
       border: "0",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       background: "none",
       color: "inherit",
       cursor: "pointer",
@@ -2844,7 +2871,7 @@ export default defineConfig({
       minHeight: "24px",
       padding: "0",
       border: "0",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       background: "none",
       color: "content-secondary",
       cursor: "pointer",
@@ -2869,7 +2896,7 @@ export default defineConfig({
       gap: "1",
       background: "surface",
       border: "1px solid var(--perch-border)",
-      borderRadius: "var(--perch-space-2)",
+      borderRadius: "md",
       boxShadow: "popover",
       outline: "none",
     },
@@ -2887,7 +2914,7 @@ export default defineConfig({
       justifyContent: "flex-start",
       width: "100%",
       padding: "var(--perch-space-3) var(--perch-space-4)",
-      borderRadius: "var(--perch-space-1)",
+      borderRadius: "sm",
       color: "content",
       fontSize: "base",
       textAlign: "left",
@@ -3142,15 +3169,15 @@ export default defineConfig({
     /* The page's own margins were sized for a desk. Kept, but a step in: a form
        with eight pixels of air either side reads as one that overflowed. */
     ".perch-nav__group + .perch-nav__group": {
-      marginTop: "6",
+      marginTop: "8",
     },
 
     ".perch-nav__heading": {
-      margin: "0 0 var(--perch-space-4)",
-      fontSize: "xs",
-      fontWeight: "600",
-      textTransform: "uppercase",
-      letterSpacing: "0.06em",
+      // On the line its links' words start on.
+      margin: "0 0 var(--perch-space-2)",
+      padding: "0 var(--perch-space-4)",
+      fontSize: "sm",
+      fontWeight: "500",
       color: "content-muted",
     },
 
@@ -3192,6 +3219,7 @@ export default defineConfig({
     '.perch-nav__link[aria-current="page"]': {
       background: "accent-surface",
       color: "accent",
+      fontWeight: "500",
     },
 
     /**
@@ -3571,14 +3599,22 @@ export default defineConfig({
       alignItems: "center",
       gap: "4",
       height: "var(--perch-control-height-inner)",
-      padding: "0 var(--perch-space-5)",
-      borderLeft: "2px solid transparent",
+      margin: "0 var(--perch-space-2)",
+      padding: "0 var(--perch-space-4)",
+      borderRadius: "sm",
       color: "content",
       fontSize: "control",
       cursor: "pointer",
       outline: "none",
+      // The ground marks where the keyboard is, as in a menu.
+      boxShadow: "none",
       userSelect: "none",
     },
+
+    /* On the options rather than round them: three components hold them in three
+       boxes, one of which has a search line that runs edge to edge. */
+    ".perch-option:first-of-type": { marginTop: "2" },
+    ".perch-option:last-of-type": { marginBottom: "2" },
 
     ".perch-option[data-highlighted], .perch-option:hover": {
       background: "surface-muted",
@@ -3592,15 +3628,11 @@ export default defineConfig({
     },
 
     '.perch-option[aria-selected="true"]': {
-      borderLeftColor: "accent",
-      background: "accent-surface",
-      fontWeight: "600",
+      fontWeight: "500",
     },
 
     '.perch-option[data-state="checked"]': {
-      borderLeftColor: "accent",
-      background: "accent-surface",
-      fontWeight: "600",
+      fontWeight: "500",
     },
 
     ".perch-option[data-disabled]": {
@@ -3967,7 +3999,7 @@ export default defineConfig({
     ".perch-field__label-text": {
       fontSize: "base",
       fontWeight: "500",
-      color: "content-secondary",
+      color: "content",
     },
 
     ".perch-field__required": {
@@ -4684,7 +4716,7 @@ export default defineConfig({
     ".perch-rows__row": {
       padding: "4",
       border: "1px solid var(--perch-border)",
-      borderRadius: "var(--perch-space-2)",
+      borderRadius: "md",
     },
 
     /* Said, not left blank: an empty box reads as a page that failed to load. */
@@ -4837,6 +4869,9 @@ export default defineConfig({
       position: "relative",
       display: "inline-flex",
       alignItems: "center",
+      // A box with no words in it sits on its bottom edge otherwise, which put
+      // every switch above the middle of its row.
+      verticalAlign: "middle",
     },
 
     '.perch-cell__toggle[data-pending="true"], .perch-cell__tick[data-pending="true"]':
@@ -5076,14 +5111,13 @@ export default defineConfig({
       borderCollapse: "collapse",
       fontSize: "base",
       color: "content",
-      boxShadow: "panel",
     },
 
     /* Quieter than the rows it names: a step smaller, on a tinted band, under
        the same rule that divides the container from the page. The strong edge
        a control owes its surface is a ruled line across a table. */
     ".perch-table__head": {
-      padding: "var(--perch-space-4) var(--perch-space-5)",
+      padding: "var(--perch-space-5) var(--perch-space-6)",
       textAlign: "left",
       verticalAlign: "middle",
       fontSize: "sm",
@@ -5134,7 +5168,7 @@ export default defineConfig({
     /* Dense on purpose: the operator who reads 200 rows a day comes ahead of the
        developer who reads one screenshot. */
     ".perch-table__cell": {
-      padding: "var(--perch-space-4) var(--perch-space-5)",
+      padding: "var(--perch-space-5) var(--perch-space-6)",
       borderBottom: "1px solid var(--perch-border-subtle)",
       /* Middle, so a cell of one line lines up with the avatar, the badge or
          the menu beside it; a row of one tall cell no longer leaves the rest
@@ -5587,6 +5621,7 @@ export default defineConfig({
           2: { value: "var(--perch-space-2)" },
           6: { value: "var(--perch-space-6)" },
           8: { value: "var(--perch-space-8)" },
+          9: { value: "var(--perch-space-9)" },
           3: { value: "var(--perch-space-3)" },
           4: { value: "var(--perch-space-4)" },
           5: { value: "var(--perch-space-5)" },
@@ -5648,6 +5683,7 @@ export default defineConfig({
               gap: "3",
               padding: "7",
               background: "surface",
+              border: "1px solid var(--perch-border)",
               borderRadius: "lg",
               boxShadow: "raised",
             },
