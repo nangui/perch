@@ -270,7 +270,10 @@ export class PeopleResource implements PanelResource {
   }
 
   async mutateFormDataBeforeCreate(data: Record<string, unknown>) {
-    return { ...data, password: await hash(String(data["password"])) };
+    // Absent when the box was left empty, and `String(undefined)` hashes too.
+    return "password" in data
+      ? { ...data, password: await hash(String(data["password"])) }
+      : data;
   }
 
   /**

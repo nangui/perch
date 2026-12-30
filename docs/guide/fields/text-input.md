@@ -62,9 +62,10 @@ export class PeopleResource implements PanelResource {
 }
 ```
 
-`.password()` hides what is typed. It does not hide what is stored, and it does not hash
-anything: what reaches the column is what was typed, so hash it on the way in with
-`mutateFormDataBeforeCreate`.
+`.password()` hides what is typed and never sends what is stored: on an edit the box opens
+empty, and leaving it empty keeps the value the row has. It does not hash anything. What
+reaches the column is what was typed, so hash it on the way in with
+`mutateFormDataBeforeCreate` and `mutateFormDataBeforeSave`.
 
 ## Length
 
