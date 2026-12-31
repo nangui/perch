@@ -21,6 +21,7 @@ import type { RedirectAfterCreate } from "./redirect.js";
 import { PANEL_REDIRECT_AFTER_CREATE } from "./redirect.js";
 import { PanelActionController } from "./panel-action.controller.js";
 import { PanelAssetsController } from "./panel-assets.controller.js";
+import { PanelExportController } from "./panel-export.controller.js";
 import { PanelOptionsController } from "./panel-options.controller.js";
 import { PanelUploadController } from "./panel-upload.controller.js";
 import { PanelPageController } from "./panel-page.controller.js";
@@ -198,6 +199,7 @@ export class PanelModule {
         personal(PanelOptionsController, guards),
         personal(PanelUploadController, guards),
         personal(PanelRecordsController, guards),
+        personal(PanelExportController, guards),
         personal(PanelSaveController, guards),
         // Before the HTML controller, whose `:resource` is where a page is
         // reached; the API routes under `api/page/` cannot be confused with a

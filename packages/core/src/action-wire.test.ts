@@ -38,6 +38,10 @@ const KEPT_BACK: Readonly<Record<string, string>> = {
   excludeAttributes:
     "which columns a copy leaves behind, which is settled where the copy is " +
     "written",
+  rows:
+    "how many rows a file may hold. The route refuses past it and says so, and " +
+    "a client that knew would be a second place deciding it",
+  delimiter: "how the file is written, which happens where the file is",
   beforeReplicaSaved: "a last word before a copy is written. A function again",
   inModal:
     "whether a view opens in a dialog or on a page. The client is told by the " +

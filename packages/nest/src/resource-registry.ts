@@ -945,12 +945,15 @@ export class ResourceRegistry implements OnModuleInit {
   ): readonly { field: string; problem: string }[] {
     return managers.flatMap((manager) =>
       [...declaredActions(manager.state.table).values()]
-        .filter((action) => action.trigger === "link")
+        .filter((action) => action.trigger === "link" || action.trigger === "export")
         .map((action) => ({
           field: `${manager.state.relation}.${action.state.name ?? action.type}`,
           problem:
-            "is a link to a page a child does not have. A manager works through " +
-            "the parent, so what it offers has to be something the server carries out",
+            action.trigger === "export"
+              ? "exports a list of its own, and these rows are listed under a parent. " +
+                "Only a resource's own table is exported"
+              : "is a link to a page a child does not have. A manager works through " +
+                "the parent, so what it offers has to be something the server carries out",
         })),
     );
   }

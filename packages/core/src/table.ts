@@ -183,9 +183,9 @@ export interface ActionNode {
    * A link the browser follows, a request it makes, or something to read.
    *
    * `show` changes nothing: the client asks for content and draws it, and the
-   * way out is the way out of any dialog.
+   * way out is the way out of any dialog. `export` answers a file.
    */
-  readonly trigger: "link" | "run" | "show" | "group";
+  readonly trigger: "link" | "run" | "show" | "export" | "group";
   /** For a link: which of the row's pages. The address is the client's to build. */
   readonly page?: "edit" | "view";
   /** It collects something first. The schema is asked for, never sent here. */

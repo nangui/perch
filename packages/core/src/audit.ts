@@ -11,12 +11,20 @@
  * silence is refused because a client asked for it; everything here is a line
  * of somebody's own form, and the only useful answer is which line.
  */
+import type { Action } from "./action.js";
 import type { Column } from "./column.js";
 import { WritableColumn } from "./column.js";
 import type { Component } from "./component.js";
 import { isResolver } from "./component.js";
 import { normaliseOptions } from "./option.js";
-import { ActionGroup, CreateAction, everyAction, MODAL_WIDTHS } from "./action.js";
+import {
+  ActionGroup,
+  CreateAction,
+  DELIMITERS,
+  everyAction,
+  ExportAction,
+  MODAL_WIDTHS,
+} from "./action.js";
 import { ICON_NAMES, isIconName } from "./icon.js";
 import { Entry } from "./entry.js";
 import { TextEntry } from "./entries/text-entry.js";
@@ -865,9 +873,14 @@ export function auditTable(table: Table): readonly Complaint[] {
   const complaints: Complaint[] = [];
   inspectEmpty(table, complaints);
   inspectHidden(table, complaints);
+  inspectExports(table, complaints);
   for (const column of table.state.columns) {
     inspectCellAttributes(column, complaints);
     inspectComputed(column, complaints);
+    const { path, timezone } = column.state;
+    if (timezone !== undefined && !knownZone(timezone)) {
+      complaints.push(unknownZone(path, timezone));
+    }
   }
 
   // Two of them under two names, which the name check above cannot see. They
@@ -980,7 +993,7 @@ export function auditTable(table: Table): readonly Complaint[] {
     }
   }
 
-  // What a header offers is one thing today: a link to the create page. A run
+  // What a header offers is a link to the create page, or the list as a file. A run
   // there would have no record to act on — the route loads a selection, and a
   // header has none — and a link anywhere else is an address the client cannot
   // build. Both were drawn by nobody and said nothing, which is the silence
@@ -988,13 +1001,13 @@ export function auditTable(table: Table): readonly Complaint[] {
   for (const one of table.state.headerActions) {
     const named =
       one instanceof ActionGroup ? one.state.label : (one.state.label ?? one.type);
-    const isCreate = !(one instanceof ActionGroup) && one instanceof CreateAction;
-    if (isCreate) continue;
+    const isDrawn = one instanceof CreateAction || one instanceof ExportAction;
+    if (isDrawn) continue;
     complaints.push({
       field: named,
       problem:
-        "is a header action that is not a `CreateAction`, and a header draws " +
-        "nothing else — a run there has no record to act on, and any other " +
+        "is a header action that is not a `CreateAction` or an `ExportAction`, " +
+        "and a header draws nothing else — a run there has no record to act on, and any other " +
         "link is an address the client cannot build",
     });
   }
@@ -1144,5 +1157,46 @@ function inspectCellAttributes(column: Column, into: Complaint[]): void {
         "describe it — `data-*`, `aria-*`, `title`, `role`. The rest of that " +
         "namespace tells a browser to do something",
     });
+  }
+}
+
+/** An export that could not work, or one half of which nothing would read. */
+function inspectExports(table: Table, into: Complaint[]): void {
+  const complain = (action: ExportAction, problem: string): void => {
+    into.push({ field: action.state.name ?? action.type, problem });
+  };
+  const among = (list: readonly (Action | ActionGroup)[]): readonly ExportAction[] =>
+    everyAction(list).filter((one): one is ExportAction => one instanceof ExportAction);
+
+  for (const action of among([...table.state.actions, ...table.state.bulkActions])) {
+    complain(
+      action,
+      "exports the whole list, and is declared on a row or on a selection — it " +
+        "is a header action",
+    );
+  }
+
+  for (const action of among(table.state.headerActions)) {
+    const { delimiter, form, rows, run } = action.state;
+    if (!DELIMITERS.includes(delimiter)) {
+      complain(
+        action,
+        `is told to separate cells with ${JSON.stringify(delimiter)}, and a ` +
+          "comma, a semicolon, a tab or a bar is what a spreadsheet reads",
+      );
+    }
+    if (!Number.isInteger(rows) || rows < 1) {
+      complain(action, `has a limit of ${String(rows)}, which is not a number of rows`);
+    }
+    if (form !== undefined) {
+      complain(action, "carries a form, and nothing in an export would read it");
+    }
+    if (run !== undefined) {
+      complain(
+        action,
+        "carries an `action()`, which would never run — an export reads the list " +
+          "and changes nothing",
+      );
+    }
   }
 }

@@ -36,6 +36,7 @@ import type {
   Table as TableTree,
 } from "@perchjs/core";
 import {
+  ExportAction,
   Grid,
   Repeater,
   Schema,
@@ -45,6 +46,7 @@ import {
   TextFilter,
   Select,
   TextInput,
+  TrashedFilter,
   TextInputColumn,
 } from "@perchjs/core";
 import { PrismaDataAdapter } from "@perchjs/prisma";
@@ -162,6 +164,17 @@ PanelResource({ model: "Author", slug: "editors" })(EditorResource);
 
 /** Unique at both depths, over a model that marks its rows rather than destroying them. */
 class NationResource {
+  table(): TableTree {
+    return Table.make()
+      .columns([
+        TextColumn.make("name"),
+        TextColumn.make("amount").money("EUR"),
+        TextColumn.make("tally"),
+        TextColumn.make("deletedAt").dateTime({ timezone: "Asia/Tokyo" }),
+      ])
+      .filters([TextFilter.make("name"), TrashedFilter.make()])
+      .headerActions([ExportAction.make()]);
+  }
   form(): SchemaTree {
     return Schema.make([
       TextInput.make("name").required().unique(),
@@ -383,6 +396,30 @@ withDatabase("the panel over the real adapter", () => {
 
     expect(found.total).toBe(1);
     expect(missing.total).toBe(0);
+  });
+
+  it("exports what PostgreSQL holds, to the last digit", async () => {
+    // An amount and a key no double can hold, and a name a spreadsheet would
+    // run. The driver answers objects of its own for the first two.
+    const name = `=1+1, ${COUNTRY}`;
+    const made = await adapter.create("Country", {
+      set: { name, amount: "123456789012.05", tally: 9007199254740993n },
+    });
+    try {
+      await adapter.delete("Country", [made["id"] as never]);
+      const query = `filter.name=${encodeURIComponent("=1+1")}&filter.trashed=with`;
+      const answer = await fetch(
+        `${url}/admin/api/nations/actions/ExportAction/export?${query}`,
+      );
+      expect(answer.status).toBe(200);
+      const text = await answer.text();
+      expect(text.split("\r\n")[0]).toBe("Name,Amount,Tally,Deleted at (Asia/Tokyo)");
+      expect(text.split("\r\n")[1]).toMatch(
+        /^"'=1\+1, .+",123456789012\.05,9007199254740993,\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/,
+      );
+    } finally {
+      await adapter.forceDelete("Country", [made["id"] as never]);
+    }
   });
 
   it("finds a record from the search across the panel", async () => {

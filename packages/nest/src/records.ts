@@ -190,15 +190,8 @@ export async function listRecords(
   });
 }
 
-/**
- * The reading half, with no resource in it.
- *
- * Shared because a relation manager lists rows the same way a resource does —
- * the same sorting, filtering, searching and loading plan — and differs in one
- * thing: which rows it may see at all. Two readers would drift, and the one
- * that drifted would be the one with the narrowing in it.
- */
-export async function listOf(options: {
+/** What a list is read from, whoever asked for it. */
+export interface ListOptions {
   readonly data: DataAdapter;
   /**
    * What a column of uploads resolves its keys through. A key is not an
@@ -239,7 +232,28 @@ export async function listOf(options: {
    * policy hides would be offered, and the value behind it admitted.
    */
   readonly user?: unknown;
-}): Promise<RecordsResponse> {
+}
+
+/** A request, read against what the table declared and who is asking. */
+export interface ListReading {
+  /** Narrowed to the columns this reader is given. */
+  readonly table: Table | undefined;
+  /** What was accepted, in the reader's own order. */
+  readonly query: Query;
+  /** The same, gathered first where the table gathers. What is sent. */
+  readonly ordered: Query;
+  readonly filters: Readonly<Record<string, string>>;
+  readonly forms: ReadonlyMap<string, AcceptedFilter>;
+}
+
+/**
+ * Which rows a request is about, and in what order.
+ *
+ * Its own function because two routes ask: the list, a page at a time, and the
+ * export, all at once. Two readings of one filter would end with a file that
+ * does not match the screen it was taken from.
+ */
+export async function readListing(options: ListOptions): Promise<ListReading> {
   const { data, model, raw, scope } = options;
   // Narrowed for this reader before anything reads the columns: what is
   // projected out of a row, what is presented and what is sent all follow from
@@ -248,13 +262,14 @@ export async function listOf(options: {
     options.table === undefined
       ? undefined
       : await shownColumns(options.table, options.user);
-  const mayReadDeleted = options.mayReadDeleted ?? true;
-  const ir = data.ir();
-  const read = await readList(model, ir, raw, table, mayReadDeleted, {
-    user: options.user,
-    ...withOptions(data, model),
-  });
-  const filters = read.filters;
+  const read = await readList(
+    model,
+    data.ir(),
+    raw,
+    table,
+    options.mayReadDeleted ?? true,
+    { user: options.user, ...withOptions(data, model) },
+  );
   const narrowed: Query =
     scope === undefined
       ? read.query
@@ -263,17 +278,6 @@ export async function listOf(options: {
     options.joinedTo === undefined
       ? narrowed
       : { ...narrowed, joinedTo: options.joinedTo };
-  // Asked beside the page rather than after it: two reads over one set of
-  // rows, and a footer that waited for the page would add its own latency to
-  // every list that has one.
-  //
-  // Narrowed through `narrowingOf`, so the paging half cannot reach it. A
-  // total of the twenty-five rows on screen is a number that moves when
-  // somebody turns a page, which is not what a total means.
-  // Whether there is a footer is the same question as whether anything was
-  // asked for, so it is read off the aggregations rather than worked out by
-  // walking the columns a second time on every list.
-  const asked = table === undefined ? {} : summaryAggregations(table);
   // Gathered ahead of the reader's own order. A group whose rows are scattered
   // down a page is not a group, and a header appearing three times has stopped
   // meaning anything; what the reader asked for orders within the group.
@@ -288,6 +292,34 @@ export async function listOf(options: {
           ...query,
           sort: [{ path: gathering, direction: "asc" }, ...(query.sort ?? [])],
         };
+  return { table, query, ordered, filters: read.filters, forms: read.forms };
+}
+
+/**
+ * The reading half, with no resource in it.
+ *
+ * Shared because a relation manager lists rows the same way a resource does —
+ * the same sorting, filtering, searching and loading plan — and differs in one
+ * thing: which rows it may see at all. Two readers would drift, and the one
+ * that drifted would be the one with the narrowing in it.
+ */
+export async function listOf(options: ListOptions): Promise<RecordsResponse> {
+  const { data, model } = options;
+  const mayReadDeleted = options.mayReadDeleted ?? true;
+  const ir = data.ir();
+  const { table, query, ordered, filters, forms } = await readListing(options);
+  // Asked beside the page rather than after it: two reads over one set of
+  // rows, and a footer that waited for the page would add its own latency to
+  // every list that has one.
+  //
+  // Narrowed through `narrowingOf`, so the paging half cannot reach it. A
+  // total of the twenty-five rows on screen is a number that moves when
+  // somebody turns a page, which is not what a total means.
+  // Whether there is a footer is the same question as whether anything was
+  // asked for, so it is read off the aggregations rather than worked out by
+  // walking the columns a second time on every list.
+  const asked = table === undefined ? {} : summaryAggregations(table);
+  const gathering = table?.state.groupBy;
   const [found, worked] = await Promise.all([
     data.findMany(ordered),
     Object.keys(asked).length === 0
@@ -340,7 +372,7 @@ export async function listOf(options: {
             options.form,
             mayReadDeleted,
             options.mayWrite === true,
-            read.forms,
+            forms,
           ),
     recordKey: key,
     ...(summaries === undefined ? {} : { summaries }),

@@ -103,6 +103,7 @@ export type {
   ActionGroupState,
   ActsOn,
   BeforeReplicaSaved,
+  ExportActionState,
   ModalWidth,
   ReplicateActionState,
 } from "./action.js";
@@ -114,6 +115,8 @@ export {
   everyAction,
   DeleteAction,
   EditAction,
+  EXPORT_ROWS,
+  ExportAction,
   ForceDeleteAction,
   MODAL_WIDTHS,
   DetachAction,
@@ -183,6 +186,9 @@ export {
   sortablePaths,
   Table,
 } from "./table.js";
+
+export type { CsvRequest } from "./export-file.js";
+export { writeCsv } from "./export-file.js";
 
 // Field inference: what a field already knows without being told.
 export type {

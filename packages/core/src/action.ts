@@ -275,8 +275,11 @@ export abstract class Action {
    * no route to run — the client asks for content and draws it, and the way out
    * is the way out of any dialog. A confirmation on one would be asking a
    * reader to agree to being shown something.
+   *
+   * `export` is a file: the client asks for the rows the list is showing and
+   * hands what comes back to the browser.
    */
-  get trigger(): "link" | "run" | "show" {
+  get trigger(): "link" | "run" | "show" | "export" {
     return "run";
   }
 
@@ -583,5 +586,86 @@ export class DeleteAction extends Action {
 
   protected override with(state: ActionState): this {
     return new DeleteAction(state) as this;
+  }
+}
+
+/** How many rows one file holds, where the action does not say. */
+export const EXPORT_ROWS = 10_000;
+
+/** What may stand between two cells. Anything else reads as part of one. */
+export const DELIMITERS: readonly string[] = [",", ";", "\t", "|"];
+
+export interface ExportActionState extends ActionState {
+  readonly rows: number;
+  readonly delimiter: string;
+}
+
+/**
+ * Hands over what the list is showing, as a CSV file. A header action.
+ *
+ * Asked for and never there by default. A reader may page through a list today,
+ * so a file gives them nothing they could not collect, and it does make
+ * collecting it one press.
+ */
+export class ExportAction extends Action {
+  declare readonly state: ExportActionState;
+
+  static make(): ExportAction {
+    const state: ExportActionState = { rows: EXPORT_ROWS, delimiter: "," };
+    return new ExportAction(state);
+  }
+
+  override get type(): string {
+    return "ExportAction";
+  }
+
+  override get trigger(): "export" {
+    return "export";
+  }
+
+  override get isBuiltIn(): boolean {
+    return true;
+  }
+
+  /**
+   * How many rows a file may hold. Past it the export is refused, not cut: a
+   * file that stops early looks exactly like one that does not.
+   *
+   * They are read at once and held in memory, so what this costs follows the
+   * width of a row. Ten thousand short ones take about 40 MB while the file is
+   * made, and fifty thousand about 90; a table showing a long text wants less.
+   */
+  limit(rows: number): this {
+    return this.#also({ rows });
+  }
+
+  /**
+   * What stands between two cells: a comma, a semicolon, a tab or a bar.
+   *
+   * Excel expects a semicolon wherever a comma marks the decimals, and opens a
+   * file separated by commas as one column there.
+   */
+  delimiter(between: string): this {
+    return this.#also({ delimiter: between });
+  }
+
+  /**
+   * What `.authorize()` says of this reader, and yes where nothing was said.
+   *
+   * It is handed an empty record: a list has none in hand, so this guard turns
+   * on who is asking and on nothing else.
+   */
+  async allows(user: unknown): Promise<boolean> {
+    const guard = this.state.authorize;
+    return guard === undefined || (await guard(user, {}));
+  }
+
+  protected override with(state: ActionState): this {
+    return new ExportAction(state) as this;
+  }
+
+  #also(change: Partial<ExportActionState>): this {
+    const state: ExportActionState = { ...this.state, ...change };
+    return this.with(state);
   }
 }

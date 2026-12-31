@@ -389,6 +389,23 @@ export abstract class Column {
   }
 
   /**
+   * The value as a file should hold it, before it is written out as text.
+   *
+   * What the row holds for almost every column. Not `present`, which answers
+   * what a cell draws: a badge is a value and a tone there, and a file has no
+   * tones.
+   */
+  exported(value: unknown, context: PresentContext): unknown {
+    void context;
+    return value;
+  }
+
+  /** The paths worth a column of their own in a file. A picture is not one. */
+  get exportedPaths(): readonly string[] {
+    return [this.state.path];
+  }
+
+  /**
    * Every path this column reads.
    *
    * One for almost all of them, and `state.path` is the one it is sorted,
@@ -510,6 +527,11 @@ export class ImageColumn extends Column {
       return value.map(one).filter((held) => held !== undefined);
     }
     return one(value);
+  }
+
+  /** An address where a browser may have one, and otherwise nothing. */
+  override exported(value: unknown, context: PresentContext): unknown {
+    return this.present(value, context, this.state.path);
   }
 
   protected override with(state: ColumnState): this {
@@ -871,6 +893,13 @@ export class AvatarColumn extends Column {
 
   override get paths(): readonly string[] {
     return [this.state.path, this.state.image, this.state.description].filter(
+      (path): path is string => path !== undefined,
+    );
+  }
+
+  /** The name and its second line. The face is a picture. */
+  override get exportedPaths(): readonly string[] {
+    return [this.state.path, this.state.description].filter(
       (path): path is string => path !== undefined,
     );
   }

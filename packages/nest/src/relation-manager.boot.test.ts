@@ -21,6 +21,7 @@ import {
   DeleteAction,
   DetachAction,
   EditAction,
+  ExportAction,
   FileUpload,
   Repeater,
   Schema,
@@ -267,6 +268,12 @@ describe("a manager action the client could only draw as a link", () => {
     await expect(
       boot([comments().headerActions([CreateAction.make()])]),
     ).rejects.toThrow("is a link to a page a child does not have");
+  });
+
+  it("refuses an export, which has no route under a parent", async () => {
+    await expect(
+      boot([comments().headerActions([ExportAction.make()])]),
+    ).rejects.toThrow("exports a list of its own");
   });
 
   it("leaves an action the server carries out alone", async () => {
