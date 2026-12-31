@@ -11,10 +11,32 @@ import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
+import type * as Client from "react-dom/client";
+import type { Root } from "react-dom/client";
 import type { SchemaPayload } from "@perchjs/core";
 import { mount } from "./panel.js";
 import { lookupColumn, resetColumnRegistry } from "./column-registry.js";
 import { resetRegistry } from "./registry.js";
+
+/**
+ * The roots `mount` made, which nothing else hands back.
+ *
+ * A page lives as long as its tab, so the panel never unmounts. A test does:
+ * emptied under a root still at work, the document has nodes that React comes
+ * back to remove a moment later and no longer finds.
+ */
+const roots = vi.hoisted((): Root[] => []);
+vi.mock("react-dom/client", async (original) => {
+  const real = await original<typeof Client>();
+  return {
+    ...real,
+    createRoot: (...args: Parameters<typeof real.createRoot>) => {
+      const root = real.createRoot(...args);
+      roots.push(root);
+      return root;
+    },
+  };
+});
 
 const payload: SchemaPayload = {
   schema: {
@@ -56,6 +78,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  act(() => {
+    for (const root of roots.splice(0)) root.unmount();
+  });
   cleanup();
   // The mount points are appended by hand, so they outlive cleanup().
   document.body.replaceChildren();
