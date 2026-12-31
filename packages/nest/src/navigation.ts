@@ -47,6 +47,11 @@ export async function buildNavigation(
   declaredGroups: readonly string[] = [],
   currentSlug?: string,
   pages: readonly RegisteredPage[] = [],
+  /**
+   * Whether the badges are worked out. Each is a query of its own, and a caller
+   * that only wants names and addresses would be paying for all of them.
+   */
+  badges = true,
 ): Promise<readonly NavigationGroup[]> {
   const visible: RegisteredResource[] = [];
   for (const resource of resources) {
@@ -60,7 +65,7 @@ export async function buildNavigation(
     if (href === undefined) continue;
     const group = resource.metadata.navigationGroup ?? "";
     const items = byGroup.get(group) ?? [];
-    items.push(await item(resource, href, currentSlug, user));
+    items.push(await item(resource, href, currentSlug, user, badges));
     byGroup.set(group, items);
   }
 
@@ -94,12 +99,13 @@ async function item(
   href: string,
   currentSlug: string | undefined,
   user: unknown,
+  badges: boolean,
 ): Promise<NavigationItem> {
   const { pluralLabel, icon, slug } = resource.metadata;
   // Asked after the policy, never before: the loop above has already dropped
   // every resource this reader may not reach, so a count is only ever taken of
   // rows somebody is allowed to know the number of.
-  const badge = await resource.instance.navigationBadge?.(user);
+  const badge = badges ? await resource.instance.navigationBadge?.(user) : undefined;
   return {
     label: pluralLabel,
     href,

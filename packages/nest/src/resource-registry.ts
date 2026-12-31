@@ -13,7 +13,7 @@
 import type { OnModuleInit } from "@nestjs/common";
 import { Inject, Injectable } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
-import type { Action, Component, EntryRelation, Ir } from "@perchjs/core";
+import type { Action, Complaint, Component, EntryRelation, Ir } from "@perchjs/core";
 import type { RelationManager } from "./relation-manager.js";
 import { relationScope } from "./relation-scope.js";
 import type { DataAdapter, Schema, Table } from "@perchjs/core";
@@ -42,6 +42,7 @@ import {
   Repeater,
   refuseIcon,
   resolvePath,
+  searchablePaths,
   Select,
   WritableColumn,
 } from "@perchjs/core";
@@ -68,6 +69,9 @@ export const PANEL_RESOURCE_TYPES = Symbol("PERCH_PANEL_RESOURCE_TYPES");
  * collides, and the boot says which.
  */
 const RESERVED_SLUGS = new Set(["assets", "api", "page"]);
+
+/** The types a search result has no way to say in a line. */
+const WORDLESS: ReadonlySet<string> = new Set(["DateTime", "Json", "Bytes"]);
 
 /** What the panel already answers at, under one record. */
 const RECORD_SEGMENTS = ["edit", "page"];
@@ -272,6 +276,7 @@ export class ResourceRegistry implements OnModuleInit {
           ? []
           : this.#unshowableModals(table, infolist, managers)),
         ...(table === undefined ? [] : this.#unopenableViews(table, infolist)),
+        ...this.#undescribableResults(metadata.model, instance.globalSearch, table),
         ...(table === undefined ? [] : this.#collidingCopies(metadata.model, table)),
         ...this.#unscopableRelations(metadata.model, managers),
         ...this.#unmakeableChildren(metadata.model, managers),
@@ -695,6 +700,55 @@ export class ResourceRegistry implements OnModuleInit {
     table: Table,
   ): readonly { field: string; problem: string }[] {
     return this.#unreadablePaths(model, columnPaths(table), "column");
+  }
+
+  /**
+   * What a search result was told to say, and cannot.
+   *
+   * A path a column of the table answers to is taken as the column gives it, a
+   * worked-out one included. Any other is read off the row, so it has to lead
+   * to something that is a line of text.
+   */
+  #undescribableResults(
+    model: string,
+    declared: PanelResource["globalSearch"],
+    table: Table | undefined,
+  ): readonly Complaint[] {
+    if (typeof declared !== "object") return [];
+    if (table === undefined || searchablePaths(table).size === 0) {
+      return [
+        {
+          field: "globalSearch",
+          problem:
+            "says how a search result reads, and nothing here is searched: no " +
+            "column of the table is `.searchable()`, so there will be no result",
+        },
+      ];
+    }
+
+    const columns = new Set(table.state.columns.map((column) => column.state.path));
+    const paths = [
+      ...(declared.title === undefined ? [] : [declared.title]),
+      ...(declared.details ?? []),
+    ].filter((path) => !columns.has(path));
+    const unreadable = this.#unreadablePaths(model, paths, "search result");
+    if (unreadable.length > 0 || this.#data === null) return unreadable;
+
+    const ir = this.#data.ir();
+    if (findModel(ir, model) === undefined) return [];
+    return paths.flatMap((path) => {
+      const { type, isList } = resolvePath(ir, model, path).field;
+      if (!isList && !WORDLESS.has(type)) return [];
+      return [
+        {
+          field: path,
+          problem:
+            `is part of a search result and holds ${isList ? "a list" : `a ${type}`}, ` +
+            "which is not a line of text. Name a column that is, or one the " +
+            "table works out with `.value()`",
+        },
+      ];
+    });
   }
 
   /**

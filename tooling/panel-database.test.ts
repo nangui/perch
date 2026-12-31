@@ -378,6 +378,24 @@ withDatabase("the panel over the real adapter", () => {
     expect(missing.total).toBe(0);
   });
 
+  it("finds a record from the search across the panel", async () => {
+    // By the end of the name and in capitals, which is the comparison asked of
+    // PostgreSQL. Seven resources read this database and one is searchable.
+    const answer = await fetch(`${url}/admin/api/search?search=LOVELACE`);
+    const { groups } = (await answer.json()) as {
+      groups: { results: { title: string; href: string }[]; failed?: true }[];
+    };
+
+    expect(answer.status).toBe(200);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).not.toHaveProperty("failed");
+    expect(groups[0]?.results).toContainEqual({
+      title: "Ada Lovelace",
+      href: `/admin/authors/${String(reader["id"])}/edit`,
+      details: [],
+    });
+  });
+
   it("draws an edit page from a row the database holds", async () => {
     const id = reader["id"];
 

@@ -239,7 +239,7 @@ export async function readList(
  * efficiently, not whether it can be loaded at all, and taking the list down
  * over a typo would be out of proportion to what the plan is for.
  */
-function planFor(model: string, ir: Ir, table: Table): IncludePlan | undefined {
+export function planFor(model: string, ir: Ir, table: Table): IncludePlan | undefined {
   try {
     return buildIncludePlan(ir, model, columnPaths(table));
   } catch {
@@ -529,7 +529,7 @@ function sortOf(
  * an order that answers a question about a column; this one was chosen by
  * whoever declared the table, and a caller cannot change it.
  */
-function defaultOf(table: Table | undefined): Sort | undefined {
+export function defaultOf(table: Table | undefined): Sort | undefined {
   const declared = table?.state.defaultSort;
   return declared === undefined ? undefined : { ...declared };
 }
@@ -560,7 +560,7 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 /** Express hands a repeated parameter as an array; one value is one value. */
-function text(raw: unknown): string | undefined {
+export function text(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw === "") return undefined;
   return raw;
 }

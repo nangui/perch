@@ -48,6 +48,19 @@ export interface ResourceMetadata {
   readonly pages: readonly ResourcePageClass[];
 }
 
+/**
+ * What a result of the panel's search says about a record.
+ *
+ * Paths and not functions: a path says which relation to load with the rows,
+ * and a function reading `author.name` could only find it missing.
+ */
+export interface GlobalSearch {
+  /** The line a record is found by. Defaults to the model's label field. */
+  readonly title?: string;
+  /** What is said under it. Defaults to the columns the table searches. */
+  readonly details?: readonly string[];
+}
+
 /** One `form()` serves Create and Edit, told apart by `operation`. */
 export interface PanelResource {
   form: () => Schema;
@@ -81,6 +94,18 @@ export interface PanelResource {
    * this reader cannot reach is never asked at all.
    */
   navigationBadge?: (user: unknown) => string | undefined | Promise<string | undefined>;
+  /**
+   * What the search across the panel says about these records, or `false` to
+   * leave them out of it.
+   *
+   * It does not say what is searched. That is the table's `.searchable()`
+   * columns, here as in the list, so there is one place where a column becomes
+   * something a reader may ask about.
+   *
+   * `boolean` rather than `false` alone, because that is the type a class gives
+   * to `globalSearch = false`. `true` is what leaving it out means.
+   */
+  globalSearch?: boolean | GlobalSearch;
   /** Absent means allowed: the panel already sits behind the guards. */
   can?: Authorization;
   /** Overrides the panel's own choice for this resource alone. */

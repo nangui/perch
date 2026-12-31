@@ -45,6 +45,7 @@ import { CustomPageController } from "./custom-page.controller.js";
 import { ResourcePageController } from "./resource-page.controller.js";
 import { CustomPageRegistry, PANEL_PAGE_TYPES } from "./custom-page-registry.js";
 import { PANEL_WIDGET_TYPES, WidgetRegistry } from "./widget-registry.js";
+import { PanelSearchController } from "./panel-search.controller.js";
 import { PanelWidgetController } from "./panel-widget.controller.js";
 import type { WidgetClass } from "./widget-registry.js";
 import type { PageClass } from "./custom-page-registry.js";
@@ -204,6 +205,9 @@ export class PanelModule {
         personal(ResourcePageController, guards),
         personal(CustomPageController, guards),
         personal(PanelWidgetController, guards),
+        // Before the HTML controller too: `:resource/:id` reads `api/search` as
+        // a record called `search`.
+        personal(PanelSearchController, guards),
         personal(PanelPageController, guards),
       ],
       providers: [
