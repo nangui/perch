@@ -345,6 +345,11 @@ export type { StatNode, StatState } from "./stat.js";
 export { serialiseStats, Stat } from "./stat.js";
 export { auditStats } from "./stat-audit.js";
 
+// Series over one list of labels, and what no chart can be drawn with.
+export type { ChartKind, ChartNode, ChartSeries, ChartState } from "./chart.js";
+export { Chart, CHART_KINDS, serialiseChart } from "./chart.js";
+export { auditChart } from "./chart-audit.js";
+
 // What a column can gather rows by. Read once, at boot.
 export { auditGrouping, auditGroupKey, groupReads } from "./grouping.js";
 
