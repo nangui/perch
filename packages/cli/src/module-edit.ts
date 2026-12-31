@@ -16,7 +16,8 @@ import { dirname, relative } from "node:path";
 export function importFrom(from: string, to: string): string {
   const target = to.replace(/\.tsx?$/, ".js").replace(/\.json$/, ".js");
   const path = relative(dirname(from), target).split("\\").join("/");
-  return path.startsWith(".") ? path : `./${path}`;
+  // Not on the dot alone: `.generated/ir.js` starts with one and is bare.
+  return path.startsWith("../") ? path : `./${path}`;
 }
 
 /**

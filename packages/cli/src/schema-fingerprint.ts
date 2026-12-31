@@ -18,6 +18,8 @@ import { join, relative, sep } from "node:path";
 export interface SchemaReading {
   /** Every schema file, concatenated. What the text checks read. */
   readonly text: string;
+  /** The same files one by one, by their path under the schema that was read. */
+  readonly files: readonly { readonly name: string; readonly text: string }[];
   readonly fingerprint: string;
 }
 
@@ -32,6 +34,7 @@ export async function readSchema(schemaPath: string): Promise<SchemaReading> {
 
   return {
     text: parts.map(([, text]) => text).join("\n"),
+    files: parts.map(([name, text]) => ({ name, text })),
     fingerprint: `sha256:${hash.digest("hex")}`,
   };
 }

@@ -18,8 +18,10 @@ import type { Ir } from "@perchjs/core";
 import type { Finding, Project } from "./doctor.js";
 import type { SchemaReading } from "./schema-fingerprint.js";
 import type { GeneratedFile, Source } from "./panel.js";
-import { diagnose } from "./doctor.js";
+import { diagnose, prisma } from "./doctor.js";
 import { readSchema } from "./schema-fingerprint.js";
+import type { SchemaEdit, SchemaFile } from "./schema-block.js";
+import { addGenerator, firstModel, irDirectory } from "./schema-block.js";
 import type { ResourceSource } from "./resource.js";
 import { addToList } from "./module-edit.js";
 import {
@@ -27,6 +29,7 @@ import {
   findClient,
   findHolder,
   generatePanel,
+  globalPrefix,
   register,
 } from "./panel.js";
 import { generateResource, resourceEntry } from "./resource.js";
@@ -53,7 +56,7 @@ export { generateResource, resourceEntry, slugOf } from "./resource.js";
 export type { Entry } from "./module-edit.js";
 export { addToList, importFrom } from "./module-edit.js";
 
-/** Where `@perchjs/prisma-generator` puts its output unless told otherwise. */
+/** Where the generated IR is looked for when the schema leads to none. */
 export const DEFAULT_IR = "./perch/ir.json";
 export const DEFAULT_SCHEMA = "./prisma/schema.prisma";
 export const DEFAULT_SRC = "./src";
@@ -66,11 +69,11 @@ const USAGE = `perch — code generation for a Perch panel
   perch doctor             check what this project is missing
 
 Options
-  --ir <path>       where the generated IR lives (default: ${DEFAULT_IR})
+  --ir <path>       where the generated IR lives (default: read from the schema)
   --schema <path>   schema.prisma (default: ${DEFAULT_SCHEMA})
   --src <path>      the application's source root (default: ${DEFAULT_SRC})
   --path <url>      where the panel answers (default: ${DEFAULT_PANEL_PATH})
-  --write           apply the changes; without it, perch panel only shows them
+  --write           apply what perch panel shows; without it, nothing is changed
   --force           overwrite a file that is already there
 `;
 
@@ -78,7 +81,7 @@ export async function run(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: [...argv],
     options: {
-      ir: { type: "string", default: DEFAULT_IR },
+      ir: { type: "string" },
       schema: { type: "string", default: DEFAULT_SCHEMA },
       src: { type: "string", default: DEFAULT_SRC },
       path: { type: "string", default: DEFAULT_PANEL_PATH },
@@ -95,7 +98,8 @@ export async function run(argv: readonly string[]): Promise<number> {
     return command === undefined && !values.help ? 1 : 0;
   }
   if (command === "doctor") {
-    return report(diagnose(await inspect(values.ir, values.schema, values.src)));
+    const ir = values.ir ?? irPath(await schemaFiles(values.schema));
+    return report(diagnose(await inspect(ir, values.schema, values.src)));
   }
   if (command === "panel") {
     return await panel(values);
@@ -110,7 +114,7 @@ export async function run(argv: readonly string[]): Promise<number> {
   }
 
   const src = sourceRoot(values.src);
-  const ir = await readIr(values.ir);
+  const ir = await readIr(values.ir, await schemaFiles(values.schema));
   const generated = generateResource(ir, model, src);
   const target = resolve(generated.path);
 
@@ -186,12 +190,25 @@ function sourceRoot(src: string): string {
  * somebody else wrote, and it costs one flag on the path to a first panel.
  */
 async function panel(values: {
-  ir: string;
+  ir?: string | undefined;
+  schema: string;
   src: string;
   path: string;
   write: boolean;
   force: boolean;
 }): Promise<number> {
+  const unreadable = await unsupportedPrisma();
+  if (unreadable !== undefined) return report([unreadable]);
+
+  const schema = await schemaFiles(values.schema);
+  if (schema.length === 0 && values.ir === undefined) {
+    process.stderr.write(
+      `perch: no schema at ${values.schema}. Point --schema at it, or make one ` +
+        `with \`prisma init\`.\n`,
+    );
+    return 1;
+  }
+
   const root = resolve(values.src);
   const sources = await sourcesUnder(root);
   // Relative to the project, so what is generated lands under the root `--src`
@@ -199,10 +216,17 @@ async function panel(values: {
   const src = sourceRoot(values.src);
   const client = findClient(sources, src);
   const holder = client === undefined ? findHolder(sources, src) : undefined;
+  const edit =
+    values.ir === undefined && irDirectory(schema) === undefined
+      ? addGenerator(schema, src)
+      : undefined;
+  const ir =
+    edit === undefined ? (values.ir ?? irPath(schema)) : `${edit.directory}/ir.json`;
   const files = generatePanel(
-    { path: values.path, ir: relative(resolve("."), resolve(values.ir)), src },
+    { path: values.path, ir: relative(resolve("."), resolve(ir)), src },
     client,
   );
+  const address = `${globalPrefix(sources)}${values.path}`;
 
   const present = files.filter((file) => existsSync(resolve(file.path)));
   if (present.length > 0 && !values.force) {
@@ -223,7 +247,12 @@ async function panel(values: {
     after === undefined ? "refused" : after === before ? "already" : "needed";
 
   if (!values.write) {
-    return preview(files, client, holder, registration, values.path);
+    return preview(files, edit, client, holder, registration, address);
+  }
+
+  if (edit !== undefined) {
+    await writeFile(resolve(edit.file.path), edit.contents, "utf8");
+    process.stdout.write(`perch: added the generator to ${edit.file.path}\n`);
   }
 
   for (const file of files) {
@@ -244,7 +273,11 @@ async function panel(values: {
   }
 
   process.stdout.write(
-    advice(client, holder) + `perch: your panel is at ${values.path}\n`,
+    advice(client, holder) +
+      `perch: your panel is at ${address}\n\n` +
+      `Next:\n` +
+      (existsSync(resolve(ir)) ? "" : "  npx prisma generate\n") +
+      `  npx perch resource ${firstModel(schema) ?? "<Model>"}\n`,
   );
   return 0;
 }
@@ -258,6 +291,7 @@ const PASTE =
 /** What `--write` would do, and nothing else. */
 function preview(
   files: readonly GeneratedFile[],
+  edit: SchemaEdit | undefined,
   client: ReturnType<typeof findClient>,
   holder: string | undefined,
   registration: Registration,
@@ -265,6 +299,9 @@ function preview(
 ): number {
   process.stdout.write("perch panel would:\n\n");
   for (const file of files) process.stdout.write(`  create  ${file.path}\n`);
+  if (edit !== undefined) {
+    process.stdout.write(`  edit    ${edit.file.path} — add the perch generator\n`);
+  }
   process.stdout.write(
     {
       needed: "  edit    src/app.module.ts — add AdminModule to its imports\n",
@@ -275,6 +312,9 @@ function preview(
   process.stdout.write(`\nYour panel would answer at ${path}.\n`);
   process.stdout.write(advice(client, holder));
 
+  if (edit !== undefined) {
+    process.stdout.write(`\n--- ${edit.file.path}, added\n${edit.block}\n`);
+  }
   for (const file of files) {
     process.stdout.write(`\n--- ${file.path}\n${file.contents}`);
   }
@@ -374,6 +414,42 @@ async function maybeSchema(path: string): Promise<SchemaReading | undefined> {
   return existsSync(folder) ? await readSchema(folder) : undefined;
 }
 
+/** The schema's files, by their path in the project. None where there is none. */
+async function schemaFiles(path: string): Promise<readonly SchemaFile[]> {
+  const reading = await maybeSchema(path);
+  if (reading === undefined) return [];
+  const file = resolve(path);
+  const root = existsSync(file) ? file : file.replace(/\.prisma$/, "");
+  return reading.files.map(({ name, text }) => ({
+    path: relative(resolve("."), resolve(root, name)).split(sep).join("/"),
+    text,
+  }));
+}
+
+/**
+ * Where the representation is, read off the schema.
+ *
+ * The root of the project is still looked in, since that is where these
+ * commands looked before they read the schema.
+ */
+function irPath(files: readonly SchemaFile[]): string {
+  const directory = irDirectory(files);
+  if (directory === undefined) return DEFAULT_IR;
+  const declared = `${directory}/ir.json`;
+  return !existsSync(resolve(declared)) && existsSync(resolve(DEFAULT_IR))
+    ? DEFAULT_IR
+    : declared;
+}
+
+/** What `perch doctor` says of the Prisma installed here, where it is not 7. */
+async function unsupportedPrisma(): Promise<Finding | undefined> {
+  const version = (
+    await maybeJson<{ version?: string }>("./node_modules/prisma/package.json")
+  )?.version;
+  if (version === undefined) return undefined;
+  return prisma({ dependencies: { prisma: version }, prismaVersion: version })[0];
+}
+
 async function maybeText(path: string): Promise<string | undefined> {
   const where = resolve(path);
   return existsSync(where) ? await readFile(where, "utf8") : undefined;
@@ -453,12 +529,18 @@ function written(name: string): boolean {
  * module is TypeScript and this is a Node binary; parsing the literal back out
  * of it would be string surgery on a file we already have.
  */
-async function readIr(path: string): Promise<Ir> {
+async function readIr(
+  asked: string | undefined,
+  schema: readonly SchemaFile[],
+): Promise<Ir> {
+  const path = asked ?? irPath(schema);
   const where = resolve(path);
   if (!existsSync(where)) {
     throw new Error(
-      `no IR at ${path}. Add the perch generator to schema.prisma and run ` +
-        `\`prisma generate\`, or point --ir at where it writes.`,
+      asked === undefined && irDirectory(schema) === undefined
+        ? "the schema does not name the perch generator, so nothing describes " +
+            "your models yet. Run `perch panel`, which adds it."
+        : `no IR at ${path}. Run \`prisma generate\`, which writes it.`,
     );
   }
   return JSON.parse(await readFile(where, "utf8")) as Ir;

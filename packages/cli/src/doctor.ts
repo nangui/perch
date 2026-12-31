@@ -77,7 +77,9 @@ export function diagnose(project: Project): readonly Finding[] {
   ];
 }
 
-function prisma(project: Project): readonly Finding[] {
+export function prisma(
+  project: Pick<Project, "dependencies" | "prismaVersion">,
+): readonly Finding[] {
   const declared =
     project.dependencies["prisma"] ?? project.dependencies["@prisma/client"];
   if (declared === undefined) {
@@ -85,7 +87,7 @@ function prisma(project: Project): readonly Finding[] {
       {
         level: "error",
         title: "Prisma is not a dependency of this project.",
-        fix: "pnpm add -D prisma && pnpm add @prisma/client",
+        fix: "pnpm add -D prisma@7 && pnpm add @prisma/client@7",
       },
     ];
   }
@@ -98,7 +100,10 @@ function prisma(project: Project): readonly Finding[] {
         title:
           `Prisma ${project.prismaVersion ?? "?"} is installed; Perch reads the ` +
           `DMMF of Prisma ${String(SUPPORTED_PRISMA_MAJOR)}.`,
-        fix: `Install Prisma ${String(SUPPORTED_PRISMA_MAJOR)}, or wait for Perch to support this one.`,
+        fix:
+          `Install prisma@${String(SUPPORTED_PRISMA_MAJOR)} and ` +
+          `@prisma/client@${String(SUPPORTED_PRISMA_MAJOR)}. Named without a ` +
+          `version, npm brings the newest major.`,
       },
     ];
   }
@@ -159,6 +164,7 @@ function schema(project: Project): readonly Finding[] {
       title: "schema.prisma declares no Perch generator.",
       fix:
         'Add:\n    generator perch {\n      provider = "perch-prisma-generator"\n' +
+        '      output   = "../src/admin/.generated"\n' +
         "    }\n  then run `prisma generate`.",
     });
   }

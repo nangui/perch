@@ -134,5 +134,6 @@ describe("the specifier a generated file imports by", () => {
   it("stays a specifier, never a bare path", () => {
     // `user.resource.js` would be resolved as a package.
     expect(importFrom("src/a.ts", "src/b.ts")).toBe("./b.js");
+    expect(importFrom("src/a.ts", "src/.generated/ir.json")).toBe("./.generated/ir.js");
   });
 });

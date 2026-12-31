@@ -8,7 +8,9 @@ in TypeScript and never write a front end for. The seven `@perchjs/*` packages s
 number and are released together.
 
 ```sh
-npx perch panel
+npx perch panel            # shows what it would change
+npx perch panel --write    # changes it, schema.prisma included
+npx prisma generate
 npx perch resource Person
 ```
 

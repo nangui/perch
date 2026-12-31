@@ -42,6 +42,20 @@ export interface GeneratedFile {
   readonly contents: string;
 }
 
+/**
+ * What the application puts before every route, read off its own call.
+ *
+ * Nest prefixes the panel like any other controller, so the address printed at
+ * the end of the command was a 404 in every application that has one.
+ */
+export function globalPrefix(sources: readonly Source[]): string {
+  for (const { text } of sources) {
+    const prefix = /\.setGlobalPrefix\(\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1];
+    if (prefix !== undefined) return `/${prefix.replaceAll(/^\/+|\/+$/g, "")}`;
+  }
+  return "";
+}
+
 /** Where they land under the default source root, and what tests name. */
 export const ADMIN_MODULE = "src/admin/admin.module.ts";
 export const PANEL_DATA = "src/admin/panel-data.ts";
