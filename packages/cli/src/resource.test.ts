@@ -185,18 +185,13 @@ describe("what it writes", () => {
     expect(generated.contents).not.toContain('TextColumn.make("password")');
   });
 
-  it("gives the table columns, both actions and an order to open on", () => {
-    expect(generated.contents).toContain('TextColumn.make("name").sortable(),');
-    expect(generated.contents).toContain(".actions([EditAction.make()])");
-    expect(generated.contents).toContain(".headerActions([CreateAction.make()])");
-    expect(generated.contents).toContain('.defaultSort("name")');
-  });
-
   /** The form line written for one column, on a model of nothing else. */
   function lineFor(column: FieldMeta): string | undefined {
     const model = { ...COUNTRY, fields: [column] };
-    return generateResource({ models: [model] }, "Country")
-      .contents.split("\n")
+    const { contents } = generateResource({ models: [model] }, "Country");
+    return contents
+      .slice(contents.indexOf("form():"))
+      .split("\n")
       .find((line) => line.includes(`make("${column.name}")`) || line.includes("//"))
       ?.trim();
   }
@@ -255,5 +250,157 @@ describe("what it writes", () => {
     // and what is generated has to pass it.
     expect(imports).not.toContain("Toggle");
     expect(imports).not.toContain("DateTimePicker");
+  });
+});
+
+describe("the table it opens on", () => {
+  const POST: ModelMeta = {
+    name: "Post",
+    dbName: "Post",
+    primaryKey: field("id", { type: "Int", isId: true, isUnique: true }),
+    fields: [
+      field("id", { type: "Int", isId: true, isUnique: true }),
+      field("body", { isLongText: true }),
+      field("views", { type: "Int" }),
+      field("title"),
+      field("slug", { isUnique: true }),
+      field("status", { kind: "enum", enumValues: ["draft", "live"] }),
+      field("pinned", { type: "Boolean" }),
+      field("publishAt", { type: "DateTime", isRequired: false }),
+      field("createdAt", { type: "DateTime", isReadOnly: true }),
+      field("updatedAt", { type: "DateTime", isReadOnly: true }),
+      field("countryId", { type: "Int" }),
+    ],
+    relations: [country],
+    uniqueConstraints: [],
+    hasSoftDelete: false,
+    labelField: "title",
+  };
+
+  /** What the table of one model says, a line each and without its margin. */
+  function table(over: Partial<ModelMeta> = {}, country = COUNTRY): readonly string[] {
+    const model = { ...POST, ...over };
+    const { contents } = generateResource({ models: [model, country] }, "Post");
+    return contents
+      .slice(contents.indexOf("table():"), contents.indexOf("form():"))
+      .split("\n")
+      .map((line) => line.trim());
+  }
+  const columns = (over: Partial<ModelMeta> = {}): readonly string[] =>
+    table(over).filter((line) => /^\w+Column\./.test(line));
+  const only = (...fields: readonly FieldMeta[]): Partial<ModelMeta> => ({
+    fields: [field("title"), ...fields],
+    relations: [],
+  });
+
+  it("shows six columns, the ones a row is told apart by first", () => {
+    expect(columns()).toEqual([
+      'TextColumn.make("title").searchable().sortable(),',
+      'TextColumn.make("slug").searchable().sortable(),',
+      'TextColumn.make("country.name").label("Country"),',
+      'BadgeColumn.make("status"),',
+      'IconColumn.make("pinned").boolean(),',
+      'TextColumn.make("publishAt").dateTime().sortable(),',
+    ]);
+  });
+
+  it("fills what is left with the plain columns", () => {
+    expect(columns(only(field("views", { type: "Int" })))).toEqual([
+      'TextColumn.make("title").searchable().sortable(),',
+      'TextColumn.make("views").sortable(),',
+    ]);
+  });
+
+  it("keeps the date a row was made for whoever asks for it", () => {
+    const made = field("createdAt", { type: "DateTime", isReadOnly: true });
+    const changed = field("updatedAt", { type: "DateTime", isReadOnly: true });
+
+    expect(columns(only(changed, made, field("views", { type: "Int" })))).toEqual([
+      'TextColumn.make("title").searchable().sortable(),',
+      'TextColumn.make("views").sortable(),',
+      'TextColumn.make("createdAt").dateTime().sortable().toggleable(true),',
+    ]);
+  });
+
+  it("reads a day in the zone it was written in", () => {
+    // Midnight UTC is the evening before for half the world.
+    expect(columns(only(field("birthDate", { type: "DateTime" })))).toContain(
+      'TextColumn.make("birthDate").dateTime({ timezone: "UTC" }).sortable(),',
+    );
+  });
+
+  it("searches text and nothing else, which the boot would refuse", () => {
+    expect(columns(only(field("number", { type: "Int", isUnique: true })))).toContain(
+      'TextColumn.make("number").sortable(),',
+    );
+  });
+
+  it("does not search a column of identifiers", () => {
+    // `@db.Uuid` is a string to the schema and not to PostgreSQL, and nothing
+    // here can tell the two apart.
+    expect(columns(only(field("externalId", { isUnique: true })))).toContain(
+      'TextColumn.make("externalId").sortable(),',
+    );
+  });
+
+  it("leaves a secret out and says so", () => {
+    const secrets = ["resetToken", "apiKey", "clientSecret", "pinHash"].map((name) =>
+      field(name, { isUnique: true }),
+    );
+    const lines = table(only(...secrets));
+
+    expect(lines.filter((line) => /^\w+Column\./.test(line))).toHaveLength(1);
+    expect(lines).toContain("// apiKey — left out: it reads as a secret");
+  });
+
+  it("opens on the key where the name of the row would be a secret", () => {
+    const lines = table({
+      fields: [POST.primaryKey, field("token", { isUnique: true })],
+      relations: [],
+      labelField: "token",
+    });
+
+    expect(lines).toContain('TextColumn.make("id").sortable(),');
+    expect(lines).toContain('.defaultSort("id");');
+    expect(lines.join("\n")).not.toContain('make("token")');
+  });
+
+  it("shows no relation that is read by a secret", () => {
+    const secret = {
+      ...COUNTRY,
+      fields: [POST.primaryKey, field("token")],
+      labelField: "token",
+    };
+
+    expect(table({}, secret).join("\n")).not.toContain("country.token");
+  });
+
+  it("filters by what holds a few values", () => {
+    const lines = table();
+
+    expect(lines).toContain(
+      'SelectFilter.make("status").options({ "draft": "draft", "live": "live" }),',
+    );
+    expect(lines).toContain('TernaryFilter.make("pinned"),');
+  });
+
+  it("writes no filters where there is nothing to filter by", () => {
+    expect(table(only()).join("\n")).not.toContain(".filters(");
+  });
+
+  it("edits, deletes and creates", () => {
+    expect(table()).toContain(".actions([EditAction.make(), DeleteAction.make()])");
+    expect(table()).toContain(".headerActions([CreateAction.make()])");
+    expect(table()).toContain('.defaultSort("title");');
+  });
+
+  it("gives back what a soft delete hid", () => {
+    // Without these the row is still there and nobody can reach it.
+    const lines = table({ hasSoftDelete: true });
+
+    expect(lines).toContain("TrashedFilter.make(),");
+    expect(lines).toContain(
+      ".actions([EditAction.make(), DeleteAction.make(), RestoreAction.make()])",
+    );
   });
 });

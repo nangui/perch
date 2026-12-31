@@ -19,7 +19,7 @@ import type {
   Ir,
   ModelMeta,
 } from "@perchjs/core";
-import { findModel, inferModel, titled } from "@perchjs/core";
+import { findModel, inferModel, titled, tokenize } from "@perchjs/core";
 import type { Entry } from "./module-edit.js";
 import { importFrom, normaliseRoot } from "./module-edit.js";
 
@@ -69,10 +69,11 @@ export function generateResource(ir: Ir, model: string, src = "src"): ResourceSo
   }
 
   const fields = inferModel(meta, ir);
+  const table = tableOf(meta, fields);
 
   return {
     path: `${normaliseRoot(src)}/admin/resources/${slugOf(model)}.resource.ts`,
-    contents: file(meta, fields),
+    contents: file(meta, fields, table),
     className: `${meta.name}Resource`,
   };
 }
@@ -92,15 +93,21 @@ export function resourceEntry(generated: ResourceSource, src = "src"): Entry {
   };
 }
 
-function file(meta: ModelMeta, fields: readonly InferredField[]): string {
+function file(
+  meta: ModelMeta,
+  fields: readonly InferredField[],
+  table: GeneratedTable,
+): string {
   const used = new Set<string>(
     fields.filter((field) => offered(meta, field)).map((field) => field.component),
   );
   used.add("Schema");
   used.add("Table");
-  used.add("TextColumn");
+  for (const line of [...table.columns, ...table.filters, ...table.actions]) {
+    const name = /^(\w+)\.make\(/.exec(line)?.[1];
+    if (name !== undefined) used.add(name);
+  }
   used.add("CreateAction");
-  used.add("EditAction");
 
   return `import {
 ${[...used]
@@ -113,7 +120,7 @@ import { PanelResource } from "@perchjs/nest";
 @PanelResource({ model: "${meta.name}" })
 export class ${meta.name}Resource {
   table(): Table {
-${tableBody(meta, fields)}
+${tableBody(table)}
   }
 
   form(): Schema {
@@ -159,40 +166,183 @@ ${names
     .join("");
 }
 
+/** What the table holds, each entry a line of the file without its margin. */
+interface GeneratedTable {
+  /** Columns, and a comment for each one left out on purpose. */
+  readonly columns: readonly string[];
+  readonly filters: readonly string[];
+  readonly actions: readonly string[];
+  readonly sort: string;
+}
+
+/** As many as fit a laptop without scrolling sideways. */
+const MAX_COLUMNS = 6;
+
 /**
- * The first few columns a human reads, and never one they should not.
+ * Words that name something only a program should hold.
  *
- * Built from the inferred fields rather than the raw ones, so everything the
- * form refuses is refused here too — and a password is dropped on top. The
- * first draft took the first three `String` columns and put `passwordHash` in
- * the table, which is the same oracle the adapter's search and the route's sort
- * were each narrowed to avoid.
+ * A guess, and one that costs a line to undo. The other way round is an API key
+ * in a list everybody with a login can read.
  */
-function tableBody(meta: ModelMeta, fields: readonly InferredField[]): string {
-  const columns = fields
-    .filter(
-      (field) =>
-        refusal(meta, field) === undefined &&
-        field.flavour !== "password" &&
-        field.relationship === undefined &&
-        field.component === "TextInput",
-    )
-    .slice(0, 3)
-    .map((field) => field.name);
-  const shown = columns.length === 0 ? [meta.labelField] : columns;
+const SECRET_WORDS: ReadonlySet<string> = new Set([
+  "token",
+  "secret",
+  "hash",
+  "salt",
+  "key",
+  "otp",
+]);
+
+/** Words a column of identifiers ends in. */
+const IDENTIFIER_WORDS: ReadonlySet<string> = new Set(["id", "uuid", "guid"]);
+
+/**
+ * The columns a row is told apart by, then what can be asked of them.
+ *
+ * In the order a reader recognises a record: its name, what is unique about it,
+ * who it belongs to, what state it is in, when. What is left goes to the plain
+ * columns, and the day a row was made is there for whoever asks for it.
+ */
+function tableOf(meta: ModelMeta, fields: readonly InferredField[]): GeneratedTable {
+  const secrets = fields.filter((field) => isSecret(field) && shown(meta, field));
+  const plain = fields.filter(
+    (field) =>
+      shown(meta, field) &&
+      !isSecret(field) &&
+      field.name !== meta.labelField &&
+      field.excludedFromForm === undefined,
+  );
+  const named = (ask: (field: InferredField) => boolean): readonly InferredField[] =>
+    plain.filter(ask);
+
+  // The key where the name would be a secret: `labelField` falls back on the
+  // first unique text, and on a session that is its token.
+  const label = fields.find((field) => field.name === meta.labelField);
+  const opening =
+    label === undefined || isSecret(label) || !shown(meta, label)
+      ? meta.primaryKey.name
+      : meta.labelField;
+
+  const chosen = new Set<InferredField>([
+    ...named((field) => field.unique),
+    ...named((field) => field.relationship !== undefined),
+    ...named((field) => field.options !== undefined),
+    ...named((field) => field.component === "Toggle"),
+    ...named((field) => field.component === "DateTimePicker"),
+    ...named((field) => field.component === "TextInput"),
+  ]);
+  const made = fields.filter(
+    (field) => field.name === "createdAt" && columnOf(meta, field)?.type === "DateTime",
+  );
+
+  return {
+    columns: [
+      openingLine(meta, opening),
+      ...[...chosen, ...made]
+        .slice(0, MAX_COLUMNS - 1)
+        .map((field) => columnLine(meta, field)),
+      ...secrets.map((field) => `// ${field.name} — left out: it reads as a secret`),
+    ],
+    filters: [
+      ...plain.flatMap((field) => {
+        if (field.options !== undefined) {
+          return [`SelectFilter.make("${field.name}")${optionsOf(field.options)},`];
+        }
+        return field.component === "Toggle"
+          ? [`TernaryFilter.make("${field.name}"),`]
+          : [];
+      }),
+      ...(meta.hasSoftDelete ? ["TrashedFilter.make(),"] : []),
+    ],
+    actions: [
+      "EditAction.make()",
+      "DeleteAction.make()",
+      ...(meta.hasSoftDelete ? ["RestoreAction.make()"] : []),
+    ],
+    sort: opening,
+  };
+}
+
+/** True when a cell can say what this field holds. */
+function shown(meta: ModelMeta, field: InferredField): boolean {
+  const column = columnOf(meta, field);
+  if (field.relationship !== undefined) {
+    // Held here, or the column is somebody else's to describe; and read by a
+    // name, which on a model with nothing better can be a token.
+    return (
+      keysOf(meta, field).length > 0 && !isSecretName(field.relationship.labelField)
+    );
+  }
+  if (column === undefined || column.isList || column.type === "Bytes") return false;
+  return field.component !== "Textarea" && field.component !== "CodeEditor";
+}
+
+function isSecret(field: InferredField): boolean {
+  if (field.relationship !== undefined) return false;
+  if (field.flavour === "password") return true;
+  return field.component === "TextInput" && isSecretName(field.name);
+}
+
+function isSecretName(name: string): boolean {
+  return tokenize(name).some((word) => SECRET_WORDS.has(word));
+}
+
+function openingLine(meta: ModelMeta, name: string): string {
+  const field = meta.fields.find((one) => one.name === name);
+  return `TextColumn.make("${name}")${isText(field) ? ".searchable()" : ""}.sortable(),`;
+}
+
+function columnLine(meta: ModelMeta, field: InferredField): string {
+  const { name } = field;
+  if (field.relationship !== undefined) {
+    const path = `${name}.${field.relationship.labelField}`;
+    return `TextColumn.make("${path}").label("${titled(name)}"),`;
+  }
+  if (field.options !== undefined) return `BadgeColumn.make("${name}"),`;
+  if (field.component === "Toggle") return `IconColumn.make("${name}").boolean(),`;
+
+  const column = columnOf(meta, field);
+  if (column?.type === "DateTime") {
+    // A day is midnight in UTC, which is the evening before for half the world.
+    const zone = field.dateOnly === true ? '{ timezone: "UTC" }' : "";
+    const hidden = name === "createdAt" ? ".toggleable(true)" : "";
+    return `TextColumn.make("${name}").dateTime(${zone}).sortable()${hidden},`;
+  }
+  const searched = field.unique && isText(column) ? ".searchable()" : "";
+  return `TextColumn.make("${name}")${searched}.sortable(),`;
+}
+
+/**
+ * Whether a search can look for letters in this column.
+ *
+ * `@db.Uuid` is a string to the schema and not to PostgreSQL, which refuses the
+ * question. The representation does not carry the difference, so a name ending
+ * like an identifier's is taken for one.
+ */
+function isText(field: FieldMeta | undefined): boolean {
+  if (field?.type !== "String" || field.kind === "enum" || field.isList) return false;
+  const last = tokenize(field.name).at(-1);
+  return last === undefined || !IDENTIFIER_WORDS.has(last);
+}
+
+function tableBody(table: GeneratedTable): string {
+  const listed = (lines: readonly string[]): string =>
+    lines.map((line) => `        ${line}`).join("\n");
+  const filters =
+    table.filters.length === 0
+      ? ""
+      : `
+      .filters([
+${listed(table.filters)}
+      ])`;
 
   return `    return Table.make()
       .columns([
-${shown
-  .map(
-    (name) =>
-      `        TextColumn.make("${name}")${name === meta.labelField ? ".sortable()" : ""},`,
-  )
-  .join("\n")}
-      ])
-      .actions([EditAction.make()])
+${listed(table.columns)}
+      ])${filters}
+      .actions([${table.actions.join(", ")}])
       .headerActions([CreateAction.make()])
-      .defaultSort("${meta.labelField}");`;
+      .defaultSort("${table.sort}");`;
 }
 
 /** True when this field can be written as a line that compiles and boots. */
@@ -265,11 +415,7 @@ function modifiers(meta: ModelMeta, field: InferredField): string {
   if (field.flavour === "password") out.push(".password()");
   if (field.flavour === "numeric") out.push(".numeric()");
   if (field.options !== undefined) {
-    // `OptionsInput` is a list of `{ value, label }` or a record — not a list
-    // of strings. The record form reads best for an enum: the value is what is
-    // stored, the label is what a human sees, and both are visible on one line.
-    const pairs = field.options.map((value) => `"${value}": "${value}"`).join(", ");
-    out.push(`.options({ ${pairs} })`);
+    out.push(optionsOf(field.options));
   }
   if (field.maxLength !== undefined) out.push(`.maxLength(${String(field.maxLength)})`);
   if (field.dateOnly === true) out.push(".date()");
@@ -286,6 +432,18 @@ function modifiers(meta: ModelMeta, field: InferredField): string {
   }
 
   return out.join("");
+}
+
+/**
+ * The choices of an enum.
+ *
+ * `OptionsInput` is a list of `{ value, label }` or a record, not a list of
+ * strings. The record form reads best: the value is what is stored, the label is
+ * what a human sees, and both are visible on one line.
+ */
+function optionsOf(values: readonly string[]): string {
+  const pairs = values.map((value) => `"${value}": "${value}"`).join(", ");
+  return `.options({ ${pairs} })`;
 }
 
 /**
