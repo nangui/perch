@@ -95,6 +95,14 @@ export {
 export { project, projectOne, visibleKeys } from "./row-projection.js";
 export { PanelModule } from "./panel.module.js";
 export type {
+  SearchAnswer,
+  SearchDetail,
+  SearchGroup,
+  SearchPage,
+  SearchResult,
+} from "./panel-search.js";
+export type {
+  GlobalSearch,
   PanelResourceOptions,
   ResourceMetadata,
   ResourcePageClass,

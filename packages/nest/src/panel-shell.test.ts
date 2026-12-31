@@ -212,3 +212,9 @@ describe("a stylesheet the host asked for", () => {
     expect(shell({}).match(/<link/g)).toHaveLength(1);
   });
 });
+
+describe("where the search is asked", () => {
+  it("is the panel's own address, under whatever prefix the page came from", () => {
+    expect(shell({})).toContain('data-search="/admin/api/search"');
+  });
+});

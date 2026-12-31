@@ -120,7 +120,7 @@ ${(options.styles ?? [])
 <body class="perch-root"${
     options.theme === undefined ? "" : ` data-perch-theme="${options.theme}"`
   }>
-<div id="perch-panel" data-api="${attribute(options.api)}" data-operation="${attribute(options.operation)}"${
+<div id="perch-panel" data-api="${attribute(options.api)}" data-search="${attribute(`${options.root}/api/search`)}" data-operation="${attribute(options.operation)}"${
     options.id === undefined ? "" : ` data-id="${attribute(options.id)}"`
   }${options.listPath === undefined ? "" : ` data-list-path="${attribute(options.listPath)}"`}${
     options.listLabel === undefined
