@@ -3,76 +3,153 @@
 > The lookout over your Nest app.
 > Declare it in TypeScript. Watch it appear.
 
-An open-source UI framework for **NestJS**. Define a resource in TypeScript, get a full admin panel, never write a line of front-end. The equivalent of Laravel Filament for the Node ecosystem.
+[![npm](https://img.shields.io/npm/v/@perchjs/nest?label=npm)](https://www.npmjs.com/package/@perchjs/nest)
+[![CI](https://github.com/nangui/perch/actions/workflows/ci.yml/badge.svg)](https://github.com/nangui/perch/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-| | |
-|---|---|
-| Stack | NestJS · Prisma · PostgreSQL · React |
-| License | MIT (core) |
-| Status | v0.2 published · v0.3 in progress — seven packages released together |
-| npm scope | `@perchjs/*` — published, every package at one version |
-| Milestones | **A1** dependent select, zero user JavaScript · **A2** relation column, filter, bulk action · **A3** nested repeater in one transaction · **A4** a third-party module extending a form it does not own |
-| Decisions | 49 records in [`docs/adr/`](docs/adr/README.md), each with the rule that would reopen it |
+**An admin panel for NestJS.** Describe a Prisma model in TypeScript and get its tables,
+forms, search and dashboard. You never write any front end. If you know Laravel Filament,
+this is that idea for Node.
 
-## Where it is
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img alt="A Perch dashboard: four figures, a curve of sightings by month and a ring of how certain they were" src="docs/images/dashboard.webp">
+</picture>
 
-**v0.1 and v0.2 are closed and published.** All seven packages are on npm,
-carrying one version number and released together — through npm's trusted
-publishing rather than a token. The four acceptance milestones pass, each held by
-a test that names it: A1 on the state protocol and A2 on the query layer, both
-inside the p95 the build enforces, A3 on a repeater written in one transaction,
-A4 on a module extending a form it does not own.
+## What you write
 
-**What is in it.** It draws eighteen field types, eleven table columns, layouts,
-prime content, infolists, relation managers, actions and bulk actions, a filter
-bar with ranges and a filter carrying a schema of its own, uploads with a staging
-lifecycle, soft delete, a custom-field escape hatch, and inline editing from the
-table — a write that goes through the form's own schema, boundary and policies
-rather than around them.
+```ts
+import {
+  BadgeColumn,
+  DeleteAction,
+  EditAction,
+  ImageColumn,
+  Schema,
+  Select,
+  SelectFilter,
+  Table,
+  TextColumn,
+  TextInput,
+} from "@perchjs/core";
+import { PanelResource } from "@perchjs/nest";
 
-**v0.3 is in progress, and three of its changes are breaking.** A resource
-offering `ViewAction` as a link has to declare an `infolist()`; an entry with no
-label of its own now takes the path it reads; and the panel asks for a NestJS
-platform whose multipart parser honours the limits the upload route sets, an
-older one having ignored them in silence.
+const STATUS = {
+  least: "Least concern",
+  near: "Near threatened",
+  vulnerable: "Vulnerable",
+  endangered: "Endangered",
+};
 
-**One thing is left from the tooling tier: where the demo runs.** Its code and
-its Dockerfile are written, under [`examples/demo`](examples/demo) — four
-resources over a bird-sightings schema, seeded at boot and put back on the hour
-unless told otherwise. Where it is deployed is not a decision this tree can
-take.
+@PanelResource({ model: "Species", pluralLabel: "Species", icon: "tag" })
+export class SpeciesResource implements PanelResource {
+  form(): Schema {
+    return Schema.make([
+      TextInput.make("commonName").required(),
+      TextInput.make("latinName").required(),
+      TextInput.make("family").required(),
+      Select.make("status").options(STATUS).default("least").required(),
+      TextInput.make("photoUrl").label("Photo").url(),
+    ]);
+  }
 
-Everything the framework can draw is drawn somewhere in
-[`examples/basic`](examples/basic), which is the honest way to see it: run it and
-click.
-
-## Documentation
-
+  table(): Table {
+    return Table.make()
+      .columns([
+        ImageColumn.make("photoUrl").label("").circular(),
+        TextColumn.make("commonName").searchable().sortable(),
+        TextColumn.make("latinName").searchable(),
+        TextColumn.make("family").sortable(),
+        BadgeColumn.make("status").color((value) =>
+          value === "endangered"
+            ? "danger"
+            : value === "vulnerable"
+              ? "warning"
+              : value === "near"
+                ? "neutral"
+                : "success",
+        ),
+      ])
+      .filters([SelectFilter.make("status").options(STATUS)])
+      .actions([EditAction.make(), DeleteAction.make()])
+      .defaultSort("commonName");
+  }
+}
 ```
-docs/
-├── README.md              recommended reading order
-├── adr/                   the structural decisions  ← start here
-├── REF-filament.md        the target, taken apart
-├── BRIEF-design.md        what the panel should look like, and why
-├── 00-PRD-MASTER.md       vision, roadmap, name and trademark
-├── 01 … 11-PRD-*.md       the eleven PRDs
-└── 12-ARCH-backend.md · 13-ARCH-frontend.md
+
+## What you get
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.webp">
+  <img alt="The table of species: a picture, the names, the family and a coloured status, under a search box and a filter button" src="docs/images/table.webp">
+</picture>
+
+That is the bird records panel in [`examples/demo`](examples/demo), whose
+[own version of this file](examples/demo/src/species.resource.ts) says a little more.
+
+## Start
+
+In a NestJS application that already runs Prisma 7 on PostgreSQL:
+
+```sh
+npm install @perchjs/core @perchjs/nest @perchjs/prisma
+npm install -D @perchjs/prisma-generator @perchjs/cli
+
+npx perch panel --write     # adds the panel to your application
+npx prisma generate         # tells it about your models
+npx perch resource Person   # writes the form and the table of one of them
 ```
 
-**Entry point:** [`docs/00-PRD-MASTER.md`](docs/00-PRD-MASTER.md) — **full reading order:** [`docs/README.md`](docs/README.md)
+Start the application and open `/admin`. The files are yours: they are ordinary
+TypeScript, under `src/admin`, and nothing regenerates them behind you.
 
-## The name
+**Put it behind your guards before you deploy it.** Perch has no login page. It runs
+[the guards you already have](docs/guide/auth-recipes.md), and without any, whoever finds
+the address is in.
 
-**Perch.** A bird's perch: the vantage point over your data.
+Starting without Prisma, or stuck? The [installation guide](docs/guide/installation.md)
+goes from an empty project to a panel, and `npx perch doctor` names what is missing.
 
-The name is a closed decision, recorded in [ADR 0004](docs/adr/0004-naming.md).
+**You need** Node 22.12, NestJS 11.2.6 or later on Express, Prisma 7 and PostgreSQL. Prisma
+8 is not supported yet, and `npm install prisma` brings it unless you ask for `prisma@7`.
 
-## Contributing
+## What is in it
 
-The documentation is settled and the code has started, so both are open: a contradiction spotted in a document, a case left uncovered by a test. [`CONTRIBUTING.md`](CONTRIBUTING.md) sets out how, and what is not up for discussion.
+It draws eighteen field types, eleven table columns, and what goes around them:
 
-This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
+- **[Forms](docs/guide/forms.md)** with sections, tabs, repeaters, uploads and fields that
+  appear when another is answered.
+- **[Tables](docs/guide/tables.md)** with search, filters, sorting, editing in place,
+  groups, totals and actions on many rows.
+- **[Dashboards](docs/guide/widgets.md)** with figures and charts.
+- **[Search](docs/guide/resources.md)** across every resource, on ⌘K.
+- **[Permissions](docs/guide/users.md)** from your own guards and policies.
+- **[Plugins](docs/guide/plugins.md)** that add a field, or extend a form they do not own.
+- **[Styling](docs/guide/styling.md)** through stable class names, light and dark.
 
-## License
+## Why the server decides
+
+When a field decides whether another is shown, or what it offers, that is worked out on
+the server, where you wrote the rule. The browser draws the answer. So a field somebody may
+not see cannot be saved by hand, a hidden button is not the only thing guarding a delete,
+and there is no second copy of your rules to keep in step.
+
+It costs a round trip. The build fails when the slowest one in twenty takes more than 150 ms
+in our tests.
+
+## Where it stands
+
+Usable, and before its first major version: a minor release may break something, and the
+[upgrade guide](docs/guide/upgrade.md) says what to change each time. Seven packages,
+released together under one number. What shipped is in the [changelog](CHANGELOG.md).
+
+PostgreSQL, Prisma and Express are the only ones supported today.
+
+## Go further
+
+- **[The guide](docs/guide/index.md)**, one page a subject.
+- **[The examples](examples/README.md)**. `examples/basic` runs without a database.
+- **[Why it is like this](docs/adr/README.md)**: 49 records in [`docs/adr/`](docs/adr/README.md),
+  each with the rule that would reopen it.
+- **[Contributing](CONTRIBUTING.md)**, under the [Contributor Covenant](CODE_OF_CONDUCT.md).
 
 [MIT](LICENSE). Use of the name and logo is governed by [`TRADEMARK.md`](TRADEMARK.md).

@@ -179,7 +179,7 @@ const CLAIMS: readonly Claim[] = [
   {
     page: "README.md",
     counts: "packages that ship",
-    sentence: /v0\.3 in progress — ([a-z0-9-]+) packages released together/,
+    sentence: /([A-Za-z0-9-]+) packages,\s+released together/,
     truth: () => publishable().length,
   },
   {
@@ -267,7 +267,7 @@ describe("a count written in prose", () => {
     expect(
       spelt(truth),
       `${claim.page} says ${String(found?.[1])} ${claim.counts}; there are ${String(truth)}.`,
-    ).toContain(found?.[1]);
+    ).toContain(found?.[1]?.toLowerCase());
   });
 });
 
