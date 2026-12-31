@@ -8,10 +8,10 @@
  * settings page.
  *
  * Its kind is the interface it implements, and the decorator says only where
- * it sits. `StatsWidget` answers cards; a later kind answers something else,
- * and neither needs the decorator to grow a word for it.
+ * it sits. `StatsWidget` answers cards and `ChartWidget` a chart, and
+ * neither needs the decorator to grow a word for it.
  */
-import type { Stat } from "@perchjs/core";
+import type { Chart, Stat } from "@perchjs/core";
 import { Injectable, SetMetadata } from "@nestjs/common";
 import type { Authorization } from "./authorization.js";
 
@@ -62,6 +62,20 @@ export interface StatsWidget {
    */
   can?: Pick<Authorization, "viewAny">;
 }
+
+/** A widget that answers a chart. */
+export interface ChartWidget {
+  /**
+   * The chart, worked out when somebody asks, and refused then if it cannot be
+   * drawn: one card's failure, as for the other kind.
+   */
+  chart: () => Chart | Promise<Chart>;
+  /** Who may ask for it, on the same terms as for cards. */
+  can?: Pick<Authorization, "viewAny">;
+}
+
+/** Any of them. Told apart by the method each one declares. */
+export type Widget = StatsWidget | ChartWidget;
 
 export function PanelWidget(options: PanelWidgetOptions): ClassDecorator {
   const metadata: WidgetMetadata = {

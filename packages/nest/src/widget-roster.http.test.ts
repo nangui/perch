@@ -13,13 +13,13 @@ import type { CanActivate, ExecutionContext, INestApplication } from "@nestjs/co
 import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Schema, Stat } from "@perchjs/core";
-import { Schema as Tree, Stat as Card, TextInput } from "@perchjs/core";
+import { Chart, Schema as Tree, Stat as Card, TextInput } from "@perchjs/core";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import type { PanelPage as Page } from "./custom-page.js";
 import { PanelPage } from "./custom-page.js";
 import { PanelModule } from "./panel.module.js";
-import type { StatsWidget } from "./widget.js";
+import type { ChartWidget, StatsWidget, Widget } from "./widget.js";
 import { PanelWidget } from "./widget.js";
 
 const isAdmin = (user: unknown): boolean =>
@@ -111,7 +111,7 @@ afterEach(async () => {
 });
 
 async function serve(
-  widgets: readonly (new (...args: never[]) => StatsWidget)[] = [
+  widgets: readonly (new (...args: never[]) => Widget)[] = [
     Visits,
     Signups,
     Churn,
@@ -180,6 +180,28 @@ describe("the roster a dashboard carries", () => {
       { name: "signups", href: "/admin/api/widget/signups" },
       { name: "salaries", href: "/admin/api/widget/salaries" },
       { name: "churn", href: "/admin/api/widget/churn" },
+    ]);
+  });
+
+  it("says which one is a chart, so its room is held before it answers", async () => {
+    @PanelWidget({ name: "visits", columnSpan: 2 })
+    class ByMonth implements ChartWidget {
+      chart(): Chart {
+        return Chart.make("Visits", "line");
+      }
+    }
+    @PanelPage({ path: "dashboard", widgets: ["visits"] })
+    class OneChart extends Dashboard {}
+
+    const { roster } = await dashboard(await serve([ByMonth], [OneChart]));
+
+    expect(roster).toStrictEqual([
+      {
+        name: "visits",
+        href: "/admin/api/widget/visits",
+        columnSpan: 2,
+        kind: "chart",
+      },
     ]);
   });
 

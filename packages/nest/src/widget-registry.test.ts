@@ -7,9 +7,9 @@
  * widget differs from everything else a resource declares.
  */
 import { Test } from "@nestjs/testing";
-import { Stat } from "@perchjs/core";
+import { Chart, Stat } from "@perchjs/core";
 import { describe, expect, it } from "vitest";
-import type { StatsWidget } from "./widget.js";
+import type { ChartWidget, StatsWidget } from "./widget.js";
 import { PanelWidget, widgetMetadata } from "./widget.js";
 import type { WidgetClass } from "./widget-registry.js";
 import { PANEL_WIDGET_TYPES, WidgetRegistry } from "./widget-registry.js";
@@ -91,9 +91,9 @@ describe("what a dashboard gets", () => {
     // widget that cannot inject the service with the figures in it cannot do
     // its job.
     const registry = await boot([Sales]);
-    const stats = await registry.get("sales")?.instance.stats();
+    const stats = (registry.get("sales")?.instance as Sales).stats();
 
-    expect(stats?.[0]?.state.label).toBe("Sales");
+    expect(stats[0]?.state.label).toBe("Sales");
   });
 
   it("orders by what each asked for, and the unplaced after them", async () => {
@@ -177,5 +177,27 @@ describe("what the boot refuses", () => {
     }).compile();
 
     await expect(moduleRef.init()).rejects.toThrow();
+  });
+});
+
+describe("what a widget is", () => {
+  it("is one kind or the other, and says so at boot when it is not", async () => {
+    // Two methods and one address: one of the two would never be asked.
+    @PanelWidget({ name: "both" })
+    class Both implements StatsWidget, ChartWidget {
+      stats(): readonly Stat[] {
+        return [];
+      }
+      chart(): Chart {
+        return Chart.make("Visits", "bar");
+      }
+    }
+    @PanelWidget({ name: "neither" })
+    class Neither {
+      readonly can = {};
+    }
+
+    await expect(boot([Both])).rejects.toThrow(/Both.*stats\(\).*chart\(\)/s);
+    await expect(boot([Neither as never])).rejects.toThrow(/Neither/);
   });
 });

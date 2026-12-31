@@ -13,11 +13,11 @@ import type { CanActivate, ExecutionContext, INestApplication } from "@nestjs/co
 import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Stat } from "@perchjs/core";
-import { Stat as Card } from "@perchjs/core";
+import { Chart, Stat as Card } from "@perchjs/core";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
-import type { StatsWidget } from "./widget.js";
+import type { ChartWidget, StatsWidget } from "./widget.js";
 import { PanelWidget } from "./widget.js";
 
 const isAdmin = (user: unknown): boolean =>
@@ -68,6 +68,34 @@ class Unsendable implements StatsWidget {
   }
 }
 
+@PanelWidget({ name: "by-month" })
+class ByMonth implements ChartWidget {
+  chart(): Promise<Chart> {
+    return Promise.resolve(
+      Chart.make("Visits", "line").labels(["Jan", "Feb"]).series("Seen", [3, null]),
+    );
+  }
+}
+
+/** A sixth series, which a legend cannot tell from the other five. */
+@PanelWidget({ name: "crowded" })
+class Crowded implements ChartWidget {
+  chart(): Chart {
+    return ["a", "b", "c", "d", "e", "f"].reduce(
+      (chart, name) => chart.series(name, [1]),
+      Chart.make("Visits", "bar").labels(["Jan"]),
+    );
+  }
+}
+
+@PanelWidget({ name: "private-chart" })
+class PrivateChart implements ChartWidget {
+  readonly can = { viewAny: (user: unknown) => isAdmin(user) };
+  chart(): Chart {
+    return Chart.make("Payroll", "bar");
+  }
+}
+
 /** Throws, which is the other way one card goes wrong. */
 @PanelWidget({ name: "broken" })
 class Broken implements StatsWidget {
@@ -111,7 +139,16 @@ async function serve(): Promise<string> {
     imports: [
       PanelModule.forRoot({
         path: "/admin",
-        widgets: [Visits, Salaries, Undrawable, Unsendable, Broken],
+        widgets: [
+          Visits,
+          Salaries,
+          Undrawable,
+          Unsendable,
+          Broken,
+          ByMonth,
+          Crowded,
+          PrivateChart,
+        ],
         guards: [HeaderGuard],
         assets: assets(),
       }),
@@ -162,6 +199,30 @@ describe("what a widget answers", () => {
     const second = (body as { stats: { value: unknown }[] }).stats[1];
 
     expect(second?.value).toBeNull();
+  });
+});
+
+describe("what a chart answers", () => {
+  it("answers its labels and values, a gap staying a gap", async () => {
+    const { status, body } = await ask(await serve(), "by-month");
+
+    expect(status).toBe(200);
+    expect(body).toStrictEqual({
+      chart: {
+        label: "Visits",
+        kind: "line",
+        labels: ["Jan", "Feb"],
+        series: [{ name: "Seen", values: [3, null] }],
+      },
+    });
+  });
+
+  it("is refused where it cannot be read, and hidden like any widget", async () => {
+    const url = await serve();
+
+    expect((await ask(url, "crowded")).status).toBe(500);
+    expect((await ask(url, "private-chart")).status).toBe(404);
+    expect((await ask(url, "private-chart", "admin")).status).toBe(200);
   });
 });
 

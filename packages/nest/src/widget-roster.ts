@@ -28,6 +28,13 @@ export interface WidgetCard {
   readonly href: string;
   /** How many columns it asks for. Absent means one. */
   readonly columnSpan?: number;
+  /**
+   * What will answer, where it is not cards.
+   *
+   * So the room it is about to take is the room held for it, and so the
+   * drawing can be fetched while the numbers are still being worked out.
+   */
+  readonly kind?: "chart";
 }
 
 /**
@@ -59,6 +66,7 @@ export async function buildRoster(
       ...(widget.metadata.columnSpan === undefined
         ? {}
         : { columnSpan: widget.metadata.columnSpan }),
+      ...("chart" in widget.instance ? { kind: "chart" as const } : {}),
     });
   }
 

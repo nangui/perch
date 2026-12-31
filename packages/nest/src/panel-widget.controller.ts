@@ -10,15 +10,21 @@
  * there is no shape in which it could half answer.
  */
 import { Controller, Get, Inject, NotFoundException, Param, Req } from "@nestjs/common";
-import type { StatNode } from "@perchjs/core";
-import { auditStats, describeComplaints, serialiseStats } from "@perchjs/core";
+import type { ChartNode, Complaint, StatNode } from "@perchjs/core";
+import {
+  auditChart,
+  auditStats,
+  describeComplaints,
+  serialiseChart,
+  serialiseStats,
+} from "@perchjs/core";
 import { mayReach } from "./authorization.js";
 import { PanelPrincipals } from "./principal.js";
 import { WidgetRegistry } from "./widget-registry.js";
 
-export interface WidgetAnswer {
-  readonly stats: readonly StatNode[];
-}
+/** Cards or a chart, under the name of the method that answered. */
+export type WidgetAnswer =
+  { readonly stats: readonly StatNode[] } | { readonly chart: ChartNode };
 
 @Controller("api/widget/:widget")
 export class PanelWidgetController {
@@ -34,7 +40,7 @@ export class PanelWidgetController {
   }
 
   @Get()
-  async stats(
+  async answer(
     @Param("widget") name: string,
     @Req() request: unknown,
   ): Promise<WidgetAnswer> {
@@ -51,17 +57,27 @@ export class PanelWidgetController {
     const user = this.#principals.of(request);
     if (!(await mayReach(widget.instance.can, user))) throw new NotFoundException();
 
+    if ("chart" in widget.instance) {
+      const chart = await widget.instance.chart();
+      refuse(name, auditChart(chart));
+      return { chart: serialiseChart(chart) };
+    }
+
     const stats = await widget.instance.stats();
 
     // Refused here because here is where they exist. A card's icons and values
     // are worked out by this method, so the boot had nothing to read: an icon
     // the panel cannot draw, or a value that cannot be sent, is this card's
     // failure and no other's.
-    const complaints = auditStats(stats);
-    if (complaints.length > 0) {
-      throw new Error(describeComplaints(`Widget "${name}"`, complaints));
-    }
+    refuse(name, auditStats(stats));
 
     return { stats: serialiseStats(stats) };
+  }
+}
+
+/** Raised, so it is this request's failure and in the log with its reasons. */
+function refuse(name: string, complaints: readonly Complaint[]): void {
+  if (complaints.length > 0) {
+    throw new Error(describeComplaints(`Widget "${name}"`, complaints));
   }
 }

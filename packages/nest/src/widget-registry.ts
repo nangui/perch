@@ -13,16 +13,16 @@
 import type { OnModuleInit } from "@nestjs/common";
 import { Inject, Injectable } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
-import type { StatsWidget, WidgetMetadata } from "./widget.js";
+import type { Widget, WidgetMetadata } from "./widget.js";
 import { widgetMetadata } from "./widget.js";
 
 export const PANEL_WIDGET_TYPES = Symbol("PERCH_PANEL_WIDGET_TYPES");
 
-export type WidgetClass = new (...args: never[]) => StatsWidget;
+export type WidgetClass = new (...args: never[]) => Widget;
 
 export interface RegisteredWidget {
   readonly metadata: WidgetMetadata;
-  readonly instance: StatsWidget;
+  readonly instance: Widget;
 }
 
 /** A name is an address, so it is held to what an address may be. */
@@ -82,16 +82,26 @@ export class WidgetRegistry implements OnModuleInit {
   }
 
   /**
-   * Nothing to read at boot, and that is the decision rather than an omission.
+   * Which method each one has, and nothing about what it answers.
    *
    * Every other registry audits what a resource declared. A widget declares a
-   * method, and what it answers is checked where it answers it.
+   * method, and what that answers is checked where it answers it.
    */
   onModuleInit(): void {
     // Asked for here so the container has built them before a reader does,
     // which turns a missing provider into a boot failure rather than the first
     // request's.
-    this.all();
+    for (const { metadata, instance } of this.all()) {
+      // Asked of the instance: a method written as a property is on no
+      // prototype.
+      if ("stats" in instance === "chart" in instance) {
+        throw new Error(
+          `${instance.constructor.name}, the widget "${metadata.name}", declares ` +
+            `${"stats" in instance ? "both" : "neither"} of stats() and chart(). ` +
+            `It answers at one address, so it is one or the other.`,
+        );
+      }
+    }
   }
 
   /**
@@ -136,7 +146,7 @@ export class WidgetRegistry implements OnModuleInit {
   }): RegisteredWidget {
     return {
       metadata: registered.metadata,
-      instance: this.#moduleRef.get<StatsWidget>(registered.type, { strict: false }),
+      instance: this.#moduleRef.get<Widget>(registered.type, { strict: false }),
     };
   }
 }

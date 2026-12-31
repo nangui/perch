@@ -62,7 +62,13 @@ export {
 export type { ResourcePageAnswer } from "./resource-page.controller.js";
 export type { PageMetadata, PanelPageOptions } from "./custom-page.js";
 export { PANEL_PAGE, PanelPage, pageMetadata } from "./custom-page.js";
-export type { PanelWidgetOptions, StatsWidget, WidgetMetadata } from "./widget.js";
+export type {
+  ChartWidget,
+  PanelWidgetOptions,
+  StatsWidget,
+  Widget,
+  WidgetMetadata,
+} from "./widget.js";
 export { PANEL_WIDGET, PanelWidget, widgetMetadata } from "./widget.js";
 export type { WidgetCard } from "./widget-roster.js";
 export { buildRoster } from "./widget-roster.js";
