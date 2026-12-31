@@ -60,6 +60,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0046](0046-what-a-save-does-with-a-value-that-moved.md) | A save is refused once where a value moved while its form was open, and saving again goes through | accepted |
 | [0047](0047-tailwind-writes-the-stylesheet.md) | Tailwind v4 writes the stylesheet, applied under the panel's own classes as Filament does; no published name moves | accepted |
 | [0048](0048-who-draws-a-chart.md) | The panel draws its own charts over `d3-shape` and `d3-scale`, in a chunk of its own, with its classes and its tokens | accepted |
+| [0049](0049-what-a-search-across-the-panel-reads.md) | ⌘K searches the columns the lists already search, five rows a resource and no count, in one request, and only what its reader may list | accepted |
 
 ## Format
 
