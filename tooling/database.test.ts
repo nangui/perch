@@ -680,6 +680,16 @@ withDatabase("no query per row", () => {
     expect(onLarge).toBe(onSmall);
   }, 120_000);
 
+  it("sends no count for a caller who will not read the total", async () => {
+    const [found, sent] = await count(() =>
+      adapter.findMany({ model: "Post", take: 1, count: false }),
+    );
+
+    expect(found.rows).toHaveLength(1);
+    expect(sent).toBe(1);
+    expect(statements.join(" ")).not.toMatch(/count\(/i);
+  });
+
   it("counts what a transaction sends, not only what the pool does", async () => {
     // The blind spot this suite nearly shipped with. A transaction runs on a
     // checked-out client; a counter watching only `pool.query` reports zero for

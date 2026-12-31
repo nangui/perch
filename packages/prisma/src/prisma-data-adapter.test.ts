@@ -86,6 +86,17 @@ describe("reading a page", () => {
     expect(page).toEqual({ rows: [{ id: 1 }], total: 7 });
   });
 
+  it("does not count for a caller who said it would not read the total", async () => {
+    // Counting has to visit every match and a page stops at its last row, so
+    // on a common term the count is nearly the whole cost.
+    const { adapter, calls } = recorder([{ id: 1 }], 7);
+    const page = await adapter.findMany({ model: "User", take: 6, count: false });
+
+    expect(calls.findMany).toHaveBeenCalledTimes(1);
+    expect(calls.count).not.toHaveBeenCalled();
+    expect(page).toEqual({ rows: [{ id: 1 }], total: 1 });
+  });
+
   it("leaves out what was not asked for, apart from the order", async () => {
     const { adapter, calls } = recorder();
     await adapter.findMany({ model: "User" });

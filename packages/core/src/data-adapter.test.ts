@@ -34,6 +34,7 @@ describe("a query's narrowing, apart from how much of it to read", () => {
       skip: 25,
       take: 25,
       include: { items: true },
+      count: false,
     };
 
     expect(narrowingOf(paged)).toEqual(WHOLE);

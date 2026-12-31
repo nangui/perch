@@ -107,6 +107,17 @@ export interface Query extends Narrowing {
   readonly skip?: number;
   readonly take?: number;
   readonly include?: IncludePlan;
+  /**
+   * `false` from a caller that will not read `total`.
+   *
+   * A page stops at its last row and a count visits every match, so on a term
+   * half the table holds the count is nearly the whole cost of the read. A
+   * list needs it, to say how many pages there are; a search across every
+   * resource does not, and asks on almost every keystroke.
+   *
+   * An adapter that ignores this is slower and not wrong.
+   */
+  readonly count?: boolean;
 }
 
 export interface JoinNarrowing {
@@ -262,6 +273,12 @@ export interface ReadOptions {
 
 export interface Page {
   readonly rows: readonly Row[];
+  /**
+   * How many rows the query matches, however few of them are here.
+   *
+   * Not to be read where `count` was `false`: it is then only how many came
+   * back.
+   */
   readonly total: number;
 }
 

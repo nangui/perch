@@ -171,7 +171,8 @@ export class PrismaDataAdapter implements DataAdapter {
     const delegate = this.#delegate(query.model);
     const where = both(whereOf(query), this.#liveness(query.model, query.deleted));
 
-    // One query for the page and one for the count, never one per row.
+    // One query for the page and one for the count, never one per row. And no
+    // count at all for a caller who said it would not read one.
     const [rows, total] = await Promise.all([
       delegate.findMany({
         ...(Object.keys(where).length === 0 ? {} : { where }),
@@ -180,12 +181,14 @@ export class PrismaDataAdapter implements DataAdapter {
         ...(query.take === undefined ? {} : { take: query.take }),
         ...this.#includeOf(query.model, query.include, query.deleted),
       }),
-      delegate.count(Object.keys(where).length === 0 ? {} : { where }),
+      query.count === false
+        ? undefined
+        : delegate.count(Object.keys(where).length === 0 ? {} : { where }),
     ]);
 
     return {
       rows: this.#widened(query.model, rows as Row[], query.include),
-      total,
+      total: total ?? (rows as Row[]).length,
     };
   }
 
