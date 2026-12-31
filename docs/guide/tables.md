@@ -104,6 +104,10 @@ decision rather than a convenience: a match on a column nobody displays answers 
 about it, one letter at a time. So the paths are named here rather than left to the
 adapter.
 
+It takes a column of text. A search looks for letters, which a database refuses to do in a
+number, a date, an enum or a list, so one of those stops the boot. Narrow by it with a
+filter instead.
+
 What a reader takes off is remembered in their browser, along with how many rows they
 asked for. Not in the address, which would hand somebody else's arrangement to whoever
 opened the link, and not on the server, which would follow a person between machines and

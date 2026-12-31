@@ -110,6 +110,8 @@ new with it. It does read more tables, more often.
 
 - **A large table** wants [an index](./resources.md#a-large-table-wants-an-index) on what it
   searches, or `globalSearch = false` on its resource to be left out.
+- **A `.searchable()` column that is not text**, a number, a date, an enum or a list, stops
+  the boot. Its list failed as soon as somebody searched it. Take `.searchable()` off.
 - **An adapter of your own** may skip the count where a query says `count: false`. One that
   counts all the same is slower and not wrong.
 

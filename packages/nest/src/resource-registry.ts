@@ -16,7 +16,7 @@ import { ModuleRef } from "@nestjs/core";
 import type { Action, Complaint, Component, EntryRelation, Ir } from "@perchjs/core";
 import type { RelationManager } from "./relation-manager.js";
 import { relationScope } from "./relation-scope.js";
-import type { DataAdapter, Schema, Table } from "@perchjs/core";
+import type { DataAdapter, FieldMeta, Schema, Table } from "@perchjs/core";
 import {
   auditInfolist,
   auditGrouping,
@@ -274,6 +274,9 @@ export class ResourceRegistry implements OnModuleInit {
         ...(table === undefined ? [] : this.#unaskableFilters(metadata.model, table)),
         ...(table === undefined
           ? []
+          : this.#unsearchableColumns(metadata.model, table)),
+        ...(table === undefined
+          ? []
           : this.#unshowableModals(table, infolist, managers)),
         ...(table === undefined ? [] : this.#unopenableViews(table, infolist)),
         ...this.#undescribableResults(metadata.model, instance.globalSearch, table),
@@ -296,6 +299,11 @@ export class ResourceRegistry implements OnModuleInit {
         ...managers.flatMap((manager) =>
           this.#onChild(metadata.model, manager, (model, table) =>
             this.#ungatherableColumn(model, table),
+          ),
+        ),
+        ...managers.flatMap((manager) =>
+          this.#onChild(metadata.model, manager, (model, table) =>
+            this.#unsearchableColumns(model, table),
           ),
         ),
         ...managers.flatMap((manager) =>
@@ -682,6 +690,55 @@ export class ResourceRegistry implements OnModuleInit {
           problem:
             `${asks.asking} \`${filter.state.path}\`, which is a \`${type}\` — ` +
             asks.consequence,
+        },
+      ];
+    });
+  }
+
+  /**
+   * A searchable column that holds no text.
+   *
+   * A search asks whether a column contains some letters, and a database asked
+   * that of a number, a date or an enum refuses the whole query. The list then
+   * works until somebody types in its box, and nothing says which column it was.
+   */
+  #unsearchableColumns(
+    model: string,
+    table: Table,
+  ): readonly { field: string; problem: string }[] {
+    if (this.#data === null) return [];
+    const ir = this.#data.ir();
+    if (findModel(ir, model) === undefined) return [];
+
+    return table.state.columns.flatMap(({ state }) => {
+      // A computed one is refused for being searchable at all.
+      if (!state.searchable || state.value !== undefined) return [];
+
+      let field: FieldMeta;
+      try {
+        field = resolvePath(ir, model, state.path).field;
+      } catch {
+        // A path that does not resolve is another complaint, and not this one.
+        return [];
+      }
+
+      // An enum's type is `String`, which is how it is written and not how it
+      // is searched.
+      const holds = field.isList
+        ? "a list"
+        : field.kind === "enum"
+          ? "an enum"
+          : field.type === "String"
+            ? undefined
+            : `a \`${field.type}\``;
+      if (holds === undefined) return [];
+      return [
+        {
+          field: state.path,
+          problem:
+            `is searchable and holds ${holds}, where a search looks for letters ` +
+            "in a text and the database refuses the question. Take " +
+            "`.searchable()` off, or narrow by it with a filter",
         },
       ];
     });
