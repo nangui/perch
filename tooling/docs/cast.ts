@@ -74,6 +74,9 @@ export declare class PrismaService implements PrismaClientLike {
   readonly $transaction: PrismaClientLike["$transaction"];
   readonly [delegate: string]: unknown;
 }
+export declare class PrismaModule {
+  readonly prisma: PrismaService;
+}
 export declare const IR: Ir;
 
 /** Helpers of the reader's own that examples call rather than build. */

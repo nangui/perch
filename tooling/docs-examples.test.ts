@@ -46,7 +46,10 @@ const ROOT = resolve(import.meta.dirname, "..");
  * moving a block moves its excuse with it rather than silently excusing its
  * neighbour.
  */
-const NOT_COMPILED: Readonly<Record<string, string>> = {};
+const NOT_COMPILED: Readonly<Record<string, string>> = {
+  "docs/guide/installation.md:1":
+    "imports the client Prisma generates from the reader's own schema",
+};
 
 /** Every markdown a reader is pointed at. Design documents are not examples. */
 function pages(): readonly string[] {
@@ -112,6 +115,7 @@ const PRELUDE = [
   "SparklineRenderer",
   "IR",
   "JwtAuthGuard",
+  "PrismaModule",
   "PrismaService",
   "PersonResource",
   "PostResource",

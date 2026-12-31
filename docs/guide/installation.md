@@ -29,35 +29,100 @@ from it: a package you import is a package you declare. `@perchjs/ui` is not in
 the list: the panel serves it, `@perchjs/nest` depends on it, and nothing you
 write ever imports it.
 
-## Generate the intermediate representation
+**An application that already runs Prisma 7** has everything else, and goes on to
+[wiring the panel](#wire-the-panel). One that does not needs it by its version, because
+Prisma 8 has no generators and npm brings it to whoever does not say:
 
-Perch does not read your database at runtime to find out what a model looks like. It
-reads what the generator wrote while `prisma generate` ran: the columns, their types,
-the relations, the unique constraints. A panel starting up knows the shape of
-everything before it serves anything.
+```sh
+pnpm add @prisma/client@7 @prisma/adapter-pg@7 dotenv
+pnpm add -D prisma@7
+npx prisma init --datasource-provider postgresql
+```
 
-Add the generator to `schema.prisma`:
+Write your models, and have the client generated under `src`. Outside it, the build moves
+`dist/main.js` or refuses:
+
+```prisma
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+```
+
+Then give the application its client, as `src/prisma.service.ts`:
+
+```ts no-check
+import "dotenv/config";
+import { Injectable } from "@nestjs/common";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client.js";
+
+@Injectable()
+export class PrismaService extends PrismaClient {
+  constructor() {
+    super({
+      adapter: new PrismaPg({ connectionString: process.env["DATABASE_URL"] }),
+    });
+  }
+}
+```
+
+And the module that exports it, listed in the `imports` of your `AppModule`:
+
+```ts
+import { Module } from "@nestjs/common";
+
+@Module({ providers: [PrismaService], exports: [PrismaService] })
+export class PrismaModule {}
+```
+
+## Wire the panel
+
+```sh
+npx perch panel
+```
+
+It shows what it would change and changes nothing. Read it, then let it:
+
+```sh
+npx perch panel --write
+npx prisma generate
+npx perch resource Person
+```
+
+The first adds the Perch generator to `schema.prisma`, writes the module and its adapter
+under `src/admin`, and registers the module. The second writes what the panel knows of
+your models. The third reads one of them and writes a resource whose form and table match
+its columns: a file that compiles, passes your lint and runs without editing. A model with
+a password is the exception: the file refuses to save one until you write the hash, in the
+two hooks it leaves for it.
+
+Create your tables if they are not there yet, with `npx prisma migrate dev`, and start the
+application. The panel is at `/admin`, after your global prefix where you set one. Opening
+it sends you to the first table your menu offers, which is built for whoever is asking:
+two readers with different policies land in two places, and a reader who may reach nothing
+gets a 404 rather than an empty panel.
+
+Something missing? `npx perch doctor` names it.
+
+## What it wrote
+
+Three things, and you can write them by hand instead.
+
+**A generator**, because Perch does not read your database at runtime to find out what a
+model looks like. It reads what the generator wrote while `prisma generate` ran: the
+columns, their types, the relations, the unique constraints. A panel starting up knows the
+shape of everything before it serves anything.
 
 ```prisma
 generator perch {
   provider = "perch-prisma-generator"
-  output   = "../src/panel/.generated"
+  output   = "../src/admin/.generated"
 }
 ```
 
-Then:
-
-```sh
-npx prisma generate
-```
-
-## Wire it up
-
-The panel reaches your database through a class the container builds, so it is yours
-to write, and it is three lines, because `PrismaDataAdapter` does the work:
-
-`IR` is the export of the file the generator wrote: `import { IR } from
-"./panel/.generated/ir.js"`, wherever you pointed its `output` at.
+**An adapter**, a class the container builds. `IR` is the export of the file the generator
+wrote, `import { IR } from "./.generated/ir.js"`:
 
 ```ts
 import { Injectable } from "@nestjs/common";
@@ -72,11 +137,9 @@ export class AppDataAdapter extends PrismaDataAdapter {
 ```
 
 It takes your client, not one of its own: the panel never opens a connection, never
-owns a pool and never sees your credentials. And it takes the representation the
-generator wrote, which is how it knows the shape of every model without asking the
-database at runtime.
+owns a pool and never sees your credentials.
 
-Then:
+**A module**:
 
 ```ts
 import { Module } from "@nestjs/common";
@@ -88,31 +151,16 @@ import { PanelModule } from "@perchjs/nest";
       path: "/admin",
       resources: [PersonResource],
       dataAdapter: AppDataAdapter,
+      // The adapter is built in here, so what it injects has to be visible here.
+      imports: [PrismaModule],
     }),
   ],
 })
-export class AppModule {}
+export class AdminModule {}
 ```
-
-The panel is at `/admin`. Opening it sends you to the first table your menu offers,
-which is built for whoever is asking: two readers with different policies land in two
-places, and a reader who may reach nothing gets a 404 rather than an empty panel.
 
 Every route under it, the pages and the assets and the four protocol routes, is
 registered by the module. You write none of them.
-
-## Or let the CLI do it
-
-```sh
-npx perch panel
-npx perch resource Person
-```
-
-The first writes the module and registers it. The second reads a model out of the
-generated representation and writes a resource whose form and table match its columns:
-a file that compiles, passes your lint and runs without editing. A model with a password is
-the exception: the file refuses to save one until you write the hash, in the two hooks it
-leaves for it.
 
 ## Putting it behind your own auth
 
