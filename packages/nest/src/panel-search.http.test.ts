@@ -30,7 +30,6 @@ const PERSON: ModelMeta = model({
     scalar("name"),
     scalar("email"),
     scalar("passwordHash"),
-    scalar("nickname"),
     scalar("bornAt", { type: "DateTime" }),
   ],
   labelField: "name",
@@ -448,9 +447,9 @@ describe("what a result says", () => {
       table = (): Table =>
         Table.make().columns([
           AvatarColumn.make("name").description("email").searchable(),
-          TextColumn.make("nickname").value((row) => `Dr ${String(row["name"])}`),
+          TextColumn.make("called").value((row) => `Dr ${String(row["name"])}`),
         ]);
-      globalSearch = { title: "nickname" };
+      globalSearch = { title: "called" };
     }
     rows["Person"] = people(1);
     const url = await boot({ resources: [WorkedResource] });

@@ -23,7 +23,7 @@ import {
   auditSchema,
   auditSummaries,
   auditTable,
-  columnPaths,
+  loadedPaths,
   declaredActions,
   entryPaths,
   entryRelations,
@@ -694,12 +694,27 @@ export class ResourceRegistry implements OnModuleInit {
    * never heard of it. A typo here is a column that renders blank on every row
    * for as long as nobody looks closely — and, since the loading plan is built
    * from these paths, a relation that silently never loads.
+   *
+   * A computed column's own name is not such a path, and may be anything the
+   * row has no relation under: what it returns goes in at that name, and a
+   * column beside it reading through the relation would read off a string.
    */
   #unreachableColumns(
     model: string,
     table: Table,
   ): readonly { field: string; problem: string }[] {
-    return this.#unreadablePaths(model, columnPaths(table), "column");
+    const owner = this.#data === null ? undefined : findModel(this.#data.ir(), model);
+    const taken = new Set(owner?.relations.map((relation) => relation.name));
+
+    return [
+      ...this.#unreadablePaths(model, loadedPaths(table), "column"),
+      ...table.state.columns
+        .filter(({ state }) => state.value !== undefined && taken.has(state.path))
+        .map(({ state }) => ({
+          field: state.path,
+          problem: `is a computed column under the name of a relation on \`${model}\`, which its value would replace in the row. Give it another name.`,
+        })),
+    ];
   }
 
   /**

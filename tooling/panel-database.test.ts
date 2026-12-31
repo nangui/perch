@@ -98,6 +98,10 @@ class AuthorResource {
         TextColumn.make("name").label("Name").sortable().searchable(),
         // Through a relation, which is what no fake ever has to resolve.
         TextColumn.make("country.name").label("Country"),
+        // Worked out, under a name no table here has.
+        TextColumn.make("card").value(
+          (row) => `${String(row["name"])} <${String(row["email"])}>`,
+        ),
       ])
       .filters([TextFilter.make("email").label("Email contains")]);
   }
@@ -366,6 +370,9 @@ withDatabase("the panel over the real adapter", () => {
     // The whole object, not its name alone: Prisma loads the entire related row,
     // and every column nobody declared has to have been left behind.
     expect(body.rows[0]?.["country"]).toEqual({ name: COUNTRY });
+    // Built from a column nobody shows, which stays behind.
+    expect(body.rows[0]?.["card"]).toBe(`Ada Lovelace <${READER}>`);
+    expect(body.rows[0]).not.toHaveProperty("email");
   });
 
   it("filters on the text the reader typed", async () => {

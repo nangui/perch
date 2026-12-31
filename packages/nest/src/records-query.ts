@@ -25,7 +25,7 @@ import type {
 } from "@perchjs/core";
 import {
   buildIncludePlan,
-  columnPaths,
+  loadedPaths,
   declaredFilters,
   findModel,
   Schema,
@@ -241,7 +241,7 @@ export async function readList(
  */
 export function planFor(model: string, ir: Ir, table: Table): IncludePlan | undefined {
   try {
-    return buildIncludePlan(ir, model, columnPaths(table));
+    return buildIncludePlan(ir, model, loadedPaths(table));
   } catch {
     return undefined;
   }
