@@ -16,11 +16,12 @@
  * target is carried too. A target git ignores is somebody else's rule; a target
  * git has simply never heard of is this one.
  *
- * The graph comes from the compiler's own scanner rather than from a pattern
- * over the text. A pattern reported five imports that are not imports: the
- * module the CLI writes into somebody else's project, and fixtures a test
- * asserts the shape of. Both are source code inside a string, and only a parser
- * can tell the difference.
+ * The graph comes from the compiler's parser rather than from a pattern over the
+ * text. A pattern reported five imports that are not imports: the module the CLI
+ * writes into somebody else's project, and fixtures a test asserts the shape of.
+ * Both are source code inside a string, and only a parser can tell the
+ * difference. `ts.preProcessFile` cannot: it scans tokens, loses its place after
+ * a template nested in another, and reads the rest of the string as code.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -75,14 +76,37 @@ interface Offence {
   readonly looked: readonly string[];
 }
 
-/** The relative specifiers one file imports, as the compiler reads them. */
-function importsOf(file: string): readonly string[] {
-  const text = readFileSync(join(ROOT, file), "utf8");
-  return ts
-    .preProcessFile(text, true, true)
-    .importedFiles.map((one) => one.fileName)
-    .filter((one) => one.startsWith("."));
+/** The module one node of the tree names, when naming a module is what it does. */
+function moduleNamedBy(node: ts.Node): ts.Node | undefined {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    return node.moduleSpecifier;
+  }
+  if (ts.isExternalModuleReference(node)) return node.expression;
+  if (ts.isImportTypeNode(node)) {
+    return ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
+  }
+  if (!ts.isCallExpression(node)) return undefined;
+  const called = node.expression;
+  const loads =
+    called.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(called) && called.text === "require");
+  return loads ? node.arguments[0] : undefined;
 }
+
+/** The relative specifiers a source imports, as the compiler parses them. */
+function relativeImports(file: string, text: string): readonly string[] {
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const named = moduleNamedBy(node);
+    if (named !== undefined && ts.isStringLiteralLike(named)) out.push(named.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
+  return out.filter((one) => one.startsWith("."));
+}
+
+const importsOf = (file: string): readonly string[] =>
+  relativeImports(file, readFileSync(join(ROOT, file), "utf8"));
 
 /** Every relative import, in a tracked file, of something git has never heard of. */
 function unknownTargets(): readonly Offence[] {
@@ -113,6 +137,23 @@ describe("a file git carries", () => {
       "the target is neither carried by git nor ignored by it, so the package " +
         "compiles here and nowhere else — the file was probably never added",
     ).toEqual([]);
+  });
+
+  it("does not take source written inside a string for an import", () => {
+    const nested = [
+      'import { real } from "./real.js";',
+      'export { also } from "./also.js";',
+      'type Shape = import("./shape.js").Shape;',
+      'const late = () => import("./late.js");',
+      'const written = `${real ? `import a;` : ``}import { b } from "./written.js";`;',
+    ].join("\n");
+
+    expect(relativeImports("nested.ts", nested)).toEqual([
+      "./real.js",
+      "./also.js",
+      "./shape.js",
+      "./late.js",
+    ]);
   });
 
   it("was reading an import graph and not an empty one", () => {
