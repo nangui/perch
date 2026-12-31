@@ -48,10 +48,12 @@ program that adds things up:
 | a check or a cross | `true` or `false` |
 | a badge | the value it holds |
 | 14 Jul 2026, 22:05 | `2026-07-14 22:05:00`, with the zone in the heading |
+| a day, 14 Jul 2026 | `2026-07-14` |
 | a picture | its address |
 | a placeholder | nothing |
 
 A date is written in the zone its column names, and in UTC where it names none.
+A column with `.date()` holds the day alone, and its heading names no zone.
 
 ## Who may take it
 

@@ -27,7 +27,7 @@ export class ObserversResource implements PanelResource {
     return Table.make()
       .columns([
         AvatarColumn.make("name").image("avatarUrl").searchable().sortable(),
-        TextColumn.make("joinedAt").label("Joined").dateTime().sortable(),
+        TextColumn.make("joinedAt").label("Joined").date().sortable(),
         // Only for a reader the demo calls a warden. Nobody is signed in here,
         // so `?as=warden` is what stands in for one: the panel does what the
         // resolver says, and this one reads the address.

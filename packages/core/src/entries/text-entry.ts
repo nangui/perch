@@ -42,7 +42,7 @@ export type EntryTone = "neutral" | "success" | "warning" | "danger";
 export type ToneChoice = EntryTone | ((value: unknown) => EntryTone | undefined);
 
 /** How the value is turned into something a person reads. */
-export type EntryFormat = "dateTime" | "numeric" | "money";
+export type EntryFormat = "dateTime" | "date" | "numeric" | "money";
 
 /**
  * Explicitly `| undefined`, unlike the rest of the tree's state: a formatter
@@ -111,6 +111,19 @@ export class TextEntry extends Entry {
       ...CLEARED,
       format: "dateTime",
       ...(options.timezone === undefined ? {} : { timezone: options.timezone }),
+    });
+  }
+
+  /**
+   * A day, with no time of day. In UTC where no zone is named, and not in the
+   * reader's own: a day is stored as midnight, and midnight in UTC is the
+   * evening before for half the world.
+   */
+  date(options: { readonly timezone?: string } = {}): this {
+    return this.with({
+      ...CLEARED,
+      format: "date",
+      timezone: options.timezone ?? "UTC",
     });
   }
 

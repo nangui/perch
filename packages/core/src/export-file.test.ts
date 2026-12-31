@@ -168,6 +168,33 @@ describe("a date", () => {
   });
 });
 
+describe("a day", () => {
+  const bornOn = new Date("2026-07-14T00:00:00.000Z");
+
+  it("is written without an hour, and without a zone it does not have", () => {
+    expect(lines([TextColumn.make("placedAt").date()], [{ placedAt: bornOn }])).toEqual(
+      ["Placed at", "2026-07-14"],
+    );
+  });
+
+  it("is the one its own zone was on", () => {
+    // Midnight in Paris, which is still the evening before in UTC.
+    const paris = new Date("2026-07-13T22:00:00.000Z");
+    const column = TextColumn.make("placedAt");
+    expect(cell(column.date({ timezone: "Europe/Paris" }), { placedAt: paris })).toBe(
+      "2026-07-14",
+    );
+    expect(cell(column.date(), { placedAt: paris })).toBe("2026-07-13");
+  });
+
+  it("stays itself where the value was a day already", () => {
+    const column = TextColumn.make("day")
+      .value(() => "2026-07-14")
+      .date({ timezone: "America/New_York" });
+    expect(cell(column, { day: "2026-07-14" })).toBe("2026-07-14");
+  });
+});
+
 describe("a text a spreadsheet would run", () => {
   it.each([
     "=1+1",

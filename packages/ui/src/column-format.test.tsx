@@ -57,6 +57,30 @@ describe("a text column", () => {
     expect(utc).not.toBe(tokyo);
   });
 
+  it("reads a day without an hour, wherever its reader is", () => {
+    // Midnight in UTC. Read against the clock of a reader in New York, a
+    // birthday is the day before.
+    const at = "2026-07-14T00:00:00.000Z";
+    const day = new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }).format(new Date(at));
+
+    expect(day).toContain("14");
+    expect(drawn(TextColumn.make("at").date(), { at })).toBe(day);
+    expect(
+      drawn(TextColumn.make("at").date({ timezone: "America/New_York" }), { at }),
+    ).toContain("13");
+  });
+
+  it("does not move a value that is a day already", () => {
+    expect(
+      drawn(TextColumn.make("at").date({ timezone: "America/New_York" }), {
+        at: "2026-07-14",
+      }),
+    ).toContain("14");
+  });
+
   it("reads an amount in the currency the column declared", () => {
     const drawnAmount = drawn(TextColumn.make("total").money("EUR"), { total: 1234.5 });
 

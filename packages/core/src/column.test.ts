@@ -199,3 +199,30 @@ describe("the rows that leave the server", () => {
     expect(presentRows(rows, table(ImageColumn.make("author.avatar")))).toEqual(rows);
   });
 });
+
+describe("a day and an instant", () => {
+  const wire = (column: TextColumn) => {
+    const [node] = serialiseTable(Table.make().columns([column])).columns;
+    return [node?.format, node?.timezone];
+  };
+  const column = TextColumn.make("at");
+
+  it("differ on whose clock is read where none is named", () => {
+    // An instant belongs to its reader's clock. A day belongs to no clock, and
+    // is stored as midnight in UTC.
+    expect(wire(column.dateTime())).toEqual(["dateTime", undefined]);
+    expect(wire(column.date())).toEqual(["date", "UTC"]);
+    expect(wire(column.date({ timezone: "Asia/Tokyo" }))).toEqual([
+      "date",
+      "Asia/Tokyo",
+    ]);
+  });
+
+  it("do not leave each other a zone, the last one deciding", () => {
+    expect(wire(column.date().dateTime())).toEqual(["dateTime", undefined]);
+    expect(wire(column.dateTime({ timezone: "Asia/Tokyo" }).date())).toEqual([
+      "date",
+      "UTC",
+    ]);
+  });
+});

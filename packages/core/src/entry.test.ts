@@ -147,6 +147,16 @@ describe("how a value is said to be read", () => {
     });
   });
 
+  it("reads a day in UTC unless told where, which is where a day is stored", async () => {
+    expect(await props(TextEntry.make("title").date())).toEqual({
+      format: "date",
+      timezone: "UTC",
+    });
+    expect(
+      await props(TextEntry.make("title").date({ timezone: "Europe/Paris" })),
+    ).toEqual({ format: "date", timezone: "Europe/Paris" });
+  });
+
   it("takes the settings of the format it replaced with it", async () => {
     // Measured before this: the amount went out carrying `Europe/Paris`.
     // Harmless to a renderer that reads only what the format calls for, and a

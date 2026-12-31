@@ -322,10 +322,10 @@ describe("the table it opens on", () => {
     ]);
   });
 
-  it("reads a day in the zone it was written in", () => {
-    // Midnight UTC is the evening before for half the world.
+  it("shows a day as a day", () => {
+    // Midnight says nothing about a birthday.
     expect(columns(only(field("birthDate", { type: "DateTime" })))).toContain(
-      'TextColumn.make("birthDate").dateTime({ timezone: "UTC" }).sortable(),',
+      'TextColumn.make("birthDate").date().sortable(),',
     );
   });
 

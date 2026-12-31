@@ -94,7 +94,7 @@ export interface ColumnState {
    * with the zone it belongs to shows as a French date to one reader and an
    * American one to another, and formatting it here would pick for both.
    */
-  readonly format?: "dateTime" | "money" | "numeric";
+  readonly format?: "dateTime" | "date" | "money" | "numeric";
   /** Which wall clock a timestamp is read against. */
   readonly timezone?: string;
   /** The currency an amount is in, which no row carries. */
@@ -428,15 +428,34 @@ export class TextColumn extends Column {
    * A date and a time, read in `timezone` and the reader's own where none is
    * named.
    *
-   * The same three a text entry declares, and the same formatter applies them,
+   * The same four a text entry declares, and the same formatter applies them,
    * because it is one question: a panel where a date reads one way on a record
    * and another in the list of them is a panel nobody trusts about either.
    */
   dateTime(options: { readonly timezone?: string } = {}): this {
+    // The zone of a format this replaces goes with it: a day read in UTC would
+    // otherwise leave its instant in UTC too.
+    const { timezone: replaced, ...state } = this.state;
+    void replaced;
     return this.with({
-      ...this.state,
+      ...state,
       format: "dateTime",
       ...(options.timezone === undefined ? {} : { timezone: options.timezone }),
+    });
+  }
+
+  /**
+   * A day, with no time of day.
+   *
+   * In UTC where no zone is named, and not in the reader's own: a day is stored
+   * as midnight, and midnight in UTC is the evening before for a reader in New
+   * York. A field that wrote its days in another zone is read in that one.
+   */
+  date(options: { readonly timezone?: string } = {}): this {
+    return this.with({
+      ...this.state,
+      format: "date",
+      timezone: options.timezone ?? "UTC",
     });
   }
 

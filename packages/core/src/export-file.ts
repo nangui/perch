@@ -37,6 +37,8 @@ const NUMBERS: ReadonlySet<ScalarType> = new Set(["Int", "BigInt", "Float", "Dec
 /** Digits and nothing else a spreadsheet could work out. */
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
 
+const ONLY_A_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** What a formula starts with, the full-width forms included. */
 const RUNS = /^[=+\-@\t\r\n＝＋－＠]/;
 
@@ -76,9 +78,11 @@ function lane(
   const { state } = column;
   const main = path === state.path;
   const type = state.value === undefined ? typeOf(request, path) : undefined;
-  const isDate = type === "DateTime" || (main && state.format === "dateTime");
+  const isDay = main && state.format === "date";
+  const isDate = isDay || type === "DateTime" || (main && state.format === "dateTime");
   const zone = (main ? state.timezone : undefined) ?? "UTC";
-  const clock = clockIn(zone);
+  const wall = clockIn(zone);
+  const clock = isDay ? (instant: Date) => wall(instant).slice(0, 10) : wall;
   const segments = path.split(".");
   const name = (main ? state.label : undefined) ?? titled(path);
 
@@ -86,6 +90,8 @@ function lane(
     if (value === null || value === undefined) return "";
     if (value instanceof Date) return clock(value);
     if (typeof value === "string") {
+      // A day already, which no zone may move.
+      if (isDay && ONLY_A_DAY.test(value)) return value;
       if (isDate) {
         const read = new Date(value);
         if (!Number.isNaN(read.getTime())) return clock(read);
@@ -100,7 +106,8 @@ function lane(
   };
 
   return {
-    heading: isDate ? `${name} (${zone})` : name,
+    // A day is the same day everywhere, so there is no zone to name.
+    heading: isDate && !isDay ? `${name} (${zone})` : name,
     cell: (row) => {
       const held = at(row, segments);
       const value = column.exported(

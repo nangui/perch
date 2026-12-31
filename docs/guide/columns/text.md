@@ -52,6 +52,7 @@ import { Table, TextColumn } from "@perchjs/core";
 
 Table.make().columns([
   TextColumn.make("seenAt").label("Seen").dateTime({ timezone: "Europe/Paris" }),
+  TextColumn.make("bornOn").date(),
   TextColumn.make("total").money("EUR"),
   TextColumn.make("count").numeric({ decimals: 0 }),
 ]);
@@ -66,7 +67,19 @@ own.
 A value the rule does not fit is shown as it stands. A word under a rule that says date
 stays that word, because hiding it would take away the one place anybody could notice.
 
-These are the same three [TextEntry](../infolists) declares, applied by the same
+### A day is not an instant
+
+`.date()` leaves the time of day out. Where no zone is named it reads the day in UTC, and
+`.dateTime()` reads the reader's own clock. The difference is on purpose: a day is stored
+as midnight, and midnight in UTC is the evening before in New York, so a birthday would
+change with whoever looks at it.
+
+A field that writes its days in a zone of its own, as in
+[`DateTimePicker.make("bornOn").date().timezone("Europe/Paris")`](../fields/date-time-picker),
+wants the same zone here: `.date({ timezone: "Europe/Paris" })`. Otherwise the list shows
+the day before the one in the form.
+
+These are the same four [TextEntry](../infolists) declares, applied by the same
 function. A panel where a date reads one way on a record and another in the list of them
 is a panel nobody trusts about either.
 

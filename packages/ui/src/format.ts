@@ -11,7 +11,7 @@
  * is one question. A second copy would be a second answer, and a panel where
  * a date reads one way on a record and another in the list of them.
  */
-export type ValueFormat = "dateTime" | "money" | "numeric";
+export type ValueFormat = "dateTime" | "date" | "money" | "numeric";
 
 export interface FormatRule {
   readonly format?: string;
@@ -19,6 +19,9 @@ export interface FormatRule {
   readonly currency?: string;
   readonly decimals?: number;
 }
+
+/** `2026-07-14`, which JavaScript reads as midnight in UTC. */
+const ONLY_A_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A number, or nothing. A numeric string counts: JSON carries some that way. */
 function numberOf(value: unknown): number | undefined {
@@ -55,6 +58,20 @@ export function formatValue(value: unknown, rule: FormatRule): string | undefine
         dateStyle: "medium",
         timeStyle: "short",
         ...(timezone === undefined ? {} : { timeZone: timezone }),
+      }).format(date);
+    }
+
+    if (format === "date") {
+      const date = dateOf(value);
+      if (date === undefined) return undefined;
+      return new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        // A value that is a day already is on no clock. Read against one west
+        // of UTC, it would be the day before.
+        timeZone:
+          typeof value === "string" && ONLY_A_DAY.test(value)
+            ? "UTC"
+            : (timezone ?? "UTC"),
       }).format(date);
     }
 

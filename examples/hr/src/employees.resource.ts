@@ -59,7 +59,7 @@ export class EmployeesResource implements PanelResource {
       TextEntry.make("department.name").label("Department"),
       TextEntry.make("manager.name").label("Reports to"),
       TextEntry.make("employment"),
-      TextEntry.make("hiredAt").label("Hired").dateTime(),
+      TextEntry.make("hiredAt").label("Hired").date(),
       TextEntry.make("email"),
     ]);
   }

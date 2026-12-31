@@ -89,7 +89,7 @@ export class PeopleResource implements PanelResource {
 }
 ```
 
-`TextEntry` does most of the work: `.dateTime()`, `.numeric()`, `.money()`, `.badge()`,
+`TextEntry` does most of the work: `.dateTime()`, `.date()`, `.numeric()`, `.money()`, `.badge()`,
 `.color()`, `.limit()`, `.copyable()` and `.url()`.
 
 `IconEntry` draws a mark instead of a word, from a boolean or from a map of values to

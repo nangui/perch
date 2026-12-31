@@ -303,10 +303,9 @@ function columnLine(meta: ModelMeta, field: InferredField): string {
 
   const column = columnOf(meta, field);
   if (column?.type === "DateTime") {
-    // A day is midnight in UTC, which is the evening before for half the world.
-    const zone = field.dateOnly === true ? '{ timezone: "UTC" }' : "";
+    const format = field.dateOnly === true ? "date" : "dateTime";
     const hidden = name === "createdAt" ? ".toggleable(true)" : "";
-    return `TextColumn.make("${name}").dateTime(${zone}).sortable()${hidden},`;
+    return `TextColumn.make("${name}").${format}().sortable()${hidden},`;
   }
   const searched = field.unique && isText(column) ? ".searchable()" : "";
   return `TextColumn.make("${name}")${searched}.sortable(),`;
