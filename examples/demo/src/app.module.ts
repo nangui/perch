@@ -7,6 +7,8 @@
 import { Module } from "@nestjs/common";
 import { PanelModule } from "@perchjs/nest";
 import { DemoDataAdapter } from "./adapter.js";
+import { CalendarWidget } from "./calendar.widget.js";
+import { CertaintyWidget } from "./certainty.widget.js";
 import { DashboardPage } from "./dashboard.page.js";
 import { ImagesController } from "./images.controller.js";
 import { PrismaModule } from "./prisma.module.js";
@@ -29,7 +31,7 @@ import { QueryUserResolver } from "./who.js";
       // The front door, and the cards it holds. The page names them and the
       // boot checks that the names are ones these widgets answer to.
       pages: [DashboardPage],
-      widgets: [SightingsWidget, ReferenceWidget],
+      widgets: [SightingsWidget, ReferenceWidget, CalendarWidget, CertaintyWidget],
       dataAdapter: DemoDataAdapter,
       userResolver: QueryUserResolver,
       // What the panel's own container may inject: the adapter needs the client.

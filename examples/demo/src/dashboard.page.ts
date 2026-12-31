@@ -25,7 +25,7 @@ import { PanelPage } from "@perchjs/nest";
   label: "Dashboard",
   navigationSort: 0,
   icon: "star",
-  widgets: ["sightings", "reference"],
+  widgets: ["sightings", "reference", "calendar", "certainty"],
 })
 export class DashboardPage implements Page {
   /**
