@@ -21,7 +21,7 @@ spent on something out of scope is an afternoon lost.
 
 ## Before opening an issue or a pull request
 
-1. Read the [structural decisions](docs/adr/) — forty-nine records, three of them closed, and the index says which.
+1. Read the [structural decisions](docs/adr/) — fifty records, three of them closed, and the index says which.
 2. Read the document concerned. [`docs/README.md`](docs/README.md) gives the reading order.
 3. Check that what you are proposing is not listed as **out of scope** in the relevant PRD. Out
    of scope is as binding as in scope: it is what stops the drift toward a CMS.

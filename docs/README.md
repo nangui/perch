@@ -55,6 +55,7 @@ The structural decisions, with their context, the options set aside and **the ru
 | [0047](adr/0047-tailwind-writes-the-stylesheet.md) | Tailwind v4 writes the stylesheet, applied under the panel's own classes, and no published name moves |
 | [0048](adr/0048-who-draws-a-chart.md) | The panel draws its charts over `d3-shape` and `d3-scale`, in a chunk of its own; Recharts outweighs the panel |
 | [0049](adr/0049-what-a-search-across-the-panel-reads.md) | ⌘K searches the columns the lists already search, five rows a resource and no count, in one request, and only what its reader may list |
+| [0050](adr/0050-what-an-export-writes.md) | An export is one read of what the list shows, ten thousand rows at most, refused past that and never cut; values and not their presentation, as CSV |
 
 ## Perch — a UI framework for NestJS
 
