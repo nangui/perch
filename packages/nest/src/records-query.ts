@@ -13,10 +13,12 @@ import type {
   Clause,
   DeletedRows,
   FormState,
+  Id,
   IncludePlan,
   Ir,
   Option,
   Query,
+  ResolveResult,
   SchemaNode,
   Search,
   Sort,
@@ -31,10 +33,11 @@ import {
   Schema,
   SchemaFilter,
   searchablePaths,
+  Select,
   serialise,
   sortablePaths,
 } from "@perchjs/core";
-import type { OptionLoader } from "./relationship-options.js";
+import type { KeyReader, OptionLoader } from "./relationship-options.js";
 import { admit } from "./admission.js";
 
 export const DEFAULT_PER_PAGE = 25;
@@ -172,6 +175,8 @@ function inALink(value: unknown): string | undefined {
 export interface FilterAdmission {
   readonly user: unknown;
   readonly loadOptions?: OptionLoader;
+  /** Turns the key of a chosen row back into what its column holds. */
+  readonly readKey?: KeyReader;
 }
 
 /**
@@ -442,17 +447,49 @@ async function narrowed(
   // through the boundary or a value the server itself declared.
   const settled = serialise(tree);
   const sets = closedSets(settled.schema);
+  const keys = chosenKeys(tree, settled.state, admission.readKey);
+  // A key no row could have was never a choice. Left out here, it is neither
+  // asked about nor said to have been applied.
+  const state = Object.fromEntries(
+    Object.entries(settled.state).filter(([path]) => keys.get(path) !== null),
+  );
   const clauses = filter.narrow({
-    get: (path) => chosen(sets.get(path), settled.state[path]),
+    get: (path) => keys.get(path) ?? chosen(sets.get(path), state[path]),
   });
   return {
     // Named per field rather than as one string; this is the shape the others
     // use and there is nothing to put in it.
     value: "",
-    state: settled.state,
+    state,
     tree: settled.schema,
     ...(clauses.length === 0 ? {} : { clauses }),
   };
+}
+
+/**
+ * The rows chosen in a filter's form, as the column that points at them holds
+ * one. `null` where what was sent could be nobody's key.
+ */
+function chosenKeys(
+  tree: ResolveResult,
+  state: FormState,
+  readKey: KeyReader | undefined,
+): ReadonlyMap<string, Id | null> {
+  const keys = new Map<string, Id | null>();
+  if (readKey === undefined) return keys;
+
+  for (const { component, path } of tree.nodes) {
+    if (!(component instanceof Select)) continue;
+    const { relationship } = component.state;
+    // Given both, a select meant its list.
+    if (relationship === undefined || component.declaredOptions !== undefined) continue;
+    const held = state[path];
+    // Blank is no choice, which is not the same as a wrong one.
+    if (typeof held === "number" || (typeof held === "string" && held.trim() !== "")) {
+      keys.set(path, readKey(relationship.name, held));
+    }
+  }
+  return keys;
 }
 
 /**

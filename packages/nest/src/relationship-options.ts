@@ -10,7 +10,7 @@
 import type {
   Clause,
   DataAdapter,
-  FieldMeta,
+  Id,
   ModelMeta,
   Option,
   OptionsRequest,
@@ -18,6 +18,7 @@ import type {
   Row,
 } from "@perchjs/core";
 import { findField, findModel, findRelation } from "@perchjs/core";
+import { heldKey } from "./record-id.js";
 
 export type OptionLoader = (request: OptionsRequest) => Promise<readonly Option[]>;
 
@@ -104,11 +105,11 @@ export function optionLoader(
     selected: string | number,
   ): Promise<Option | undefined> {
     const target = resolve(relationship);
-    const clause: Clause = {
-      path: target.valueField,
-      operator: "equals",
-      value: coerce(selected, findField(target.model, target.valueField)),
-    };
+    // A form returns `"2"` for a key the database stores as `2`, and compared
+    // against text an Int column does not answer: it refuses.
+    const value = keyIn(target.model, target.valueField, selected);
+    if (value === null) return undefined;
+    const clause: Clause = { path: target.valueField, operator: "equals", value };
     const page = await adapter.findMany({
       model: target.relation.targetModel,
       clauses: [clause],
@@ -209,26 +210,6 @@ export function optionTarget(
   return { model: found.targetModel, valueField: single(found, model) };
 }
 
-/**
- * Back to what the column holds.
- *
- * A form returns `"2"` for a key the database stores as `2`, and an Int column
- * compared against text matches nothing — which would read as "that row is
- * gone" and quietly drop the value being edited. Blank never reaches here: an
- * empty select is no selection, and is turned away before the lookup.
- */
-function coerce(
-  selected: string | number,
-  field: FieldMeta | undefined,
-): string | number {
-  if (typeof selected === "number") return selected;
-  // Int only: a BigInt key past 2^53 does not survive the trip through
-  // `Number`, and a rounded key finds the wrong row or none at all.
-  if (field?.type !== "Int") return selected;
-  const parsed = Number(selected);
-  return Number.isInteger(parsed) ? parsed : selected;
-}
-
 function memo<T>(
   store: Map<string, Promise<T>>,
   key: string,
@@ -239,6 +220,31 @@ function memo<T>(
   const asked = make();
   store.set(key, asked);
   return asked;
+}
+
+/** A key read out of a link, for one relation of one model. */
+export type KeyReader = (relation: string, raw: string | number) => Id | null;
+
+/**
+ * What a relation's key is, whether or not a row answers to it.
+ *
+ * Read from the schema and not from the list of choices. A row deleted since a
+ * link was made is on no list, and the link still says which one it meant.
+ */
+export function keyReader(data: DataAdapter, model: string): KeyReader {
+  return (relation, raw) => {
+    const target = optionTarget(data, model, relation);
+    return keyIn(findModel(data.ir(), target.model), target.valueField, raw);
+  };
+}
+
+function keyIn(
+  model: ModelMeta | undefined,
+  path: string,
+  raw: string | number,
+): Id | null {
+  const field = model === undefined ? undefined : findField(model, path);
+  return heldKey(field?.type ?? "String", raw);
 }
 
 /** A composite key has no single value a `<select>` could carry. */

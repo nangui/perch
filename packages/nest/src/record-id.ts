@@ -14,16 +14,28 @@
  */
 import type { DataAdapter, Id, ScalarType } from "@perchjs/core";
 
-const INTEGER = new Set<ScalarType>(["Int", "BigInt"]);
 const FRACTIONAL = new Set<ScalarType>(["Float", "Decimal"]);
+
+/** What PostgreSQL keeps in an `integer`, and in a `bigint`. */
+const INT_MAX = 2 ** 31 - 1;
+const BIGINT_MAX = 2n ** 63n - 1n;
 
 export function recordId(
   data: DataAdapter,
   model: string,
   raw: string | number,
 ): Id | null {
-  const type = data.meta(model).primaryKey.type;
-  if (!INTEGER.has(type) && !FRACTIONAL.has(type)) {
+  return heldKey(data.meta(model).primaryKey.type, raw);
+}
+
+/**
+ * A key as its column holds it, or `null` where no row could have it.
+ *
+ * Asked of any column a key points at and not only of a primary one: a choice
+ * among the rows of another table carries a key too, out of a link or a form.
+ */
+export function heldKey(type: ScalarType, raw: string | number): Id | null {
+  if (type !== "Int" && type !== "BigInt" && !FRACTIONAL.has(type)) {
     const key = String(raw);
     return key === "" ? null : key;
   }
@@ -33,5 +45,14 @@ export function recordId(
 
   const value = Number(raw);
   if (!Number.isFinite(value)) return null;
-  return INTEGER.has(type) && !Number.isInteger(value) ? null : value;
+  if (FRACTIONAL.has(type)) return value;
+  if (!Number.isInteger(value)) return null;
+  if (type === "Int") return value > INT_MAX || value < -INT_MAX - 1 ? null : value;
+  if (Number.isSafeInteger(value)) return value;
+
+  // Past what a number holds, the digits are the key: rounded, they are the
+  // key of another row.
+  if (typeof raw !== "string" || !/^-?\d+$/.test(raw.trim())) return null;
+  const digits = BigInt(raw);
+  return digits > BIGINT_MAX || digits < -BIGINT_MAX - 1n ? null : digits.toString();
 }

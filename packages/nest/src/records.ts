@@ -44,7 +44,7 @@ import type { Authorization } from "./authorization.js";
 import { authorize, mayReach } from "./authorization.js";
 import { sameOrigin } from "./panel-root.js";
 import type { RawQuery } from "./records-query.js";
-import { withOptions } from "./relationship-options.js";
+import { keyReader, withOptions } from "./relationship-options.js";
 import type { AcceptedFilter } from "./records-query.js";
 import { DEFAULT_PER_PAGE, readList } from "./records-query.js";
 import type { RegisteredResource } from "./resource-registry.js";
@@ -268,7 +268,11 @@ export async function readListing(options: ListOptions): Promise<ListReading> {
     raw,
     table,
     options.mayReadDeleted ?? true,
-    { user: options.user, ...withOptions(data, model) },
+    {
+      user: options.user,
+      ...withOptions(data, model),
+      readKey: keyReader(data, model),
+    },
   );
   const narrowed: Query =
     scope === undefined

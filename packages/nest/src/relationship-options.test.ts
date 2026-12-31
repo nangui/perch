@@ -389,6 +389,25 @@ describe("a value the cap left outside the window", () => {
     expect(queries).toHaveLength(1);
   });
 
+  it.each(["abc", "1.5", "99999999999"])(
+    "is not looked for where no row could have it: %s",
+    async (selected) => {
+      // The database would refuse the comparison, and the page with it.
+      const { data, queries } = adapterOf([{ id: 2, name: "Ada" }]);
+      const options = await optionLoader(
+        data,
+        "Post",
+      )?.({
+        relationship: { name: "author", labelField: "name" },
+        limit: 50,
+        selected,
+      });
+
+      expect(options).toEqual([{ value: 2, label: "Ada" }]);
+      expect(queries).toHaveLength(1);
+    },
+  );
+
   it("leaves the list alone when the row is gone", async () => {
     const { data } = windowed();
 

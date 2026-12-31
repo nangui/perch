@@ -43,6 +43,7 @@ import {
   Section,
   Table,
   TextColumn,
+  SchemaFilter,
   TextFilter,
   Select,
   TextInput,
@@ -215,6 +216,34 @@ class InviteResource {
 
 PanelResource({ model: "Author", slug: "invites" })(InviteResource);
 
+/** A choice among the rows of another table, over the list and in the form. */
+class ChosenResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name"),
+      Select.make("countryId").relationship("country", "name").optionsLimit(1),
+    ]);
+  }
+  table(): Table {
+    return Table.make()
+      .columns([TextColumn.make("name")])
+      .filters([
+        SchemaFilter.make("from")
+          .schema([
+            Select.make("countryId").relationship("country", "name").optionsLimit(1),
+          ])
+          .query(({ get }) => {
+            const value = get("countryId");
+            return value === undefined || value === ""
+              ? []
+              : [{ path: "countryId", operator: "equals", value }];
+          }),
+      ]);
+  }
+}
+
+PanelResource({ model: "Author", slug: "chosen" })(ChosenResource);
+
 /** What two people have open at once: a row, the same row under its parent. */
 class PieceResource {
   form(): SchemaTree {
@@ -293,6 +322,7 @@ beforeAll(async () => {
           InviteResource,
           PieceResource,
           DeskResource,
+          ChosenResource,
         ],
         dataAdapter: AppAdapter,
         assets: assets(),
@@ -484,6 +514,85 @@ withDatabase("the panel over the real adapter", () => {
       "On bugs",
       "On compilers",
     ]);
+  });
+});
+
+withDatabase("a link that names a row of another table", () => {
+  const NAME = "Panel Atlantis";
+  const EMAIL = "plato.panel@example.com";
+  let country: Row;
+  let author: Row;
+
+  const list = async (key: string) => {
+    const answer = await fetch(
+      `${url}/admin/api/chosen/records?filter.from.countryId=${key}`,
+    );
+    return {
+      status: answer.status,
+      ...((await answer.json()) as {
+        rows: Row[];
+        filters?: Record<string, string>;
+      }),
+    };
+  };
+
+  beforeAll(async () => {
+    country = await adapter.create("Country", { set: { name: NAME } });
+    author = await adapter.create("Author", {
+      set: { email: EMAIL, name: "Plato" },
+      relations: { country: { connect: [country["id"] as never] } },
+    });
+  });
+  afterAll(async () => {
+    if (DATABASE_URL === undefined) return;
+    await adapter.forceDelete("Author", [author["id"] as never]);
+    await adapter.forceDelete("Country", [country["id"] as never]);
+  });
+
+  it("still narrows once that row is deleted", async () => {
+    const key = String(country["id"]);
+    expect((await list(key)).rows).toEqual([
+      expect.objectContaining({ name: "Plato" }),
+    ]);
+
+    // Marked, so the choices no longer have it. The rows that point at it stay.
+    await adapter.delete("Country", [country["id"] as never]);
+    const after = await list(key);
+    expect(after.status).toBe(200);
+    expect(after.rows).toEqual([expect.objectContaining({ name: "Plato" })]);
+    expect(after.filters).toEqual({ "from.countryId": key });
+  });
+
+  it("is an empty list where no row ever had the key", async () => {
+    expect(await list("2147483647")).toMatchObject({ status: 200, rows: [] });
+  });
+
+  it.each(["abc", "1.5", "99999999999"])(
+    "narrows nothing, and says so, where none could: %s",
+    async (key) => {
+      const answer = await list(key);
+      expect(answer.status).toBe(200);
+      expect(answer.rows.length).toBeGreaterThan(0);
+      expect(answer.filters).toBeUndefined();
+    },
+  );
+
+  it("leaves a form standing on a key no row could have", async () => {
+    const answer = await fetch(`${url}/admin/api/chosen/state`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        state: { name: "a", countryId: "abc" },
+        operation: "create",
+        dirtyPath: "name",
+      }),
+    });
+    expect(answer.status).toBe(200);
+  });
+
+  it("answers a record no key could reach as one that is not there", async () => {
+    const answer = await fetch(`${url}/admin/chosen/99999999999/edit`);
+    expect(answer.status).toBe(404);
   });
 });
 

@@ -29,8 +29,36 @@ describe("an integer key", () => {
     ["whitespace, which Number reads as zero", "  "],
     ["a fraction", "1.5"],
     ["an overflow", "1e400"],
+    ["one past what the column keeps", "2147483648"],
+    ["one below it", "-2147483649"],
   ])("refuses %s", (_, raw) => {
     expect(forType("Int", raw)).toBeNull();
+  });
+
+  it("takes the last one the column keeps", () => {
+    expect(forType("Int", "2147483647")).toBe(2147483647);
+  });
+});
+
+describe("a big integer key", () => {
+  it("is a number while a number holds it", () => {
+    expect(forType("BigInt", "7")).toBe(7);
+    expect(forType("BigInt", "3000000000")).toBe(3000000000);
+  });
+
+  it("stays text past that, where a number would name another row", () => {
+    expect(forType("BigInt", "9007199254740993")).toBe("9007199254740993");
+  });
+
+  it.each(["9223372036854775808", "99999999999999999999", "abc", "1.5", ""])(
+    "refuses %j",
+    (raw) => {
+      expect(forType("BigInt", raw)).toBeNull();
+    },
+  );
+
+  it("refuses a number already rounded on its way here", () => {
+    expect(forType("BigInt", 9007199254740993)).toBeNull();
   });
 });
 
