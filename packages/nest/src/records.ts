@@ -35,6 +35,7 @@ import {
   summariesFrom,
   summaryAggregations,
   presentRows,
+  SelectFilter,
   serialiseTable,
   shownColumns,
   SOFT_DELETE_FIELD,
@@ -44,7 +45,8 @@ import type { Authorization } from "./authorization.js";
 import { authorize, mayReach } from "./authorization.js";
 import { sameOrigin } from "./panel-root.js";
 import type { RawQuery } from "./records-query.js";
-import { keyReader, withOptions } from "./relationship-options.js";
+import type { FilterChoice } from "./relationship-options.js";
+import { keyReader, optionReader, withOptions } from "./relationship-options.js";
 import type { AcceptedFilter } from "./records-query.js";
 import { DEFAULT_PER_PAGE, readList } from "./records-query.js";
 import type { RegisteredResource } from "./resource-registry.js";
@@ -324,11 +326,12 @@ export async function listOf(options: ListOptions): Promise<RecordsResponse> {
   // walking the columns a second time on every list.
   const asked = table === undefined ? {} : summaryAggregations(table);
   const gathering = table?.state.groupBy;
-  const [found, worked] = await Promise.all([
+  const [found, worked, names] = await Promise.all([
     data.findMany(ordered),
     Object.keys(asked).length === 0
       ? undefined
       : data.aggregate({ ...narrowingOf(query), aggregations: asked }),
+    chosenNames(data, model, table, filters),
   ]);
   const summaries =
     table === undefined || worked === undefined
@@ -377,6 +380,7 @@ export async function listOf(options: ListOptions): Promise<RecordsResponse> {
             mayReadDeleted,
             options.mayWrite === true,
             forms,
+            names,
           ),
     recordKey: key,
     ...(summaries === undefined ? {} : { summaries }),
@@ -415,6 +419,8 @@ function offered(
   mayWrite: boolean,
   /** The resolved trees of the filters that carry a form of their own. */
   forms: ReadonlyMap<string, AcceptedFilter>,
+  /** The row each filter by a relation is set to, by the filter's name. */
+  names: ReadonlyMap<string, FilterChoice>,
 ): ColumnTree {
   const declared = table.state.columns;
   const fields = new Map(
@@ -434,6 +440,8 @@ function offered(
       ? columns.filters
       : columns.filters.filter((one) => one.type !== "TrashedFilter")
     ).map((one) => {
+      const named = names.get(one.name);
+      if (named !== undefined) return { ...one, options: [named] };
       // A filter with a form of its own is drawn from the tree the server
       // resolved, options and all — the declaration alone would draw a `Select`
       // with nothing in it.
@@ -448,6 +456,34 @@ function offered(
           };
     }),
   };
+}
+
+/**
+ * What the rows chosen in the filters are called.
+ *
+ * Read by their key and beside the page: the clause is made without them, so
+ * the list waits for no name. A row that is gone has none, and the client is
+ * left with the key it sent.
+ */
+async function chosenNames(
+  data: DataAdapter,
+  model: string,
+  table: Table | undefined,
+  filters: Readonly<Record<string, string>>,
+): Promise<ReadonlyMap<string, FilterChoice>> {
+  const read = optionReader(data, model);
+  const found = await Promise.all(
+    (table?.state.filters ?? []).map(async (filter) => {
+      const key = filters[filter.state.name];
+      if (!(filter instanceof SelectFilter) || key === undefined) return [];
+      if (filter.relation === undefined) return [];
+      const row = await read.one(filter.relation, key);
+      return row === undefined
+        ? []
+        : [[filter.state.name, { value: key, label: row.label }] as const];
+    }),
+  );
+  return new Map(found.flat());
 }
 
 /** Every component in a tree, so a path can be looked up wherever it sits. */

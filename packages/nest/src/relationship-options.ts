@@ -42,7 +42,7 @@ export function optionLoader(
   model: string,
 ): OptionLoader | undefined {
   if (data === null) return undefined;
-  const adapter = data;
+  const { list, one } = optionReader(data, model);
 
   // Scoped to one request, and no wider. Admission resolves the same form up
   // to five times before it settles, and the live route resolves it again to
@@ -80,6 +80,30 @@ export function optionLoader(
     );
     return found === undefined ? options : [found, ...options];
   };
+}
+
+/** A row to choose, with its key as a link writes it. */
+export interface FilterChoice {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** The two reads behind every list of choices: a window of them, and one. */
+export function optionReader(
+  adapter: DataAdapter,
+  model: string,
+): {
+  readonly list: (
+    relationship: OptionsRequest["relationship"],
+    limit: number,
+    term: string | undefined,
+  ) => Promise<readonly Option[]>;
+  readonly one: (
+    relationship: OptionsRequest["relationship"],
+    selected: string | number,
+  ) => Promise<Option | undefined>;
+} {
+  return { list, one };
 
   async function list(
     relationship: OptionsRequest["relationship"],
@@ -91,6 +115,8 @@ export function optionLoader(
       model: target.relation.targetModel,
       take: limit,
       sort: [{ path: target.labelField, direction: "asc" }],
+      // Nobody reads how many there are, and counting a table is a read.
+      count: false,
       // The label field and nothing else. Which columns a search touches is an
       // authorization decision, and it is settled from the declaration rather
       // than from anything that arrived.
@@ -114,6 +140,7 @@ export function optionLoader(
       model: target.relation.targetModel,
       clauses: [clause],
       take: 1,
+      count: false,
     });
     const row = page.rows[0];
     return row === undefined ? undefined : option(row, target)[0];

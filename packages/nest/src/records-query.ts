@@ -34,6 +34,7 @@ import {
   SchemaFilter,
   searchablePaths,
   Select,
+  SelectFilter,
   serialise,
   sortablePaths,
 } from "@perchjs/core";
@@ -348,6 +349,17 @@ export async function acceptedFilters(
     const term = terms.get(name);
     if (term === undefined) continue;
 
+    if (filter instanceof SelectFilter && filter.relation !== undefined) {
+      const chosenRow = rowKey(filter.relation.name, term, admission);
+      if (chosenRow !== null) {
+        accepted.set(name, {
+          value: String(chosenRow),
+          clauses: filter.chosen(chosenRow),
+        });
+      }
+      continue;
+    }
+
     // Either contribution counts. A filter that narrows produces clauses; the
     // one that decides which rows are read at all produces neither a clause nor
     // nothing — treating "no clause" as "not accepted" dropped it silently.
@@ -365,6 +377,16 @@ export async function acceptedFilters(
     }
   }
   return accepted;
+}
+
+/** The key a link carries for a row of another table, or `null` for no choice. */
+function rowKey(
+  relation: string,
+  term: string,
+  admission: FilterAdmission | undefined,
+): Id | null {
+  if (admission?.readKey === undefined || term.trim() === "") return null;
+  return admission.readKey(relation, term.trim());
 }
 
 /**

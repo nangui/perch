@@ -238,3 +238,19 @@ describe("what a table says when it has nothing to show", () => {
     ).toBeUndefined();
   });
 });
+
+describe("a filter by a relation, on the wire", () => {
+  it("says that its choices have to be asked for, and carries none", () => {
+    const author = SelectFilter.make("authorId").relationship("author", "name");
+    const [plain, searched] = serialiseTable(
+      Table.make().filters([author, author.path("writerId").searchable()]),
+    ).filters;
+
+    expect(plain).toEqual({
+      type: "SelectFilter",
+      name: "authorId",
+      relationship: true,
+    });
+    expect(searched).toMatchObject({ relationship: true, searchable: true });
+  });
+});

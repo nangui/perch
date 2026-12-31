@@ -107,6 +107,19 @@ describe("the table half of a resource", () => {
     expect(auditTable(table)).toEqual([]);
   });
 
+  it("takes a relation for a list, and not both", () => {
+    const complaints = (filter: SelectFilter) =>
+      auditTable(Table.make().filters([filter])).map((one) => one.problem);
+    const author = SelectFilter.make("authorId").relationship("author", "name");
+
+    expect(complaints(author)).toEqual([]);
+    expect(complaints(author.searchable())).toEqual([]);
+    expect(complaints(author.options({ a: "A" }))[0]).toContain("both");
+    expect(
+      complaints(SelectFilter.make("status").options({ a: "A" }).searchable())[0],
+    ).toContain("names no relationship");
+  });
+
   it("says nothing about a free-text filter, which needs no list", () => {
     const table = Table.make()
       .columns([TextColumn.make("title")])

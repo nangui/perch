@@ -44,6 +44,7 @@ import {
   Table,
   TextColumn,
   SchemaFilter,
+  SelectFilter,
   TextFilter,
   Select,
   TextInput,
@@ -238,6 +239,7 @@ class ChosenResource {
               ? []
               : [{ path: "countryId", operator: "equals", value }];
           }),
+        SelectFilter.make("countryId").relationship("country", "name").searchable(),
       ]);
   }
 }
@@ -588,6 +590,40 @@ withDatabase("a link that names a row of another table", () => {
       }),
     });
     expect(answer.status).toBe(200);
+  });
+
+  it("is chosen by its name, and named once it is", async () => {
+    const at = `${url}/admin/api/chosen`;
+    const kept = await adapter.create("Country", { set: { name: `${NAME} kept` } });
+    const key = String(kept["id"]);
+    try {
+      const offered = await fetch(
+        `${at}/filters/countryId/options?term=${encodeURIComponent(`${NAME} KEPT`)}`,
+      );
+      expect(await offered.json()).toEqual({
+        options: [{ value: key, label: `${NAME} kept` }],
+      });
+
+      const answer = await fetch(`${at}/records?filter.countryId=${key}`);
+      const body = (await answer.json()) as {
+        rows: Row[];
+        columns: { filters: { name: string; options?: unknown }[] };
+      };
+      expect(body.rows).toEqual([]);
+      expect(
+        body.columns.filters.find((one) => one.name === "countryId")?.options,
+      ).toEqual([{ value: key, label: `${NAME} kept` }]);
+    } finally {
+      await adapter.forceDelete("Country", [kept["id"] as never]);
+    }
+  });
+
+  it.each(["abc", "99999999999"])("is no row at all for the key %s", async (key) => {
+    const answer = await fetch(
+      `${url}/admin/api/chosen/records?filter.countryId=${key}`,
+    );
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).not.toHaveProperty("filters");
   });
 
   it("answers a record no key could reach as one that is not there", async () => {

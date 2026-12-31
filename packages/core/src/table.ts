@@ -152,8 +152,15 @@ export interface FilterNode {
   readonly type: string;
   readonly name: string;
   readonly label?: string;
-  /** What a choice may be set to. Absent where a filter has no closed set. */
+  /**
+   * What a choice may be set to. Absent where a filter has no closed set. Under
+   * a relation, the row in use and nothing else, so it can be named.
+   */
   readonly options?: readonly { readonly value: string; readonly label: string }[];
+  /** That its choices are rows of another table, to be asked for. */
+  readonly relationship?: true;
+  /** That those may be looked for by their name. */
+  readonly searchable?: true;
   /**
    * The form a filter carries, already resolved.
    *
@@ -518,9 +525,15 @@ export function serialiseTable(table: Table): ColumnTree {
       type: filter.type,
       name: filter.state.name,
       ...(filter.state.label === undefined ? {} : { label: filter.state.label }),
+      ...(filter instanceof SelectFilter && filter.relation !== undefined
+        ? {
+            relationship: true as const,
+            ...(filter.isSearchable ? { searchable: true as const } : {}),
+          }
+        : {}),
       // Stringified: a value crosses the wire as what a control will send back,
       // and the declaration turns it into what the column holds on the way in.
-      ...(filter instanceof SelectFilter ||
+      ...((filter instanceof SelectFilter && filter.relation === undefined) ||
       filter instanceof TrashedFilter ||
       filter instanceof TernaryFilter
         ? {

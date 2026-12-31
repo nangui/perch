@@ -954,6 +954,25 @@ export function auditTable(table: Table): readonly Complaint[] {
         });
       }
     }
+    if (filter instanceof SelectFilter && filter.relation !== undefined) {
+      if (filter.choices.length > 0) {
+        complaints.push({
+          field: filter.state.name,
+          problem:
+            "has both a relationship and options, and a filter offers the one or " +
+            "the other",
+        });
+      }
+      continue;
+    }
+    if (filter instanceof SelectFilter && filter.isSearchable) {
+      complaints.push({
+        field: filter.state.name,
+        problem:
+          "is searchable but names no relationship, and a list written down is " +
+          "already all there",
+      });
+    }
     if (filter instanceof SelectFilter && filter.choices.length === 0) {
       complaints.push({
         field: filter.state.name,

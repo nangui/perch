@@ -32,6 +32,7 @@ import {
   NumberRangeFilter,
   ReplicateAction,
   TernaryFilter,
+  SelectFilter,
   TrashedFilter,
   describeComplaints,
   Field,
@@ -272,6 +273,7 @@ export class ResourceRegistry implements OnModuleInit {
         ...(table === undefined ? [] : this.#ungatherableColumn(metadata.model, table)),
         ...(table === undefined ? [] : this.#unmarkableTable(metadata.model, table)),
         ...(table === undefined ? [] : this.#unaskableFilters(metadata.model, table)),
+        ...(table === undefined ? [] : this.#unrelatedFilters(metadata.model, table)),
         ...(table === undefined
           ? []
           : this.#unsearchableColumns(metadata.model, table)),
@@ -304,6 +306,11 @@ export class ResourceRegistry implements OnModuleInit {
         ...managers.flatMap((manager) =>
           this.#onChild(metadata.model, manager, (model, table) =>
             this.#unsearchableColumns(model, table),
+          ),
+        ),
+        ...managers.flatMap((manager) =>
+          this.#onChild(metadata.model, manager, (model, table) =>
+            this.#unrelatedFilters(model, table),
           ),
         ),
         ...managers.flatMap((manager) =>
@@ -691,6 +698,89 @@ export class ResourceRegistry implements OnModuleInit {
             `${asks.asking} \`${filter.state.path}\`, which is a \`${type}\` — ` +
             asks.consequence,
         },
+      ];
+    });
+  }
+
+  /**
+   * A filter by a relation that could not be one.
+   *
+   * It compares one column with one key, so the relation has to be held by one
+   * column here, and the filter has to be about that column. Anything else is a
+   * list that never narrows, or one that fails when somebody opens it.
+   */
+  #unrelatedFilters(
+    model: string,
+    table: Table,
+  ): readonly { field: string; problem: string }[] {
+    if (this.#data === null) return [];
+    const ir = this.#data.ir();
+    const owner = findModel(ir, model);
+    if (owner === undefined) return [];
+
+    return table.state.filters.flatMap((filter) => {
+      if (!(filter instanceof SelectFilter) || filter.relation === undefined) return [];
+      const { name, labelField } = filter.relation;
+      const field = filter.state.name;
+      const relation = owner.relations.find((one) => one.name === name);
+      if (relation === undefined) {
+        return [
+          {
+            field,
+            problem: `chooses a row of \`${name}\`, and \`${model}\` has no relation by that name`,
+          },
+        ];
+      }
+      if (relation.isList) {
+        return [
+          {
+            field,
+            problem:
+              `chooses a row of \`${name}\`, which leads to more than one row — ` +
+              "there is no single key to compare",
+          },
+        ];
+      }
+
+      const [column, ...others] = relation.foreignKeyFields;
+      if (column === undefined || others.length > 0) {
+        return [
+          {
+            field,
+            problem:
+              `chooses a row of \`${name}\`, which ` +
+              (column === undefined
+                ? "is held by a column of the other table — there is nothing here to compare"
+                : `takes ${String(others.length + 1)} columns to name a row, and a filter compares one`),
+          },
+        ];
+      }
+
+      const label = findModel(ir, relation.targetModel)?.fields.find(
+        (one) => one.name === labelField,
+      );
+      return [
+        ...(filter.state.path === column
+          ? []
+          : [
+              {
+                field,
+                problem:
+                  `reads \`${filter.state.path}\`, and \`${name}\` is held by ` +
+                  `\`${column}\` — name the filter after it, or point there with ` +
+                  "`.path()`",
+              },
+            ]),
+        ...(label?.type === "String" && !label.isList
+          ? []
+          : [
+              {
+                field,
+                problem:
+                  `names its choices by \`${labelField}\`, which is not a text ` +
+                  `column of \`${relation.targetModel}\``,
+              },
+            ]),
       ];
     });
   }

@@ -85,7 +85,13 @@ describe("loading the options a relationship declares", () => {
     });
 
     expect(queries).toEqual([
-      { model: "Author", take: 12, sort: [{ path: "name", direction: "asc" }] },
+      {
+        model: "Author",
+        take: 12,
+        sort: [{ path: "name", direction: "asc" }],
+        // Nobody reads how many there are, and counting a table is a read.
+        count: false,
+      },
     ]);
   });
 

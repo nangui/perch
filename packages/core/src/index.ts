@@ -162,6 +162,7 @@ export type {
   FilterState,
   FilterValues,
   SchemaFilterState,
+  SelectFilterRelation,
 } from "./filter.js";
 export {
   DateRangeFilter,

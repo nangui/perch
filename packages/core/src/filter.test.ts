@@ -119,3 +119,30 @@ describe("a choice among declared values", () => {
     expect(SelectFilter.make("status").clauses("draft")[0]).toBeUndefined();
   });
 });
+
+describe("a choice among the rows of another table", () => {
+  const author = SelectFilter.make("authorId").relationship("author", "name");
+
+  it("compares the key it is given, and reads none itself", () => {
+    // What a key looks like is the schema's to say, and there is none here. A
+    // clause made from the text of a link would be refused by the database.
+    expect(author.clauses("7")).toEqual([]);
+    expect(author.chosen(7)).toEqual([
+      { path: "authorId", operator: "equals", value: 7 },
+    ]);
+    expect(author.path("writerId").chosen(7)[0]).toMatchObject({ path: "writerId" });
+  });
+
+  it("keeps what it was told through a clone, and lends it to no other", () => {
+    const searched = author.searchable().label("Author").path("writerId");
+    expect([searched.relation, searched.isSearchable]).toEqual([
+      { name: "author", labelField: "name" },
+      true,
+    ]);
+    expect(author.isSearchable).toBe(false);
+    expect(SelectFilter.make("a").relationship("author").relation).toEqual({
+      name: "author",
+      labelField: "name",
+    });
+  });
+});

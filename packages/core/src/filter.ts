@@ -196,6 +196,12 @@ export class TextFilter extends Filter {
   }
 }
 
+/** The relation a filter chooses a row of, and the column that names one. */
+export interface SelectFilterRelation {
+  readonly name: string;
+  readonly labelField: string;
+}
+
 /**
  * A choice among values the table named.
  *
@@ -211,14 +217,27 @@ export class TextFilter extends Filter {
  */
 export class SelectFilter extends Filter {
   readonly choices: readonly Option[];
+  /** Whose rows are the choices, where they are not a list written down. */
+  readonly relation: SelectFilterRelation | undefined;
+  /** Whether a reader may look for a row by its name. */
+  readonly isSearchable: boolean;
 
-  private constructor(state: FilterState, choices: readonly Option[]) {
+  private constructor(
+    state: FilterState,
+    offers: {
+      readonly choices: readonly Option[];
+      readonly relation?: SelectFilterRelation | undefined;
+      readonly isSearchable?: boolean;
+    },
+  ) {
     super(state);
-    this.choices = choices;
+    this.choices = offers.choices;
+    this.relation = offers.relation;
+    this.isSearchable = offers.isSearchable ?? false;
   }
 
   static make(name: string): SelectFilter {
-    return new SelectFilter({ name, path: name, operator: "equals" }, []);
+    return new SelectFilter({ name, path: name, operator: "equals" }, { choices: [] });
   }
 
   override get type(): string {
@@ -226,27 +245,64 @@ export class SelectFilter extends Filter {
   }
 
   protected override with(state: FilterState): this {
-    return new SelectFilter(state, this.choices) as this;
+    return new SelectFilter(state, this) as this;
   }
 
-  /** What it may be set to. A static list; a relationship comes later. */
+  /** What it may be set to, written down. */
   options(input: OptionsInput): this {
-    return new SelectFilter(this.state, normaliseOptions(input)) as this;
+    return new SelectFilter(this.state, {
+      ...this.#offers(),
+      choices: normaliseOptions(input),
+    }) as this;
   }
 
+  /**
+   * What it may be set to, read from another table: the orders of one customer.
+   *
+   * The filter is named after the column that holds the key, or points at it
+   * with `.path()`. The choices are the first fifty rows by `labelField`, read
+   * when a reader opens the filters; `.searchable()` is how the rest is reached.
+   */
+  relationship(name: string, labelField = "name"): this {
+    return new SelectFilter(this.state, {
+      ...this.#offers(),
+      relation: { name, labelField },
+    }) as this;
+  }
+
+  /** Looks for a row by its name, on the server. For a relation alone. */
+  searchable(on = true): this {
+    return new SelectFilter(this.state, {
+      ...this.#offers(),
+      isSearchable: on,
+    }) as this;
+  }
+
+  #offers(): {
+    readonly choices: readonly Option[];
+    readonly relation: SelectFilterRelation | undefined;
+    readonly isSearchable: boolean;
+  } {
+    const { choices, relation, isSearchable } = this;
+    return { choices, relation, isSearchable };
+  }
+
+  /**
+   * None for a relation: what a link carries is text, and what the column holds
+   * is in the schema, which this has never seen. Whoever has reads the key and
+   * asks `chosen`.
+   */
   override clauses(value: string): readonly Clause[] {
+    if (this.relation !== undefined) return [];
     // Matched as a string because that is what a URL carries, and answered with
     // the declared value because that is what the column holds.
-    const chosen = this.choices.find((option) => String(option.value) === value);
-    if (chosen === undefined) return [];
+    const found = this.choices.find((option) => String(option.value) === value);
+    return found === undefined ? [] : this.chosen(found.value);
+  }
 
-    return [
-      {
-        path: this.state.path,
-        operator: this.state.operator,
-        value: chosen.value,
-      },
-    ];
+  /** The clause for a value already read as the column holds it. */
+  chosen(value: Option["value"]): readonly Clause[] {
+    return [{ path: this.state.path, operator: this.state.operator, value }];
   }
 }
 

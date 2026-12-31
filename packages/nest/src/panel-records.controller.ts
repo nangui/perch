@@ -22,6 +22,8 @@ import type { DataAdapter, SchemaPayload } from "@perchjs/core";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import type { PanelDisks } from "./storage.token.js";
 import { PANEL_STORAGE } from "./storage.token.js";
+import type { FilterChoices } from "./filter-choices.js";
+import { childFilterChoices, filterChoices } from "./filter-choices.js";
 import type { RawQuery } from "./records-query.js";
 import type { RecordsResponse } from "./records.js";
 import { listRecords } from "./records.js";
@@ -67,6 +69,46 @@ export class PanelRecordsController {
       rootOf(request, "api"),
       this.#disks,
     );
+  }
+
+  /**
+   * `GET {path}/api/:resource/filters/:filter/options?term`, and the same under
+   * a relation manager: the rows a filter by a relation may be set to.
+   */
+  @Get("filters/:filter/options")
+  async choices(
+    @Param("resource") slug: string,
+    @Param("filter") filter: string,
+    @Query("term") term: unknown,
+    @Req() request: IncomingUrl,
+  ): Promise<FilterChoices> {
+    return await filterChoices({
+      data: this.#data,
+      resource: this.#registry.get(slug),
+      filter,
+      term,
+      user: this.#principals.of(request),
+    });
+  }
+
+  @Get(":id/relations/:name/filters/:filter/options")
+  async childChoices(
+    @Param("resource") slug: string,
+    @Param("id") id: string,
+    @Param("name") name: string,
+    @Param("filter") filter: string,
+    @Query("term") term: unknown,
+    @Req() request: IncomingUrl,
+  ): Promise<FilterChoices> {
+    return await childFilterChoices({
+      data: this.#data,
+      resource: this.#registry.get(slug),
+      parentId: id,
+      relation: name,
+      filter,
+      term,
+      user: this.#principals.of(request),
+    });
   }
 
   /**
