@@ -73,6 +73,9 @@ export class SightingsResource implements PanelResource {
     ]);
   }
 
+  /** A sighting has no name. It is known by what was seen, and then by where. */
+  globalSearch = { title: "species.commonName" };
+
   table(): Table {
     return Table.make()
       .columns([

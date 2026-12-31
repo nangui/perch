@@ -453,6 +453,57 @@ export class PeopleResource implements PanelResource {
 }
 ```
 
+## Being found from anywhere
+
+A button in the bar, <kbd>⌘K</kbd> on a Mac and <kbd>Ctrl</kbd> <kbd>K</kbd> elsewhere open
+a box that searches the menu and the records of every resource at once. There is nothing to
+turn on: a resource is searched by the columns its table declares `.searchable()`, the ones
+its own list searches.
+
+`globalSearch` says how a result reads:
+
+```ts
+import { Schema, Table, TextColumn, TextInput } from "@perchjs/core";
+import { PanelResource } from "@perchjs/nest";
+
+@PanelResource({ model: "Post" })
+export class PostsResource implements PanelResource {
+  globalSearch = { title: "title", details: ["author.name"] };
+
+  form() {
+    return Schema.make([TextInput.make("title")]);
+  }
+
+  table() {
+    return Table.make().columns([TextColumn.make("title").searchable()]);
+  }
+}
+```
+
+Both are paths, so the author is loaded with the posts and not once for each. Left out, the
+title is the model's label field where the table shows it, and the details are the columns
+that were searched. `globalSearch = false` takes the resource out.
+
+- **Nobody finds what they could not list.** `viewAny` is asked, a column hidden from this
+  reader is neither searched nor shown, and a result leads to a page they may open: the View
+  page, the Edit page, or the list narrowed to what they typed.
+- **A resource with `can.view` is not searched**, as it has no list. A rule about one row
+  cannot be asked of all of them, and answering around it would say which rows exist.
+- **Five records for each resource**, then a link to its list.
+
+### A large table wants an index
+
+A term found nowhere is compared with every row, on each pause in somebody's typing. On
+200,000 rows that is a tenth of a second, and it grows with the table. A trigram index
+answers the same question in under a millisecond:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX posts_title_search ON "Post" USING gin (title gin_trgm_ops);
+```
+
+One for each searchable column: where one of them has none, every row is read again.
+
 ## What else a resource can carry
 
 - **Relation managers** (`relations()`): children edited beside a record rather than

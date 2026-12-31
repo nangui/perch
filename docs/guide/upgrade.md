@@ -21,8 +21,8 @@ so there was nothing to do, and a section saying so would be a section about not
 
 ## 0.5 to 0.6
 
-Four things, about passwords, the rows of a repeater, two people on one record and unique
-fields. The compiler sees none of them.
+Five things, about passwords, the rows of a repeater, two people on one record, unique
+fields and a search over the whole panel. The compiler sees none of them.
 
 ### A password field no longer opens on the stored value
 
@@ -101,6 +101,17 @@ saved, with a message on the field, where the write used to fail on the column's
 - **A `.unique()` in the form of an action or of a page** stops the boot, since the panel
   does not write those and nothing would ask. Check it with `.rule()`, or where the values
   are used.
+
+### The panel searches every resource at once
+
+A button in the bar and <kbd>⌘K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> open it. It reaches the
+columns your lists already search, for whoever may list them, so nobody can find anything
+new with it. It does read more tables, more often.
+
+- **A large table** wants [an index](./resources.md#a-large-table-wants-an-index) on what it
+  searches, or `globalSearch = false` on its resource to be left out.
+- **An adapter of your own** may skip the count where a query says `count: false`. One that
+  counts all the same is slower and not wrong.
 
 ## 0.4 to 0.5
 
