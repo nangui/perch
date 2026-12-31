@@ -289,6 +289,19 @@ describe("a list written in prose", () => {
     expect(missing, `CLAUDE.md does not mention: ${missing.join(", ")}`).toEqual([]);
   });
 
+  it("names every package that ships among the scopes, in CONTRIBUTING.md", () => {
+    // The same line, on the page somebody outside reads. It stopped two
+    // packages short while the one in CLAUDE.md was held to all of them.
+    const scopes = /^Scopes: (.+)$/m.exec(read("CONTRIBUTING.md"))?.[1] ?? "";
+    const missing = publishable()
+      .map((name) => name.replace("@perchjs/", ""))
+      .filter((short) => !scopes.includes(`\`${short}\``));
+
+    expect(missing, `CONTRIBUTING.md has no scope for: ${missing.join(", ")}`).toEqual(
+      [],
+    );
+  });
+
   it("names every decision record, in the index that orders the reading", () => {
     // The count beside it was right all along and this was not: the index
     // stopped at the eighteenth record while twelve more sat in the folder, so
