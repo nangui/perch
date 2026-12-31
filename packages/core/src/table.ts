@@ -595,19 +595,37 @@ function node(action: Action): ActionNode {
   };
 }
 
-/** The paths a client may sort by: exactly those a column declared. */
 /**
  * Every path the columns read, dotted ones included.
  *
- * This is the declaration the loading plan is built from: a column saying
- * `author.name` is a column saying the query has to reach the author. One plan
- * per request, merged across every column, which is what keeps the count at one
- * query rather than one per row.
+ * What may leave the server: a row is cut down to these. A column that works
+ * its value out is among them, under the name it is read by.
  */
 export function columnPaths(table: Table): readonly string[] {
   return table.state.columns.flatMap((column) => column.paths);
 }
 
+/**
+ * The paths the database is asked for.
+ *
+ * This is the declaration the loading plan is built from: a column saying
+ * `author.name` is a column saying the query has to reach the author. One plan
+ * per request, merged across every column, which is what keeps the count at one
+ * query rather than one per row.
+ *
+ * Without the name of a computed column, which the model has never heard of.
+ * What such a column reads beside its value, a face for instance, is still the
+ * row's to give.
+ */
+export function loadedPaths(table: Table): readonly string[] {
+  return table.state.columns.flatMap((column) =>
+    column.state.value === undefined
+      ? column.paths
+      : column.paths.filter((path) => path !== column.state.path),
+  );
+}
+
+/** The paths a client may sort by: exactly those a column declared. */
 export function sortablePaths(table: Table): ReadonlySet<string> {
   return new Set(
     table.state.columns.filter((c) => c.state.sortable).map((c) => c.state.path),

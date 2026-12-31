@@ -11,8 +11,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { auditTable } from "./audit.js";
-import { TextColumn, TextInputColumn } from "./column.js";
-import { computedRows, serialiseTable, Table } from "./table.js";
+import { AvatarColumn, TextColumn, TextInputColumn } from "./column.js";
+import {
+  columnPaths,
+  computedRows,
+  loadedPaths,
+  serialiseTable,
+  Table,
+} from "./table.js";
 
 const ROWS = [{ id: 1, firstName: "Ada", lastName: "Lovelace", secret: "kept" }];
 
@@ -95,6 +101,29 @@ describe("what a computed column may not also be", () => {
     expect(problems(TextColumn.make("author.name").sortable().searchable())).toEqual(
       [],
     );
+  });
+});
+
+describe("what a computed column asks the database for", () => {
+  it("is nothing, its name being one the model has never heard of", () => {
+    const table = Table.make().columns([
+      TextColumn.make("author.name"),
+      TextColumn.make("fullName").value(() => "x"),
+    ]);
+
+    expect(loadedPaths(table)).toEqual(["author.name"]);
+    // And it is still sent: the two lists are two questions.
+    expect(columnPaths(table)).toEqual(["author.name", "fullName"]);
+  });
+
+  it("is still what it reads beside its value", () => {
+    const table = Table.make().columns([
+      AvatarColumn.make("fullName")
+        .image("photo")
+        .value(() => "x"),
+    ]);
+
+    expect(loadedPaths(table)).toEqual(["photo"]);
   });
 });
 

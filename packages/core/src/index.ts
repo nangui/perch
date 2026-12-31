@@ -172,6 +172,7 @@ export {
 } from "./filter.js";
 export {
   columnPaths,
+  loadedPaths,
   declaredActions,
   declaredFilters,
   searchablePaths,
