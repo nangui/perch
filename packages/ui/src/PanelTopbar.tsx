@@ -1,6 +1,6 @@
 /**
- * The bar over a page: what folds the menu, what changes the theme, and a
- * plugin's own between them.
+ * The bar over a page: what folds the menu, what searches the panel, what
+ * changes the theme, and a plugin's own between them.
  *
  * Drawn only when something is in it. An empty bar is not a neutral thing: it
  * takes a strip off the top of every page for something nobody asked for.
@@ -9,21 +9,31 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { hasRenderHooks, RenderHooks } from "./hooks.js";
 import { FoldMark, ThemeMark } from "./marks.js";
+import type { PanelSearchProps } from "./PanelSearch.js";
+import { PanelSearch } from "./PanelSearch.js";
 import { remember } from "./preference.js";
 
 export interface PanelTopbarProps {
   /** The menu this bar folds. Absent where there is none to fold. */
   readonly menu?: { readonly folded: boolean; readonly onFold: () => void };
+  /** What looks through the panel. Absent where nothing can be asked. */
+  readonly search?: PanelSearchProps;
   /** Whether a reader may change the theme. */
   readonly themeSwitch: boolean;
 }
 
-export function PanelTopbar({ menu, themeSwitch }: PanelTopbarProps): ReactNode {
+export function PanelTopbar({
+  menu,
+  search,
+  themeSwitch,
+}: PanelTopbarProps): ReactNode {
   const plugin = hasRenderHooks("topbar.start") || hasRenderHooks("topbar.end");
-  if (menu === undefined && !themeSwitch && !plugin) return null;
+  if (menu === undefined && search === undefined && !themeSwitch && !plugin) {
+    return null;
+  }
 
   return (
-    // Told apart from a bar holding only the panel's own two buttons, which on
+    // Told apart from a bar holding only the panel's own buttons, which on
     // a phone goes up beside the panel's name instead of taking a line.
     <header className="perch-topbar" {...(plugin ? { "data-plugin": "true" } : {})}>
       {menu === undefined ? null : (
@@ -39,6 +49,7 @@ export function PanelTopbar({ menu, themeSwitch }: PanelTopbarProps): ReactNode 
       )}
       <RenderHooks at="topbar.start" />
       <div className="perch-topbar__end">
+        {search === undefined ? null : <PanelSearch {...search} />}
         <RenderHooks at="topbar.end" />
         {themeSwitch ? <ThemeSwitch /> : null}
       </div>

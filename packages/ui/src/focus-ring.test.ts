@@ -95,6 +95,7 @@ describe("the mark of where the keyboard is", () => {
       [".perch-textarea", ".perch-textarea__input"],
       [".perch-markdown", ".perch-markdown__box"],
       [".perch-rich", ".perch-rich__page"],
+      [".perch-search", ".perch-search__input"],
     ] as const) {
       const lit = all.find(([named]) => named === `${box}:focus-within`);
       expect(lit?.[1], `${box} draws no ring of its own`).toMatch(RING);

@@ -39,7 +39,7 @@
       @apply hidden;
     }
 
-    /* One button does not earn a line of a phone: it goes up beside the
+    /* Two buttons do not earn a line of a phone: they go up beside the
        panel's name. A plugin's bar keeps its line, and so does the bar of a
        panel with no name to sit beside. */
     .perch-nav:has(> .perch-brand)

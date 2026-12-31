@@ -38,6 +38,7 @@ export type { DataTableProps, DataTableSort } from "./DataTable.js";
 export type { PageRequest, PanelListProps, RecordsPage } from "./PanelList.js";
 export type { Brand, PanelBrandProps } from "./PanelBrand.js";
 export { PanelBrand } from "./PanelBrand.js";
+export type { AskSearch, SearchAnswer } from "./PanelSearch.js";
 export type { PanelShellProps } from "./PanelShell.js";
 export { PanelShell } from "./PanelShell.js";
 export type { NavigationGroup, NavigationItem, PanelNavProps } from "./PanelNav.js";

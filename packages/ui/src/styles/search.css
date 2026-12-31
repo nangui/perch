@@ -1,0 +1,208 @@
+/**
+ * The search over the panel: its button in the bar, and the box it opens.
+ */
+@layer components {
+  /* A field's width and a button's job: it says what it is for and which keys
+     do the same. */
+  .perch-topbar__search {
+    @apply justify-start gap-(--perch-space-4) w-[14rem] h-(--perch-control-height-sm)
+      pr-(--perch-space-2) pl-(--perch-space-5) border-border text-content-muted;
+    font-weight: 400;
+  }
+
+  .perch-topbar__search:hover {
+    @apply text-content;
+  }
+
+  .perch-topbar__search-mark {
+    @apply flex-none w-[16px] h-[16px];
+  }
+
+  .perch-topbar__search-word {
+    @apply flex-auto;
+    text-align: start;
+  }
+
+  .perch-topbar__search-keys {
+    @apply flex-none text-content-muted;
+  }
+
+  @variant narrow {
+    /* On a phone, the glass alone. */
+    .perch-topbar__search {
+      @apply flex-none justify-center w-(--perch-control-height-sm) p-0;
+    }
+
+    .perch-topbar__search-word,
+    .perch-topbar__search-keys {
+      @apply hidden;
+    }
+
+    /* Two buttons beside the panel's name, so the name stops short of two. */
+    .perch-nav:has(+ .perch-shell__column .perch-topbar__search) > .perch-brand {
+      @apply mr-[88px];
+    }
+  }
+
+  /* Hung from near the top and not centred: it grows and shrinks as somebody
+     types, and a centred box would move under them. */
+  .perch-search {
+    @apply p-0 rounded-lg bg-surface text-content overflow-hidden;
+    width: min(36rem, calc(100vw - var(--perch-space-7) * 2));
+    max-width: none;
+    margin: min(12vh, 6rem) auto auto;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-overlay);
+  }
+
+  .perch-search::backdrop {
+    @apply bg-overlay-scrim;
+  }
+
+  .perch-search__panel {
+    @apply flex flex-col;
+    max-height: min(28rem, 76dvh);
+  }
+
+  .perch-search__bar {
+    @apply flex flex-none items-center gap-(--perch-space-5) pl-(--perch-space-7)
+      pr-(--perch-space-5);
+    border-bottom: 1px solid var(--perch-border);
+  }
+
+  .perch-search__mark {
+    @apply flex-none w-[16px] h-[16px] text-content-muted;
+  }
+
+  .perch-search__input {
+    @apply flex-auto min-w-0 h-[48px] p-0 text-content font-sans text-control;
+    border: 0;
+    background: none;
+  }
+
+  /* The box draws the ring, as a control does round the field it holds. Drawn
+     on the field it was cut off by three of the box's sides. The ring falls on
+     the scrim, so the line under the field says it a second time. */
+  .perch-search .perch-search__input {
+    outline: 2px solid transparent;
+    box-shadow: none;
+  }
+
+  .perch-search:focus-within {
+    box-shadow: var(--perch-focus-ring), var(--perch-shadow-overlay);
+  }
+
+  .perch-search__bar:focus-within {
+    border-bottom-color: var(--perch-accent);
+  }
+
+  .perch-search__input::placeholder {
+    @apply text-content-muted;
+  }
+
+  .perch-search__close {
+    @apply inline-flex flex-none items-center justify-center w-[28px] h-[28px] p-0
+      rounded-sm text-content-muted cursor-pointer;
+    border: 0;
+    background: none;
+  }
+
+  .perch-search__close:hover {
+    @apply text-content bg-surface-muted;
+  }
+
+  .perch-search__close-mark {
+    @apply w-[14px] h-[14px];
+  }
+
+  @variant coarse {
+    /* No Escape on a touch screen, so this is the way out. */
+    .perch-search__close {
+      @apply w-[44px] h-[44px];
+    }
+
+    /* Under sixteen pixels, a phone zooms the page into the field. */
+    .perch-search__input {
+      @apply text-lg;
+    }
+  }
+
+  .perch-search__list {
+    @apply flex-auto min-h-0 overflow-y-auto;
+    overscroll-behavior: contain;
+  }
+
+  .perch-search__group {
+    @apply p-(--perch-space-3);
+  }
+
+  .perch-search__group + .perch-search__group {
+    border-top: 1px solid var(--perch-border);
+  }
+
+  .perch-search__heading {
+    @apply px-(--perch-space-4) py-(--perch-space-3) text-content-muted text-sm;
+    font-weight: 500;
+  }
+
+  .perch-search__option {
+    @apply flex flex-wrap items-center gap-x-(--perch-space-4) gap-y-0
+      px-(--perch-space-4) py-(--perch-space-4) rounded-sm text-content text-control
+      cursor-pointer;
+    scroll-margin: var(--perch-space-3);
+    text-decoration: none;
+  }
+
+  .perch-search__option[aria-selected="true"] {
+    @apply bg-surface-muted;
+  }
+
+  .perch-search__icon {
+    @apply flex-none w-[16px] h-[16px] text-content-muted;
+  }
+
+  .perch-search__title {
+    @apply min-w-0;
+    overflow-wrap: anywhere;
+  }
+
+  .perch-search__detail {
+    @apply min-w-0 text-content-muted text-sm;
+    overflow-wrap: anywhere;
+  }
+
+  /* Beside its value for whoever hears the line, and for the eye the value says
+     it alone. */
+  .perch-search__detail-name {
+    @apply absolute w-px h-px m-[-1px] p-0 overflow-hidden whitespace-nowrap;
+    clip-path: inset(50%);
+  }
+
+  .perch-search__option[data-more="true"] {
+    @apply text-content-muted;
+  }
+
+  /* An answer to something else than what is now in the box. */
+  .perch-search__list[aria-busy="true"] .perch-search__option {
+    @apply opacity-60;
+  }
+
+  .perch-search__failed {
+    @apply m-0 px-(--perch-space-4) py-(--perch-space-4) text-danger-content
+      text-control;
+  }
+
+  .perch-search__said {
+    @apply m-0 px-(--perch-space-7) py-(--perch-space-9) text-content-muted
+      text-control text-center;
+    overflow-wrap: anywhere;
+  }
+
+  /* A machine painting its own colours takes the tint away. */
+  @media (forced-colors: active) {
+    .perch-search__option[aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

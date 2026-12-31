@@ -13,6 +13,7 @@ import { RenderHooks } from "./hooks.js";
 import { PanelShell } from "./PanelShell.js";
 import { RecordPages } from "./RecordPages.js";
 import type { RecordPage } from "./RecordPages.js";
+import type { SearchAnswer } from "./PanelSearch.js";
 import type { PanelUserMenu } from "./PanelUser.js";
 import type { ReactNode } from "react";
 import { createElement } from "react";
@@ -61,6 +62,7 @@ export function mount(element: HTMLElement): void {
   const listPath = element.dataset["listPath"];
   const listLabel = element.dataset["listLabel"];
   const navigation = element.dataset["navigation"];
+  const search = element.dataset["search"];
 
   registerBuiltInComponents();
   registerBuiltInColumns();
@@ -74,6 +76,9 @@ export function mount(element: HTMLElement): void {
     ...(who === undefined ? {} : { user: who }),
     folded: element.dataset["menu"] === "folded",
     themeSwitch: element.dataset["themeSwitch"] !== "false",
+    ...(search === undefined
+      ? {}
+      : { search: (term: string) => searchPanel(search, term) }),
   };
   const recordPages = recordPagesOf(element.dataset["recordPages"]);
   const cards = widgetsOf(element.dataset["widgets"]);
@@ -566,6 +571,18 @@ async function askOptions(
   if (!response.ok) throw new Error(`/options answered ${String(response.status)}`);
 
   return ((await response.json()) as { options: readonly SearchedOption[] }).options;
+}
+
+/** What a term finds across the panel. The address is the shell's to know. */
+async function searchPanel(address: string, term: string): Promise<SearchAnswer> {
+  const query = new URLSearchParams({ search: term });
+  const response = await fetch(`${address}?${query.toString()}`, {
+    headers: { accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`The search answered ${String(response.status)}`);
+  }
+  return (await response.json()) as SearchAnswer;
 }
 
 /**

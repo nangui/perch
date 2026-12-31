@@ -9,17 +9,21 @@ import { useState } from "react";
 import { RenderHooks } from "./hooks.js";
 import type { PanelNavProps } from "./PanelNav.js";
 import { PanelNav } from "./PanelNav.js";
+import type { AskSearch } from "./PanelSearch.js";
 import { PanelTopbar } from "./PanelTopbar.js";
 import { remember } from "./preference.js";
 
 export interface PanelShellProps extends PanelNavProps {
   /** Whether a reader may change the theme. They may, unless the host said no. */
   readonly themeSwitch?: boolean;
+  /** Asks the server what a term finds. Absent, there is no search to open. */
+  readonly search?: AskSearch;
   readonly children: ReactNode;
 }
 
 export function PanelShell({
   themeSwitch = true,
+  search,
   children,
   folded: foldedAtFirst = false,
   ...menu
@@ -36,6 +40,9 @@ export function PanelShell({
         <div className="perch-shell__column">
           <PanelTopbar
             themeSwitch={themeSwitch}
+            {...(search === undefined || !drawn
+              ? {}
+              : { search: { ask: search, groups: menu.groups } })}
             {...(drawn
               ? {
                   menu: {
