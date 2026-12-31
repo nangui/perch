@@ -28,7 +28,7 @@ Last one wins, which is why yours comes after.
 
 ## Tokens
 
-Every colour, size, radius and shadow is a custom property. Sixty-seven of them, grouped
+Every colour, size, radius and shadow is a custom property. Seventy-two of them, grouped
 by what they are for rather than by what they look like.
 
 ```css
@@ -40,7 +40,7 @@ by what they are for rather than by what they look like.
 }
 ```
 
-Seventeen families: `accent`, `border`, `content`, `control`, `danger`, `focus`, `font`,
+Eighteen families: `accent`, `border`, `chart`, `content`, `control`, `danger`, `focus`, `font`,
 `help`, `modal`, `pending`, `radius`, `shadow`, `space`, `success`, `surface`, `text` and
 `warning`.
 

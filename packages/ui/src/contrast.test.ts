@@ -178,6 +178,15 @@ describe.each(RAMPS)("the %s ramp", (which) => {
     expect(against("content-secondary", `${tint}-surface`)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("draws a chart's five series where somebody can see them", () => {
+    // What a graphic carrying meaning owes its ground. That the five can be
+    // told from one another, by an eye that confuses red and green too, was
+    // measured when they were chosen and is not something contrast can say.
+    for (const at of [1, 2, 3, 4, 5]) {
+      expect(against(`chart-${String(at)}`, "surface")).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("keeps its accent legible on a surface", () => {
     expect(against("accent", "surface")).toBeGreaterThanOrEqual(4.5);
     expect(against("danger", "surface")).toBeGreaterThanOrEqual(4.5);

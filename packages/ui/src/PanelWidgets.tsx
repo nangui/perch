@@ -16,7 +16,9 @@
  */
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import type { StatNode } from "@perchjs/core";
+import type { ChartNode, StatNode } from "@perchjs/core";
+import type { ChartSurface } from "./ChartSurface.js";
+import { reads } from "./figure.js";
 import { IconMark } from "./icons.js";
 
 /** One card's place and address, as the shell sent it. */
@@ -24,7 +26,18 @@ export interface WidgetCard {
   readonly name: string;
   readonly href: string;
   readonly columnSpan?: number;
+  /** What will answer, where it is not cards. */
+  readonly kind?: "chart";
 }
+
+/** What a widget answered: its cards, or its chart. */
+export type WidgetFigures = readonly StatNode[] | ChartNode;
+
+/**
+ * The drawing, which is a chunk of its own: most pages have no chart on them.
+ */
+const drawing = async (): Promise<typeof ChartSurface> =>
+  (await import("./ChartSurface.js")).ChartSurface;
 
 export interface PanelWidgetsProps {
   readonly widgets: readonly WidgetCard[];
@@ -35,7 +48,7 @@ export interface PanelWidgetsProps {
    * transport in this package is: the grid can then be driven without a
    * network, and this file knows nothing about how a request is made.
    */
-  readonly load: (card: WidgetCard) => Promise<readonly StatNode[]>;
+  readonly load: (card: WidgetCard) => Promise<WidgetFigures>;
 }
 
 export function PanelWidgets({ widgets: cards, load }: PanelWidgetsProps): ReactNode {
@@ -60,7 +73,33 @@ export function PanelWidgets({ widgets: cards, load }: PanelWidgetsProps): React
 type Asked =
   | { readonly kind: "asking" }
   | { readonly kind: "answered"; readonly stats: readonly StatNode[] }
+  | {
+      readonly kind: "drawn";
+      readonly chart: ChartNode;
+      readonly Drawing: typeof ChartSurface;
+    }
   | { readonly kind: "failed" };
+
+/**
+ * The numbers, and for a chart what draws them.
+ *
+ * Waited for as one, so a chunk that did not arrive is this card's failure with
+ * the same button beside it. Left to a lazy component it would be thrown while
+ * drawing, and would take the page.
+ */
+async function answer(
+  card: WidgetCard,
+  load: PanelWidgetsProps["load"],
+): Promise<Asked> {
+  // Sent for before the numbers are here, which are usually the slower of the
+  // two. Its failure is heard below, where it is waited for.
+  if (card.kind === "chart") void drawing().catch(() => undefined);
+
+  const figures = await load(card);
+  return "kind" in figures
+    ? { kind: "drawn", chart: figures, Drawing: await drawing() }
+    : { kind: "answered", stats: figures };
+}
 
 function Widget({
   card,
@@ -80,11 +119,9 @@ function Widget({
   const ask = (): void => {
     const mine = (attempt.current += 1);
     setAsked({ kind: "asking" });
-    void load(card).then(
-      (stats) => {
-        if (live.current && mine === attempt.current) {
-          setAsked({ kind: "answered", stats });
-        }
+    void answer(card, load).then(
+      (answered) => {
+        if (live.current && mine === attempt.current) setAsked(answered);
       },
       () => {
         // What went wrong is the server's business and is in its log. A card
@@ -119,9 +156,19 @@ function Widget({
           <span className="perch-visually-hidden">Loading</span>
           {/* As many as it has columns: the room its cards will take, which is
               the only count known before it answers. */}
-          {Array.from({ length: card.columnSpan ?? 1 }, (_, at) => (
-            <WaitingCard key={at} />
-          ))}
+          {card.kind === "chart" ? (
+            <div
+              className="perch-chart__root perch-chart__root--state_waiting"
+              aria-hidden="true"
+            >
+              <span className="perch-skeleton" />
+              <span className="perch-skeleton" />
+            </div>
+          ) : (
+            Array.from({ length: card.columnSpan ?? 1 }, (_, at) => (
+              <WaitingCard key={at} />
+            ))
+          )}
         </>
       ) : asked.kind === "failed" ? (
         // In its own box, which is the point: the others are still filling in
@@ -132,6 +179,8 @@ function Widget({
             Try again
           </button>
         </div>
+      ) : asked.kind === "drawn" ? (
+        <asked.Drawing chart={asked.chart} />
       ) : (
         asked.stats.map((one, at) => (
           <StatCard key={`${one.label}-${String(at)}`} card={one} />
@@ -206,72 +255,4 @@ function StatCard({ card }: { readonly card: StatNode }): ReactNode {
       )}
     </div>
   );
-}
-
-/**
- * What the card says, formatted where the locale is.
- *
- * A dash for nothing rather than a nought, because that is what the aggregate
- * meant: an empty set has no average, and a nought would be an answer.
- */
-function reads(stat: StatNode): string {
-  const value = stat.value;
-  if (value === null) return "—";
-
-  // Neither a number nor text. A `Stat` may hold a `Date`, because a minimum
-  // over a timestamp column is one, but a card carrying one is refused where
-  // the card is answered — and JSON has no date to send anyway. So this is the
-  // branch the type leaves open and the wire never takes.
-  if (typeof value !== "number" && typeof value !== "string") return String(value);
-
-  if (stat.format === "money") {
-    return formatted(value, {
-      style: "currency",
-      // An absent currency is a declaration half made. Formatting without one
-      // throws, so it falls through to the digits rather than taking the card
-      // down over a missing word.
-      currency: stat.currency ?? "",
-    });
-  }
-
-  if (stat.format === "numeric") {
-    return formatted(value, {
-      ...(stat.decimals === undefined
-        ? {}
-        : {
-            minimumFractionDigits: stat.decimals,
-            maximumFractionDigits: stat.decimals,
-          }),
-    });
-  }
-
-  return String(value);
-}
-
-/**
- * Formatted, or the digits as they came.
- *
- * Two ways this is asked to format something it cannot. A currency code that
- * is not one throws, and so does a fraction count outside what Intl allows —
- * both arrive from a declaration nothing validated. And a value that is a
- * string is a `Decimal` or a `BigInt`, which is why it is a string at all:
- * neither survives a double, so it is handed over as digits rather than
- * converted on the way.
- */
-function formatted(value: number | string, options: Intl.NumberFormatOptions): string {
-  try {
-    const formatter = new Intl.NumberFormat(undefined, options);
-    if (typeof value === "number") return formatter.format(value);
-    const digits = asLiteral(value);
-    return digits === undefined ? value : formatter.format(digits);
-  } catch {
-    return String(value);
-  }
-}
-
-/** A string Intl will read as a number, which a decimal column answers with. */
-function asLiteral(value: string): Intl.StringNumericLiteral | undefined {
-  return /^[+-]?\d+(?:\.\d+)?$/.test(value)
-    ? (value as Intl.StringNumericLiteral)
-    : undefined;
 }

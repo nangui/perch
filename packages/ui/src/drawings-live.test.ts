@@ -27,6 +27,15 @@ const HERE = new URL("./", import.meta.url).pathname;
 /** The two files a drawing may live in. */
 const HOMES = ["icons.tsx", "marks.tsx"] as const;
 
+/**
+ * Draws, and holds no drawing.
+ *
+ * Every shape in a chart is worked out from numbers a server answered, so there
+ * is nothing in it to keep in a home or to copy. Held to that below: a shape
+ * written into it is a mark, and belongs with the others.
+ */
+const COMPUTED = "ChartSurface.tsx";
+
 function sources(): readonly { readonly name: string; readonly text: string }[] {
   const found: { name: string; text: string }[] = [];
   const walk = (dir: string, prefix: string): void => {
@@ -69,6 +78,7 @@ describe("a drawing", () => {
     const stray = sources()
       .filter(({ text }) => text.includes("<svg"))
       .map(({ name }) => name)
+      .filter((name) => name !== COMPUTED)
       .filter((name) => !(HOMES as readonly string[]).includes(name));
 
     // A component drawing its own is how the calendar and the two month arrows
@@ -76,6 +86,7 @@ describe("a drawing", () => {
     // set. If this fails: a named mark goes to `icons.tsx`, a fitted one to
     // `marks.tsx`, and the component imports it.
     expect(stray).toEqual([]);
+    expect([...drawnIn().values()].flat()).not.toContain(COMPUTED);
   });
 
   it("is never the same shape written in two files", () => {

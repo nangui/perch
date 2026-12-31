@@ -65,11 +65,15 @@
     "@radix-ui/react-toast": "^1.2.24",
     "@tiptap/pm": "^3.30.2",
     "@tiptap/react": "^3.30.2",
-    "@tiptap/starter-kit": "^3.30.2"
+    "@tiptap/starter-kit": "^3.30.2",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1"
   },
   "devDependencies": {
     "@perchjs/core": "workspace:*",
     "@tailwindcss/cli": "^4.3.5",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-shape": "^3.2.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.0",
     "react": "^19.2.0",

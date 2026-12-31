@@ -11,7 +11,7 @@
  * throws leaving the six alone — which is why a widget has a route to itself.
  */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import type { StatNode } from "@perchjs/core";
+import type { ChartNode, StatNode } from "@perchjs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WidgetCard } from "./PanelWidgets.js";
 import { PanelWidgets } from "./PanelWidgets.js";
@@ -271,5 +271,40 @@ describe("what a card says", () => {
     // whole of it rather than on one part, since this fixture has no quiet
     // line for a tone to have coloured.
     expect(document.body.innerHTML).not.toMatch(/--tone_/);
+  });
+});
+
+describe("a widget that answers a chart", () => {
+  const chart: ChartNode = {
+    label: "Sightings",
+    kind: "bar",
+    labels: ["Jan"],
+    series: [{ name: "Seen", values: [4] }],
+  };
+
+  it("holds one box for it, whatever width it asked for", () => {
+    render(
+      <PanelWidgets
+        widgets={[{ ...card("by-month", 3), kind: "chart" }]}
+        load={() => new Promise<ChartNode>(() => undefined)}
+      />,
+    );
+
+    expect(document.querySelectorAll(".perch-chart__root--state_waiting")).toHaveLength(
+      1,
+    );
+    expect(document.querySelector(".perch-stat__root")).toBeNull();
+  });
+
+  it("draws it once it has both the numbers and the drawing", async () => {
+    render(
+      <PanelWidgets
+        widgets={[{ ...card("by-month"), kind: "chart" }]}
+        load={() => Promise.resolve(chart)}
+      />,
+    );
+
+    expect(await screen.findByRole("table", { name: "Sightings" })).toBeTruthy();
+    expect(boxes()[0]?.getAttribute("aria-busy")).toBeNull();
   });
 });

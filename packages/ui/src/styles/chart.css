@@ -1,0 +1,212 @@
+/**
+ * A chart on a card.
+ *
+ * A mark draws in `currentColor`, and its series is a class that sets it: a
+ * theme changes the five colours in one place, or one series of one chart.
+ */
+@layer components {
+  .perch-chart__root {
+    /* The whole width its widget asked for. A widget answers one chart. */
+    @apply relative col-span-full flex flex-col gap-(--perch-space-7) min-w-0
+      rounded-lg bg-surface p-(--perch-space-9);
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-raised);
+  }
+
+  .perch-chart__head {
+    @apply flex flex-col gap-(--perch-space-1);
+  }
+
+  .perch-chart__title {
+    @apply text-lg text-content;
+    font-weight: 600;
+  }
+
+  .perch-chart__description {
+    @apply text-base text-content-muted;
+  }
+
+  .perch-chart__empty {
+    @apply m-0 flex items-center justify-center text-base text-content-muted;
+    min-height: 240px;
+  }
+
+  .perch-chart__plot {
+    @apply relative min-w-0 rounded-sm;
+    /* A finger across a chart reads it, and up or down still scrolls. */
+    touch-action: pan-y;
+  }
+
+  .perch-chart__plot:focus-visible {
+    outline: none;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-chart__drawing {
+    /* Out of the flow of widths: the box is measured, and a drawing that held
+       it open could never be told to shrink. */
+    @apply block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .perch-chart__grid {
+    stroke: var(--perch-border);
+  }
+
+  .perch-chart__nought {
+    stroke: var(--perch-border-strong);
+  }
+
+  .perch-chart__tick,
+  .perch-chart__label {
+    @apply text-sm;
+    fill: var(--perch-content-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perch-chart__tick {
+    text-anchor: end;
+  }
+
+  .perch-chart__label {
+    text-anchor: middle;
+  }
+
+  .perch-chart__bar {
+    fill: currentColor;
+  }
+
+  .perch-chart__line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .perch-chart__area {
+    fill: currentColor;
+    fill-opacity: 0.12;
+  }
+
+  /* Ringed in the card's own colour, so it reads where it crosses a line. */
+  .perch-chart__dot,
+  .perch-chart__slice {
+    fill: currentColor;
+    stroke: var(--perch-surface);
+    stroke-width: 2;
+  }
+
+  .perch-chart__slice[data-quiet="true"] {
+    fill-opacity: 0.45;
+  }
+
+  .perch-chart__cross {
+    stroke: var(--perch-border-strong);
+  }
+
+  .perch-chart__band {
+    fill: var(--perch-surface-muted);
+  }
+
+  .perch-chart__legend {
+    @apply m-0 p-0 flex flex-wrap justify-center gap-x-(--perch-space-7)
+      gap-y-(--perch-space-2) text-sm text-content-muted;
+    list-style: none;
+  }
+
+  .perch-chart__legend-item {
+    @apply flex items-center gap-(--perch-space-3);
+  }
+
+  .perch-chart__legend-item strong {
+    @apply text-content;
+    font-weight: 500;
+  }
+
+  /* A stroke, as the line it stands for is, or the square of a filled mark. */
+  .perch-chart__key {
+    @apply flex-none;
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .perch-chart__key[data-filled="true"] {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  /* Kept where a machine sets its own colours: five series in one of them is a
+     legend that says nothing. */
+  .perch-chart__colour--1 {
+    color: var(--perch-chart-1);
+    forced-color-adjust: none;
+  }
+
+  .perch-chart__colour--2 {
+    color: var(--perch-chart-2);
+    forced-color-adjust: none;
+  }
+
+  .perch-chart__colour--3 {
+    color: var(--perch-chart-3);
+    forced-color-adjust: none;
+  }
+
+  .perch-chart__colour--4 {
+    color: var(--perch-chart-4);
+    forced-color-adjust: none;
+  }
+
+  .perch-chart__colour--5 {
+    color: var(--perch-chart-5);
+    forced-color-adjust: none;
+  }
+
+  /* Beside what it reads, on whichever side has the room. */
+  .perch-chart__tip {
+    @apply absolute top-0 flex flex-col gap-(--perch-space-2) rounded-md
+      bg-surface-raised px-(--perch-space-5) py-(--perch-space-4) text-sm
+      text-content-muted;
+    left: var(--perch-chart-at, 0px);
+    width: max-content;
+    max-width: 50%;
+    border: 1px solid var(--perch-border);
+    box-shadow: var(--perch-shadow-popover);
+    pointer-events: none;
+    transform: translateX(12px);
+  }
+
+  .perch-chart__tip[data-side="before"] {
+    transform: translateX(calc(-100% - 12px));
+  }
+
+  .perch-chart__tip-label {
+    @apply text-content;
+    font-weight: 500;
+  }
+
+  .perch-chart__tip-row {
+    @apply flex items-center gap-(--perch-space-3);
+  }
+
+  .perch-chart__tip-row strong {
+    @apply text-content;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Before it arrives: a title's line, and the room of a drawing. */
+  .perch-chart__root--state_waiting > .perch-skeleton {
+    @apply w-[30%];
+  }
+
+  .perch-chart__root--state_waiting > .perch-skeleton:last-child {
+    width: 100%;
+    height: 240px;
+  }
+}

@@ -17,7 +17,7 @@ import type { PanelUserMenu } from "./PanelUser.js";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
-import type { FormState, SchemaPayload, StatNode } from "@perchjs/core";
+import type { ChartNode, FormState, SchemaPayload, StatNode } from "@perchjs/core";
 import { Breadcrumb } from "./Breadcrumb.js";
 import type { CreatedOption, SearchedOption, UploadedFile } from "./node-props.js";
 import { PanelForm } from "./PanelForm.js";
@@ -29,7 +29,7 @@ import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
 import { PanelList } from "./PanelList.js";
 import type { ManagedRelation } from "./PanelRelations.js";
 import { PanelRelations } from "./PanelRelations.js";
-import type { WidgetCard } from "./PanelWidgets.js";
+import type { WidgetCard, WidgetFigures } from "./PanelWidgets.js";
 import { PanelWidgets } from "./PanelWidgets.js";
 import { registerBuiltInColumns } from "./columns.js";
 import { registerBuiltInComponents } from "./renderers.js";
@@ -125,7 +125,7 @@ export function mount(element: HTMLElement): void {
       {/* Above the page's own tree, because a dashboard is cards with
               whatever the page declared under them — and a page that declared
               no card draws nothing here at all. */}
-      <PanelWidgets widgets={cards} load={(card) => stats(card.href)} />
+      <PanelWidgets widgets={cards} load={(card) => figures(card.href)} />
       {body}
       <RenderHooks at="page.end" />
     </PanelShell>
@@ -766,13 +766,13 @@ function remember(page: RecordsPage): void {
 }
 
 /**
- * One card's numbers.
+ * One widget's numbers.
  *
  * The address came from the server with the roster, so nothing is assembled
  * here: a panel under a global prefix is a panel whose addresses the browser
  * could not have worked out.
  */
-async function stats(href: string): Promise<readonly StatNode[]> {
+async function figures(href: string): Promise<WidgetFigures> {
   const response = await fetch(href, {
     headers: { accept: "application/json" },
     credentials: "same-origin",
@@ -781,7 +781,9 @@ async function stats(href: string): Promise<readonly StatNode[]> {
   // whose request never arrived look identical, and only one of them is worth
   // offering a reader another go at.
   if (!response.ok) throw new Error(`${href} answered ${String(response.status)}`);
-  return ((await response.json()) as { stats: readonly StatNode[] }).stats;
+  const answered = (await response.json()) as
+    { readonly stats: readonly StatNode[] } | { readonly chart: ChartNode };
+  return "chart" in answered ? answered.chart : answered.stats;
 }
 
 /**

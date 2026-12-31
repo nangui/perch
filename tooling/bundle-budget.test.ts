@@ -128,6 +128,20 @@ describe("the panel bundle", () => {
     ).toBe(true);
   });
 
+  it("keeps the charts out of the bundle every page loads, and small", () => {
+    // Fetched by a page with a chart on it and by no other. The ceiling is the
+    // one the choice was made under: past it, the panel has written a charting
+    // library of its own and would have done better to take one.
+    const holds = (file: string): boolean =>
+      readFileSync(join(DIST, file), "utf8").includes("perch-chart__slice");
+
+    expect(holds(manifest.entries["panel.js"]!)).toBe(false);
+    const [chunk, ...others] = manifest.chunks.filter(holds);
+    expect(chunk, "no chunk carries the charts at all").toBeDefined();
+    expect(others).toEqual([]);
+    expect(gzipped(chunk!)).toBeLessThan(40 * 1024);
+  });
+
   it("keeps the library entry free of the panel's weight", () => {
     // The two outputs exist so that neither pays for the other. If React ever
     // leaks into the library build, this is what says so.

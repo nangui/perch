@@ -57,6 +57,11 @@
     --perch-border-strong: #8092ab;
     --perch-border-subtle: #f1f5f9;
     --perch-border: #e2e8f0;
+    --perch-chart-1: #257de0;
+    --perch-chart-2: #d9541a;
+    --perch-chart-3: #00957a;
+    --perch-chart-4: #a87400;
+    --perch-chart-5: #d1447e;
     --perch-content-inverse: #ffffff;
     --perch-content-muted: #5a6b84;
     --perch-content-secondary: #314158;
@@ -105,6 +110,11 @@
     --perch-border-strong: #5b6c85;
     --perch-border-subtle: #182238;
     --perch-border: #1d293d;
+    --perch-chart-1: #338ced;
+    --perch-chart-2: #e76624;
+    --perch-chart-3: #00a888;
+    --perch-chart-4: #d28e05;
+    --perch-chart-5: #e24d8b;
     --perch-content-inverse: #0f172b;
     --perch-content-muted: #90a1b9;
     --perch-content-secondary: #cad5e2;
