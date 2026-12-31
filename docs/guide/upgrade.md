@@ -19,6 +19,14 @@ are collected at the boundary rather than dripped through patches.
 This page starts at `0.2`. Going from `0.1` to `0.2` added things and took nothing away,
 so there was nothing to do, and a section saying so would be a section about nothing.
 
+## 0.6 to 0.7
+
+### A time zone that does not exist stops the boot
+
+`TextColumn.make("seenAt").dateTime({ timezone: "Europe/Pariss" })` used to start, and the
+page failed in the browser of whoever opened the list. The boot now names the column. Write
+the zone as the IANA list does, `Europe/Paris` or `UTC`.
+
 ## 0.5 to 0.6
 
 Five things, about passwords, the rows of a repeater, two people on one record, unique

@@ -127,6 +127,7 @@ export const SIDEBAR: readonly SidebarSection[] = [
       { text: "ForceDeleteAction", link: "/actions/force-delete" },
       { text: "ReplicateAction", link: "/actions/replicate" },
       { text: "DetachAction", link: "/actions/detach" },
+      { text: "ExportAction", link: "/actions/export" },
     ],
   },
   {

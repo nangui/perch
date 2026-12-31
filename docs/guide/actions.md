@@ -127,7 +127,7 @@ export const hard = ArchiveAction.make().name("archive-forever").label("Archive 
 
 ## The built-in ones
 
-Eight of them, and none takes a callback of yours. The framework knows what each one
+Nine of them, and none takes a callback of yours. The framework knows what each one
 means, which is why they are worth using rather than writing again.
 
 Three navigate. They are links to pages that already exist, so going there is all they
@@ -143,6 +143,9 @@ than a shared one:
 [ForceDeleteAction](./actions/force-delete) ·
 [ReplicateAction](./actions/replicate) ·
 [DetachAction](./actions/detach)
+
+One reads, and hands over the whole list as a file:
+[ExportAction](./actions/export)
 
 The route knows the difference between hiding a row, bringing it back and leaving nothing
 to bring back, so a resource never declares it twice.
