@@ -117,6 +117,14 @@ export interface PanelListProps {
     idempotencyKey?: string,
   ) => Promise<ActionAnswer>;
   /**
+   * Hands the reader the whole list as a file, in the order and under the
+   * narrowing on screen. Absent means no export is drawn.
+   */
+  readonly exportList?: (
+    name: string,
+    request: Pick<PageRequest, "sort" | "search" | "filters">,
+  ) => Promise<void>;
+  /**
    * Writes one cell, and answers with what it holds now.
    *
    * Absent means the table draws no cell controls: nobody would carry them out.
@@ -194,6 +202,7 @@ export function PanelList({
   fetchPage,
   onPage,
   flash,
+  exportList,
   runAction,
   writeCell,
   actionForm,
@@ -608,6 +617,36 @@ export function PanelList({
     }
   }
 
+  /**
+   * Which export is on its way. One at a time: it is the whole list read at
+   * once, and a second press while the first is being made is impatience rather
+   * than a second question.
+   */
+  const [exporting, setExporting] = useState<string | undefined>(undefined);
+  const takingAway = useRef(false);
+
+  async function takeAway(name: string): Promise<void> {
+    if (exportList === undefined || takingAway.current) return;
+    takingAway.current = true;
+    setExporting(name);
+    setSaid(undefined);
+    try {
+      await exportList(name, {
+        ...(sort === undefined ? {} : { sort }),
+        ...narrowedAs(page),
+      });
+    } catch (error) {
+      setSaid({
+        title:
+          error instanceof Error ? error.message : "The list could not be exported.",
+        tone: "danger",
+      });
+    } finally {
+      takingAway.current = false;
+      setExporting(undefined);
+    }
+  }
+
   /** The page that is on screen, asked for again. Keeps what was just said. */
   function refresh(): void {
     ask?.(
@@ -642,7 +681,18 @@ export function PanelList({
   // does, and a second `<h1>` under the page's own would say the record is
   // called after its relation.
   const Frame = within === true ? "section" : "main";
-  const actions = headerActions(page);
+  const actions = headerActions(
+    page,
+    undefined,
+    exportList === undefined
+      ? undefined
+      : {
+          ...(exporting === undefined ? {} : { running: exporting }),
+          press: (name) => {
+            void takeAway(name);
+          },
+        },
+  );
   const applied = appliedFilters(page.columns.filters, page.filters ?? {});
 
   return (
@@ -1603,35 +1653,69 @@ function href(page: RecordsPage, action: ActionNode, row: Row): string | undefin
   return `${page.resourcePath}/${encodeURIComponent(String(key))}${suffix}`;
 }
 
+/** How a press on an export is carried out, and which one is under way. */
+interface Exporting {
+  readonly running?: string;
+  readonly press: (name: string) => void;
+}
+
 /**
  * What the table offers as a whole. `CreateAction` is a link to the create page
- * (navigation), and an action the renderer has no meaning for is skipped rather
- * than drawn — the same rule the row actions follow.
+ * and `ExportAction` a button that answers a file. An action the renderer has no
+ * meaning for is skipped rather than drawn, the same rule the row actions follow.
  */
-function headerActions(page: RecordsPage, only?: readonly string[]): ReactNode {
+function headerActions(
+  page: RecordsPage,
+  only?: readonly string[],
+  // Absent where nothing would carry one out, and in an empty list, where the
+  // file would hold a line of headings.
+  exporting?: Exporting,
+): ReactNode {
   const path = page.resourcePath;
-  if (path === undefined) return null;
   // Nothing asked for is nothing drawn, which is what an empty state that
   // named no action means. The header itself passes nothing and gets them all.
   if (only !== undefined && only.length === 0) return null;
 
   // Built before it is wrapped: a table whose only header action is one the
   // renderer skips would otherwise leave an empty element in the header.
-  const links = page.columns.headerActions
+  const drawn = page.columns.headerActions
     .filter((action) => only === undefined || only.includes(action.name))
-    .filter((action) => action.type === "CreateAction")
-    .map((action) => (
-      <a
-        key={action.type}
-        className="perch-button perch-button--primary"
-        href={`${path}/create`}
-      >
-        <IconMark name="plus" className="perch-list__create-mark" />
-        {action.label ?? "Create"}
-      </a>
-    ));
+    .flatMap((action) => {
+      if (action.type === "CreateAction" && path !== undefined) {
+        return [
+          <a
+            key={action.name}
+            className="perch-button perch-button--primary"
+            href={`${path}/create`}
+          >
+            <IconMark name="plus" className="perch-list__create-mark" />
+            {action.label ?? "Create"}
+          </a>,
+        ];
+      }
+      if (action.trigger !== "export" || exporting === undefined) return [];
+      return [
+        // `aria-disabled` and not `disabled`, which would drop the focus of
+        // whoever pressed it from the keyboard.
+        <button
+          key={action.name}
+          type="button"
+          className="perch-button"
+          {...(exporting.running === undefined
+            ? {}
+            : { "aria-disabled": true, "data-disabled": "true" })}
+          {...(exporting.running === action.name ? { "aria-busy": true } : {})}
+          onClick={() => {
+            exporting.press(action.name);
+          }}
+        >
+          <IconMark name="download" className="perch-list__create-mark" />
+          {action.label ?? defaultLabel(action)}
+        </button>,
+      ];
+    });
 
-  return links.length === 0 ? null : <div className="perch-list__actions">{links}</div>;
+  return drawn.length === 0 ? null : <div className="perch-list__actions">{drawn}</div>;
 }
 
 /**

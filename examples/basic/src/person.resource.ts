@@ -15,6 +15,7 @@ import {
   GaugeColumn,
   ColorPicker,
   CreateAction,
+  ExportAction,
   DateRangeFilter,
   DateTimePicker,
   DeleteAction,
@@ -341,7 +342,7 @@ export class PersonResource {
           description: "Create the first person, or widen the filters above.",
           icon: "users",
         })
-        .headerActions([CreateAction.make()])
+        .headerActions([ExportAction.make(), CreateAction.make()])
         .defaultSort("firstName")
     );
   }

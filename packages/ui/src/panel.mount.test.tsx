@@ -7,6 +7,7 @@
  * agreed by construction. This one drives the real mount and reads the request
  * off a stubbed `fetch` — the browser found what that could not.
  */
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
@@ -213,6 +214,103 @@ describe("absorbing the answer", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
     expect(screen.getByLabelText("Title")).toBeDefined();
+  });
+});
+
+describe("taking the list away", () => {
+  const listing = {
+    ...paged(2),
+    search: "ada",
+    filters: { team: "red" },
+    columns: {
+      ...paged(2).columns,
+      headerActions: [{ type: "ExportAction", name: "for excel", trigger: "export" }],
+    },
+  };
+
+  /** What the browser was handed: an address and a name to save it under. */
+  let saved: { href: string; name: string }[];
+  let wrapped: Mock<(file: Blob | MediaSource) => string>;
+
+  beforeEach(() => {
+    saved = [];
+    wrapped = vi.fn(() => "blob:the-file");
+    // jsdom has the class and neither of these.
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static override createObjectURL = wrapped;
+        static override revokeObjectURL = vi.fn();
+      },
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push({ href: this.href, name: this.download });
+    });
+    act(() => {
+      mount(
+        element({
+          api: "/admin/api/people",
+          operation: "list",
+          title: "People",
+          payload: JSON.stringify(listing),
+        }),
+      );
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const answer = (over: object): void => {
+    fetchMock.mockResolvedValueOnce(over);
+  };
+
+  it("asks for what the list shows and saves it under the server's name", async () => {
+    const file = new Blob(["Name"]);
+    answer({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        "content-disposition": 'attachment; filename="people-2026-12-31.csv"',
+      }),
+      blob: () => Promise.resolve(file),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+
+    await waitFor(() => {
+      expect(saved).toEqual([{ href: "blob:the-file", name: "people-2026-12-31.csv" }]);
+    });
+    expect(callArgs(0)[0]).toBe(
+      "/admin/api/people/actions/for%20excel/export?sort=title%3Aasc&search=ada&filter.team=red",
+    );
+    expect(wrapped).toHaveBeenCalledWith(file);
+  });
+
+  it("repeats what the server says about a list too long, and saves nothing", async () => {
+    answer({
+      ok: false,
+      status: 422,
+      json: () => Promise.resolve({ message: "This list has more than 3 rows." }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+
+    expect(await screen.findByText("This list has more than 3 rows.")).toBeDefined();
+    expect(saved).toEqual([]);
+  });
+
+  it("does not repeat a refusal written for a protocol", async () => {
+    answer({
+      ok: false,
+      status: 404,
+      json: () => Promise.resolve({ message: "Nope" }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+
+    expect(await screen.findByText("The list could not be exported.")).toBeDefined();
+    expect(saved).toEqual([]);
   });
 });
 

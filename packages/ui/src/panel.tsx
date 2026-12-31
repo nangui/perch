@@ -99,6 +99,7 @@ export function mount(element: HTMLElement): void {
           {...(flash === undefined ? {} : { flash })}
           fetchPage={(request) => records(api, request)}
           runAction={(name, ids, data, key) => runAction(api, name, ids, data, key)}
+          exportList={(name, request) => exportList(api, name, request)}
           writeCell={(id, path, value) => writeCell(api, id, path, value)}
           actionForm={(name, ids) => actionForm(api, name, ids)}
           actionContent={(name, ids) => actionContent(api, name, ids)}
@@ -585,6 +586,21 @@ async function searchPanel(address: string, term: string): Promise<SearchAnswer>
   return (await response.json()) as SearchAnswer;
 }
 
+/** What a request for rows looks like in an address. */
+function asked(request: PageRequest): URLSearchParams {
+  const query = new URLSearchParams();
+  if (request.sort !== undefined) {
+    query.set("sort", `${request.sort.path}:${request.sort.direction}`);
+  }
+  if (request.page !== undefined) query.set("page", String(request.page));
+  if (request.perPage !== undefined) query.set("perPage", String(request.perPage));
+  if (request.search !== undefined) query.set("search", request.search);
+  for (const [name, value] of Object.entries(request.filters ?? {})) {
+    query.set(`filter.${name}`, value);
+  }
+  return query;
+}
+
 /**
  * Asks for a page, in an order and at a number.
  *
@@ -600,17 +616,7 @@ async function records(
   // through a table neither model owns — the rows it could hold.
   what: "records" | "candidates" = "records",
 ): Promise<RecordsPage> {
-  const query = new URLSearchParams();
-  if (request.sort !== undefined) {
-    query.set("sort", `${request.sort.path}:${request.sort.direction}`);
-  }
-  if (request.page !== undefined) query.set("page", String(request.page));
-  if (request.perPage !== undefined) query.set("perPage", String(request.perPage));
-  if (request.search !== undefined) query.set("search", request.search);
-  for (const [name, value] of Object.entries(request.filters ?? {})) {
-    query.set(`filter.${name}`, value);
-  }
-
+  const query = asked(request);
   const response = await fetch(`${api}/${what}?${query.toString()}`, {
     headers: { accept: "application/json" },
   });
@@ -619,6 +625,57 @@ async function records(
   }
 
   return (await response.json()) as RecordsPage;
+}
+
+/**
+ * The list as a file, handed to the browser to save.
+ *
+ * Fetched rather than followed, so a refusal is a sentence on the page and not
+ * a page of its own. The name is the server's, which knows the resource and the
+ * day.
+ */
+async function exportList(
+  api: string,
+  name: string,
+  request: PageRequest,
+): Promise<void> {
+  const response = await fetch(
+    `${api}/actions/${encodeURIComponent(name)}/export?${asked(request).toString()}`,
+  );
+  if (!response.ok) {
+    throw new Error(
+      (await saidByTheRoute(response)) ?? "The list could not be exported.",
+    );
+  }
+
+  const named = /filename="([^"]+)"/.exec(
+    response.headers.get("content-disposition") ?? "",
+  );
+  const address = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = named?.[1] ?? "export.csv";
+  link.click();
+  // Not at once: a browser may read the address after the click has returned.
+  setTimeout(() => {
+    URL.revokeObjectURL(address);
+  }, 60_000);
+}
+
+/**
+ * The sentence a route wrote for a reader, where it wrote one.
+ *
+ * Only the one status these routes phrase on purpose: a selection or a list
+ * past its ceiling says something a reader can act on. Every other status
+ * carries a reason phrase written for a protocol, and a refusal reads "Not
+ * Found", which tells somebody looking at a row that it is not there.
+ */
+async function saidByTheRoute(response: Response): Promise<string | undefined> {
+  if (response.status !== 422) return undefined;
+  const said = (await response.json().catch(() => null)) as {
+    message?: unknown;
+  } | null;
+  return typeof said?.message === "string" ? said.message : undefined;
 }
 
 /**
@@ -672,17 +729,9 @@ async function runAction(
     }),
   });
   if (!response.ok) {
-    // Only the one status this route phrases on purpose: a selection past the
-    // ceiling says something a reader can act on. Every other status carries a
-    // reason phrase written for a protocol — a refusal reads "Not Found",
-    // which tells somebody looking at a row that it is not there.
-    if (response.status === 422) {
-      const said = (await response.json().catch(() => null)) as {
-        message?: unknown;
-      } | null;
-      if (typeof said?.message === "string") throw new Error(said.message);
-    }
-    throw new Error("That did not work. Nothing was changed.");
+    throw new Error(
+      (await saidByTheRoute(response)) ?? "That did not work. Nothing was changed.",
+    );
   }
   return (await response.json()) as ActionAnswer;
 }
