@@ -139,6 +139,47 @@ jobs:
         if: matrix.nest == 11
         run: pnpm format:check
 
+  # ------------------------------------------------------------------- demo
+  #
+  # The demo's image, built and started the way a host would. The suite cannot
+  # stand in for it: this image once could not be built at all, on a green run,
+  # because the order of its steps only worked on a machine where the packages
+  # were built already.
+  #
+  # The release does not wait for it. The demo is published nowhere, so a fault
+  # here is one to fix and no reason to hold seven packages back.
+  demo:
+    name: demo image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: perch
+          POSTGRES_PASSWORD: perch
+          POSTGRES_DB: demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -f examples/demo/Dockerfile -t perch-demo .
+
+      - name: Start it, read it, stop it
+        run: bash scripts/demo-image.sh perch-demo
+        env:
+          DATABASE_URL: postgresql://perch:perch@host.docker.internal:5432/demo
+
   # ---------------------------------------------------------------- release
   #
   # Opens a version pull request while changesets are pending, and publishes
