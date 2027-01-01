@@ -23,6 +23,9 @@ export class PostsResource implements PanelResource {
 Options take an object keyed by the stored value, or a list of `{ value, label }` when
 the order matters more than the shape.
 
+A choice can be cleared with the cross beside it, which writes `null`. A `.required()`
+field has no cross, so declare it wherever the column does not take `null`.
+
 ## Options that depend on something
 
 ```ts

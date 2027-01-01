@@ -129,6 +129,43 @@
     line-height: 1;
   }
 
+  /* A list that can be emptied, and the cross that empties it: over the
+     control, between what it says and its chevron. */
+  .perch-clearable {
+    @apply relative grid min-w-0;
+  }
+
+  /* The room is the chevron's to keep, so a mark such as `Unsaved` stops short
+     of the cross rather than running under it. */
+  .perch-clearable[data-clearable="true"] .perch-select__chevron {
+    padding-left: 24px;
+  }
+
+  .perch-clearable__button {
+    @apply absolute inline-flex items-center justify-center w-[24px] h-[24px] p-0
+      rounded-sm text-content-muted cursor-pointer;
+    inset-block: 0;
+    margin-block: auto;
+    /* Past the frame, the chevron and the gap between them. */
+    right: 24px;
+    border: 0;
+    background: none;
+  }
+
+  .perch-clearable__button:hover {
+    @apply text-content;
+  }
+
+  .perch-clearable__button:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
+  .perch-clearable__mark {
+    @apply w-[12px] h-[12px];
+  }
+
   .perch-option {
     @apply flex items-center gap-(--perch-space-4) h-(--perch-control-height-inner)
       mx-(--perch-space-2) my-0 px-(--perch-space-4) py-0 rounded-sm text-content

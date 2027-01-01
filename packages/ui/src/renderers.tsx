@@ -17,6 +17,7 @@ import type { FieldStatus } from "./field-state.js";
 import { isLocked } from "./field-state.js";
 import type { StateRequest, StateResponse } from "./transport.js";
 import { CreateOption } from "./fields/CreateOption.js";
+import { Clearable } from "./fields/Clearable.js";
 import { Select } from "./fields/Select.js";
 import { Checkbox } from "./fields/Checkbox.js";
 import { CheckboxList } from "./fields/CheckboxList.js";
@@ -498,6 +499,15 @@ function SelectRenderer({
   const searchable = node.props?.["searchable"] === true && searchOptions !== undefined;
   const multiple = node.props?.["multiple"] === true;
 
+  // An emptied field and one never answered are the same thing to a reader.
+  const chosen = value === "" ? null : scalar(value);
+  const clearable =
+    chosen !== null &&
+    options.length > 0 &&
+    path !== undefined &&
+    node.required !== true &&
+    !isLocked(status);
+
   const dialog = creatable ? (
     <CreateOption
       label={label}
@@ -553,34 +563,47 @@ function SelectRenderer({
               ? {}
               : { placeholder: node.placeholder })}
           />
-        ) : searchable ? (
-          <SearchableSelect
-            value={scalar(value)}
-            onValueChange={(next) => {
-              if (path !== undefined) onChange(path, next);
-            }}
-            options={options}
-            status={status}
-            binding={binding}
-            label={label}
-            search={search}
-            {...(node.placeholder === undefined
-              ? {}
-              : { placeholder: node.placeholder })}
-          />
         ) : (
-          <Select
-            value={scalar(value)}
-            onValueChange={(next) => {
-              if (node.path !== undefined) onChange(node.path, next);
-            }}
-            options={options}
-            status={status}
-            binding={binding}
-            {...(node.placeholder === undefined
-              ? {}
-              : { placeholder: node.placeholder })}
-          />
+          <Clearable
+            label={label}
+            {...(clearable
+              ? {
+                  onClear: () => {
+                    onChange(path, null);
+                  },
+                }
+              : {})}
+          >
+            {searchable ? (
+              <SearchableSelect
+                value={chosen}
+                onValueChange={(next) => {
+                  if (path !== undefined) onChange(path, next);
+                }}
+                options={options}
+                status={status}
+                binding={binding}
+                label={label}
+                search={search}
+                {...(node.placeholder === undefined
+                  ? {}
+                  : { placeholder: node.placeholder })}
+              />
+            ) : (
+              <Select
+                value={chosen}
+                onValueChange={(next) => {
+                  if (node.path !== undefined) onChange(node.path, next);
+                }}
+                options={options}
+                status={status}
+                binding={binding}
+                {...(node.placeholder === undefined
+                  ? {}
+                  : { placeholder: node.placeholder })}
+              />
+            )}
+          </Clearable>
         )
       }
     </FieldShell>

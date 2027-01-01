@@ -108,10 +108,10 @@ export function Select({
 
   return (
     <RadixSelect.Root
-      // Spread rather than `value={value ?? undefined}`: Radix declares
-      // `value?: string`, and under `exactOptionalPropertyTypes` an explicit
-      // `undefined` is not the same as an absent prop.
-      {...(value === null ? {} : { value })}
+      // The empty string is its word for nothing chosen. Left out instead, the
+      // control goes on holding what it last held, and choosing that again
+      // after clearing it would be no change and report none.
+      value={value ?? ""}
       onValueChange={(next) => {
         if (reportable(next)) onValueChange(next);
       }}

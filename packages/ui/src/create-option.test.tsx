@@ -257,7 +257,10 @@ describe("what the field holds afterwards", () => {
     // thing this button can line up with is the bottom of the reserved error
     // line, which put it 22px below the control it belongs to.
     expect(adder.parentElement?.className).toBe("perch-field__row");
-    expect(adder.previousElementSibling?.className).toContain("perch-control");
+    // In the box the cross that empties it is laid over, which holds it alone.
+    const beside = adder.previousElementSibling;
+    expect(beside?.className).toBe("perch-clearable");
+    expect(beside?.firstElementChild?.className).toContain("perch-control");
 
     fireEvent.click(adder);
     const form = await waitFor(() => {
