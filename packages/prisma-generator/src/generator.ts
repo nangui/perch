@@ -9,6 +9,7 @@
  */
 import helper from "@prisma/generator-helper";
 import type { GeneratorOptions } from "@prisma/generator-helper";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { emitIr } from "./emit.js";
@@ -18,11 +19,24 @@ import { fingerprintOf } from "./schema-fingerprint.js";
 
 const { generatorHandler } = helper;
 
+/**
+ * The release this came in, which Prisma prints after generating.
+ *
+ * Read from the manifest beside `dist`, because a release changes the manifests
+ * and nothing else: a number written here said 0.0.0 through every one of them.
+ */
+function release(): string {
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { readonly version: string };
+  return manifest.version;
+}
+
 generatorHandler({
   onManifest: () => ({
     prettyName: "Perch IR",
     defaultOutput: "./perch",
-    version: "0.0.0",
+    version: release(),
   }),
   onGenerate: async (options: GeneratorOptions): Promise<void> => {
     const ir = readDmmf(options.dmmf, readOptionsOf(options.generator.config));
