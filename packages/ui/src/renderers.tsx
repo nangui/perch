@@ -433,6 +433,32 @@ function choices(
   });
 }
 
+/** Whether a reader may leave this field with no answer. */
+function optional(node: SchemaNode, status: FieldStatus): boolean {
+  return node.required !== true && !isLocked(status);
+}
+
+/**
+ * The way back to no answer, for a field that draws its choices.
+ *
+ * On the label's row, since there is no box to lay a cross over, and a radio
+ * that emptied itself when pressed again would be one no reader has met.
+ */
+function clearingOf(
+  { node, value, onChange }: NodeProps,
+  status: FieldStatus,
+): { onClear?: () => void } {
+  const { path } = node;
+  const held = scalar(value);
+  if (held === null || held === "" || path === undefined) return {};
+  if (!optional(node, status) || choices(node.options).length === 0) return {};
+  return {
+    onClear: () => {
+      onChange(path, null);
+    },
+  };
+}
+
 function SelectRenderer({
   node,
   value,
@@ -501,12 +527,12 @@ function SelectRenderer({
 
   // An emptied field and one never answered are the same thing to a reader.
   const chosen = value === "" ? null : scalar(value);
+  const several = multiple ? list(value) : [];
   const clearable =
-    chosen !== null &&
+    (multiple ? several.length > 0 : chosen !== null) &&
     options.length > 0 &&
     path !== undefined &&
-    node.required !== true &&
-    !isLocked(status);
+    optional(node, status);
 
   const dialog = creatable ? (
     <CreateOption
@@ -548,64 +574,63 @@ function SelectRenderer({
       {...hintOf(node)}
       {...(creatable ? { beside: adder } : {})}
     >
-      {(binding) =>
-        multiple ? (
-          <MultiSelect
-            value={list(value)}
-            onValueChange={(next) => {
-              if (path !== undefined) onChange(path, next);
-            }}
-            options={options}
-            status={status}
-            binding={binding}
-            label={label}
-            {...(node.placeholder === undefined
-              ? {}
-              : { placeholder: node.placeholder })}
-          />
-        ) : (
-          <Clearable
-            label={label}
-            {...(clearable
-              ? {
-                  onClear: () => {
-                    onChange(path, null);
-                  },
-                }
-              : {})}
-          >
-            {searchable ? (
-              <SearchableSelect
-                value={chosen}
-                onValueChange={(next) => {
-                  if (path !== undefined) onChange(path, next);
-                }}
-                options={options}
-                status={status}
-                binding={binding}
-                label={label}
-                search={search}
-                {...(node.placeholder === undefined
-                  ? {}
-                  : { placeholder: node.placeholder })}
-              />
-            ) : (
-              <Select
-                value={chosen}
-                onValueChange={(next) => {
-                  if (node.path !== undefined) onChange(node.path, next);
-                }}
-                options={options}
-                status={status}
-                binding={binding}
-                {...(node.placeholder === undefined
-                  ? {}
-                  : { placeholder: node.placeholder })}
-              />
-            )}
-          </Clearable>
-        )
-      }
+      {(binding) => (
+        <Clearable
+          label={label}
+          {...(clearable
+            ? {
+                onClear: () => {
+                  // An emptied list is a list: null would be another shape.
+                  onChange(path, multiple ? [] : null);
+                },
+              }
+            : {})}
+        >
+          {multiple ? (
+            <MultiSelect
+              value={several}
+              onValueChange={(next) => {
+                if (path !== undefined) onChange(path, next);
+              }}
+              options={options}
+              status={status}
+              binding={binding}
+              label={label}
+              {...(node.placeholder === undefined
+                ? {}
+                : { placeholder: node.placeholder })}
+            />
+          ) : searchable ? (
+            <SearchableSelect
+              value={chosen}
+              onValueChange={(next) => {
+                if (path !== undefined) onChange(path, next);
+              }}
+              options={options}
+              status={status}
+              binding={binding}
+              label={label}
+              search={search}
+              {...(node.placeholder === undefined
+                ? {}
+                : { placeholder: node.placeholder })}
+            />
+          ) : (
+            <Select
+              value={chosen}
+              onValueChange={(next) => {
+                if (node.path !== undefined) onChange(node.path, next);
+              }}
+              options={options}
+              status={status}
+              binding={binding}
+              {...(node.placeholder === undefined
+                ? {}
+                : { placeholder: node.placeholder })}
+            />
+          )}
+        </Clearable>
+      )}
     </FieldShell>
   );
 
@@ -919,14 +944,8 @@ function isDocument(value: unknown): value is RichDocument {
 }
 
 /** The same choice a radio group offers, in clothes a thumb can hit. */
-function ToggleButtonsRenderer({
-  node,
-  value,
-  error,
-  pending,
-  inFlight,
-  onChange,
-}: NodeProps): ReactNode {
+function ToggleButtonsRenderer(props: NodeProps): ReactNode {
+  const { node, value, error, pending, inFlight, onChange } = props;
   const status = statusOf(node, error, pending, inFlight);
   const label = headingOf(node);
   const options = choices(node.options);
@@ -939,6 +958,7 @@ function ToggleButtonsRenderer({
       inline={node.inlineLabel === true}
       {...(node.helperText === undefined ? {} : { help: node.helperText })}
       {...hintOf(node)}
+      {...clearingOf(props, status)}
     >
       {(binding) => (
         <ToggleButtons
@@ -958,14 +978,8 @@ function ToggleButtonsRenderer({
   );
 }
 
-function RadioRenderer({
-  node,
-  value,
-  error,
-  pending,
-  inFlight,
-  onChange,
-}: NodeProps): ReactNode {
+function RadioRenderer(props: NodeProps): ReactNode {
+  const { node, value, error, pending, inFlight, onChange } = props;
   const status = statusOf(node, error, pending, inFlight);
   const label = headingOf(node);
   const options = choices(node.options);
@@ -978,6 +992,7 @@ function RadioRenderer({
       inline={node.inlineLabel === true}
       {...(node.helperText === undefined ? {} : { help: node.helperText })}
       {...hintOf(node)}
+      {...clearingOf(props, status)}
     >
       {(binding) => (
         <Radio

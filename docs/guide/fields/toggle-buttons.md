@@ -30,7 +30,8 @@ hard they are to hit. A row of buttons is one gesture on a phone, where a stack 
 is a careful one.
 
 That is the whole difference, so it is the whole field. Anything a radio group can hold,
-this holds, and the boundary reads it the same way.
+this holds, and the boundary reads it the same way. It is cleared the same way too, with
+the button beside its label, unless it is `.required()`.
 
 ## In a row, or joined
 

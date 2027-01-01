@@ -638,8 +638,10 @@
     border-end-start-radius: var(--perch-radius);
   }
 
+  /* Of its type: `Unsaved` stands after the last choice, and would be the last
+     child. */
   .perch-toggles[data-grouped="true"]
-    .perch-toggles__option:last-child
+    .perch-toggles__option:last-of-type
     .perch-toggles__label {
     border-start-end-radius: var(--perch-radius);
     border-end-end-radius: var(--perch-radius);

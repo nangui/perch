@@ -24,7 +24,7 @@
  * and gets a heading it can name itself with instead.
  */
 import type { ReactNode } from "react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { IconMark } from "./icons.js";
 import type { FieldStatus } from "./field-state.js";
 
@@ -85,6 +85,11 @@ export interface FieldShellProps {
    * bottom of the whole field.
    */
   readonly beside?: ReactNode;
+  /**
+   * Puts the field back to no answer. Drawn on the label's row, which is there
+   * whether or not it is, so nothing moves when it goes.
+   */
+  readonly onClear?: () => void;
   readonly children: (controlProps: ControlBinding) => ReactNode;
 }
 
@@ -128,8 +133,10 @@ export function FieldShell({
   inline = false,
   labelable = true,
   beside,
+  onClear,
   children,
 }: FieldShellProps): ReactNode {
+  const field = useRef<HTMLDivElement>(null);
   const controlId = useId();
   const helpId = `${controlId}-help`;
   const labelId = `${controlId}-label`;
@@ -171,7 +178,11 @@ export function FieldShell({
   });
 
   return (
-    <div className="perch-field" {...(inline ? { "data-inline": "true" } : {})}>
+    <div
+      ref={field}
+      className="perch-field"
+      {...(inline ? { "data-inline": "true" } : {})}
+    >
       <div className="perch-field__label">
         {/* A `span` rather than a `label` where there is nothing to bind to:
             the class is the same, so it looks the same, and what changes is
@@ -184,6 +195,21 @@ export function FieldShell({
           <span className="perch-field__label-text" id={labelId}>
             {labelText}
           </span>
+        )}
+        {onClear === undefined ? null : (
+          <button
+            type="button"
+            className="perch-field__clear"
+            aria-label={`Clear ${label.toLowerCase()}`}
+            onClick={() => {
+              onClear();
+              // It goes with the answer, and would take the keyboard with it
+              // to the top of the page.
+              field.current?.querySelector<HTMLElement>("input:enabled")?.focus();
+            }}
+          >
+            Clear
+          </button>
         )}
         {tag === undefined ? null : <span className="perch-field__tag">{tag}</span>}
         {/* At the other end of the row, because the line under the control

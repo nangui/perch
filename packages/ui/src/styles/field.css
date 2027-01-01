@@ -514,6 +514,27 @@
     @apply flex items-baseline gap-(--perch-space-3);
   }
 
+  /* As tall as a finger needs, and taking no more of the row than its words:
+     it comes and goes with the answer, and nothing under it may move. */
+  .perch-field__clear {
+    @apply inline-flex items-center h-[24px] px-(--perch-space-2) py-0 rounded-sm
+      font-sans text-sm text-content-muted cursor-pointer underline;
+    margin-block: -4px;
+    border: 0;
+    background: none;
+    text-underline-offset: 2px;
+  }
+
+  .perch-field__clear:hover {
+    @apply text-content;
+  }
+
+  .perch-field__clear:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--perch-focus-ring);
+  }
+
   /* At the far end of the label row. `margin-left: auto` rather than
      `justify-content`, so the label and any tag stay where they were. */
   .perch-field__hint {

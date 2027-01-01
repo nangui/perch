@@ -32,6 +32,12 @@ is a claim about how many there are.
 It is also the field that makes three states visible. Where a checkbox cannot tell "said
 no" from "never asked", three radios can, because the reader can see which one is filled.
 
+## Going back to no answer
+
+A radio cannot be unpressed, so once one is filled a **Clear** button stands beside the
+label. It writes `null`. A `.required()` field has none, so declare it wherever the column
+does not take `null`.
+
 ## In a row
 
 ```ts

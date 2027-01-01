@@ -129,10 +129,14 @@ describe("a Select the server declared multiple", () => {
     );
   });
 
+  // The control and not what empties it: once it holds something, a cross stands by it.
+  const control = (): HTMLElement =>
+    screen.getByRole("button", { name: /^(?!Clear )/ });
+
   it("reads a list as the selection it is", () => {
     drawMultiple(["a", "b"]);
 
-    expect(screen.getByRole("button").textContent).toContain("2 selected");
+    expect(control().textContent).toContain("2 selected");
   });
 
   it("reads a lone scalar as a selection of one", () => {
@@ -140,12 +144,12 @@ describe("a Select the server declared multiple", () => {
     // held. Dropping it would lose a value on the next save, silently.
     drawMultiple("b");
 
-    expect(screen.getByRole("button").textContent).toContain("Beta");
+    expect(control().textContent).toContain("Beta");
   });
 
   it("reads nothing at all as nothing chosen", () => {
     drawMultiple(undefined);
 
-    expect(screen.getByRole("button").textContent).toContain("Select…");
+    expect(control().textContent).toContain("Select…");
   });
 });
