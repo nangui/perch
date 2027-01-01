@@ -3,6 +3,19 @@
 All notable changes to Perch. The seven `@perchjs/*` packages share this file and
 this version number — they are released together ([ADR 0008](docs/adr/0008-versioning-policy.md)).
 
+Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
+[upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
+
+## 0.8.0 — 2027-01-01
+
+### Added
+
+- **ui** — A named group of the menu folds under its heading, and stays folded on the next page for whoever folded it. The group holding the page on screen is always open.
+
+### Fixed
+
+- **ui** — On a phone, a list's buttons go under its title where the two do not fit on one line. They ran past the edge of the page.
+
 ## 0.7.0 — 2027-01-01
 
 ### Breaking
