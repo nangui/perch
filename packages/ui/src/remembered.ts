@@ -97,3 +97,31 @@ export function remember(table: string | undefined, part: Arrangement): void {
     // remembered, and the reader arranges it again.
   }
 }
+
+/** Which groups of the menu a reader has put away, by what each is called. */
+const MENU = "perch.menu";
+
+export function groupsAway(): ReadonlySet<string> {
+  try {
+    const kept: unknown = JSON.parse(store()?.getItem(MENU) ?? "[]");
+    return new Set(
+      Array.isArray(kept)
+        ? kept.filter((one): one is string => typeof one === "string")
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** Writes one group's state, leaving the others as they were. */
+export function putAway(group: string, away: boolean): void {
+  const kept = new Set(groupsAway());
+  if (away) kept.add(group);
+  else kept.delete(group);
+  try {
+    store()?.setItem(MENU, JSON.stringify([...kept]));
+  } catch {
+    // As above: the group is folded on this page, and open on the next.
+  }
+}

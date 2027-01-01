@@ -16,6 +16,7 @@ import type { Brand } from "./PanelBrand.js";
 import { PanelBrand } from "./PanelBrand.js";
 import type { PanelUserMenu } from "./PanelUser.js";
 import { PanelUser } from "./PanelUser.js";
+import { groupsAway, putAway } from "./remembered.js";
 
 export interface NavigationItem {
   readonly label: string;
@@ -89,35 +90,30 @@ export function PanelNav({ groups, brand, user, folded }: PanelNavProps): ReactN
       </button>
       <div id={list} className="perch-nav__groups">
         {groups.map((group, index) => (
-          <div className="perch-nav__group" key={group.label ?? `#${String(index)}`}>
-            {group.label === undefined ? null : (
-              <h2 className="perch-nav__heading">{group.label}</h2>
-            )}
-            <ul className="perch-nav__list">
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  <a
-                    className="perch-nav__link"
-                    href={item.href}
-                    // The page you are on, said to a screen reader rather than
-                    // only drawn.
-                    {...(item.current === true
-                      ? { "aria-current": "page" as const }
-                      : {})}
-                  >
-                    <IconMark name={item.icon} className="perch-nav__icon" />
-                    {item.label}
-                    {/* Not `aria-hidden`: a number beside a name is the one thing
+          <NavGroup group={group} key={group.label ?? `#${String(index)}`}>
+            {group.items.map((item) => (
+              <li key={item.href}>
+                <a
+                  className="perch-nav__link"
+                  href={item.href}
+                  // The page you are on, said to a screen reader rather than
+                  // only drawn.
+                  {...(item.current === true
+                    ? { "aria-current": "page" as const }
+                    : {})}
+                >
+                  <IconMark name={item.icon} className="perch-nav__icon" />
+                  {item.label}
+                  {/* Not `aria-hidden`: a number beside a name is the one thing
                       in this menu that is not decoration, and a reader who
                       cannot see it is the reader who most needs telling. */}
-                    {item.badge === undefined ? null : (
-                      <span className="perch-nav__badge">{item.badge}</span>
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+                  {item.badge === undefined ? null : (
+                    <span className="perch-nav__badge">{item.badge}</span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </NavGroup>
         ))}
         <RenderHooks at="sidebar.end" />
       </div>
@@ -127,5 +123,56 @@ export function PanelNav({ groups, brand, user, folded }: PanelNavProps): ReactN
         </div>
       )}
     </nav>
+  );
+}
+
+/**
+ * A group and its links, under a heading that puts them away.
+ *
+ * A group with no name has nothing to press and is always there: it is what
+ * somebody opens every day, which is why it was put in none.
+ */
+function NavGroup({
+  group,
+  children,
+}: {
+  readonly group: NavigationGroup;
+  readonly children: ReactNode;
+}): ReactNode {
+  const { label, items } = group;
+  const id = useId();
+  // Open on the page it holds, whatever was kept: a menu that hides where the
+  // reader is has lost the one thing it says. What was kept is left alone, so
+  // the group is away again on the next page.
+  const [away, setAway] = useState(
+    () =>
+      label !== undefined &&
+      !items.some((item) => item.current === true) &&
+      groupsAway().has(label),
+  );
+
+  return (
+    <div className="perch-nav__group">
+      {label === undefined ? null : (
+        <h2 className="perch-nav__heading">
+          <button
+            type="button"
+            className="perch-nav__fold"
+            aria-expanded={!away}
+            aria-controls={id}
+            onClick={() => {
+              putAway(label, !away);
+              setAway(!away);
+            }}
+          >
+            {label}
+            <ChevronDown />
+          </button>
+        </h2>
+      )}
+      <ul id={id} className="perch-nav__list" hidden={away}>
+        {children}
+      </ul>
+    </div>
   );
 }

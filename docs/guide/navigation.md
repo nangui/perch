@@ -65,6 +65,10 @@ Resources in no group come **first**, before every declared group. That is delib
 handful of things somebody opens every day rarely belong in a category, and putting them
 under one called "General" is a heading that carries no information.
 
+The heading of a group folds it, and each reader's browser keeps which ones they folded.
+The group holding the page on screen opens whatever was kept. Nothing declares it, and the
+resources in no group have no heading to fold.
+
 ## A count beside the name
 
 ```ts

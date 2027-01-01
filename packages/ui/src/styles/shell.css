@@ -348,15 +348,41 @@
   }
 
   .perch-nav__heading {
-    @apply px-(--perch-space-4) py-0 text-sm text-content-muted;
-    /* On the line its links' words start on. */
-    margin: 0 0 var(--perch-space-2);
+    margin: 0 0 var(--perch-space-1);
+  }
+
+  /* The heading is the button that puts its links away, on the line their
+     words start on. Its arrow is quiet until it is the news. */
+  .perch-nav__fold {
+    @apply flex items-center justify-between gap-(--perch-space-4) w-full h-[28px]
+      px-(--perch-space-4) py-0 rounded-md text-sm text-content-muted text-start
+      cursor-pointer;
+    border: 0;
+    background: none;
+    font-family: inherit;
     font-weight: 500;
+  }
+
+  .perch-nav__fold:hover {
+    @apply text-content;
+  }
+
+  .perch-nav__fold > svg {
+    @apply flex-none;
+    transition: transform 120ms ease;
+  }
+
+  .perch-nav__fold[aria-expanded="false"] > svg {
+    transform: rotate(-90deg);
   }
 
   .perch-nav__list {
     @apply flex flex-col gap-(--perch-space-2) m-0 p-0;
     list-style: none;
+  }
+
+  .perch-nav__list[hidden] {
+    @apply hidden;
   }
 
   .perch-nav__link {

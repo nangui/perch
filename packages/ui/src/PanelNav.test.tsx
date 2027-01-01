@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NavigationGroup } from "./PanelNav.js";
 import { PanelNav } from "./PanelNav.js";
 
@@ -131,6 +131,75 @@ describe("the menu where there is no room for it", () => {
     );
 
     expect(toggle().textContent).toContain("Menu");
+  });
+});
+
+describe("a group put away", () => {
+  const away: readonly NavigationGroup[] = [
+    ...GROUPS,
+    { label: "System", items: [{ label: "Settings", href: "/admin/settings" }] },
+  ];
+  const heading = (name: string): HTMLElement => screen.getByRole("button", { name });
+  const link = (name: string): HTMLElement | null =>
+    screen.queryByRole("link", { name });
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("hides its links, and says so on the heading that brings them back", () => {
+    render(<PanelNav groups={away} />);
+    expect(heading("System").getAttribute("aria-expanded")).toBe("true");
+    expect(heading("System").closest("h2")).not.toBeNull();
+
+    fireEvent.click(heading("System"));
+    expect(heading("System").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Settings")).toBeNull();
+    expect(link("Posts")).not.toBeNull();
+
+    fireEvent.click(heading("System"));
+    expect(link("Settings")).not.toBeNull();
+  });
+
+  it("is still away on the next page", () => {
+    render(<PanelNav groups={away} />);
+    fireEvent.click(heading("System"));
+    cleanup();
+
+    render(<PanelNav groups={away} />);
+    expect(link("Settings")).toBeNull();
+  });
+
+  it("opens for the page the reader is on, and stays away on the others", () => {
+    // A menu that hides where somebody is has lost the one thing it says.
+    const on = (href: string): readonly NavigationGroup[] =>
+      away.map((group) => ({
+        ...group,
+        items: group.items.map(({ label, href: to }) => ({
+          label,
+          href: to,
+          ...(to === href ? { current: true as const } : {}),
+        })),
+      }));
+    render(<PanelNav groups={away} />);
+    fireEvent.click(heading("System"));
+    cleanup();
+
+    render(<PanelNav groups={on("/admin/settings")} />);
+    expect(link("Settings")).not.toBeNull();
+    // Putting another away does not forget this one was.
+    fireEvent.click(heading("Content"));
+    cleanup();
+
+    render(<PanelNav groups={on("/admin/dashboard")} />);
+    expect(link("Settings")).toBeNull();
+    expect(link("Posts")).toBeNull();
+  });
+
+  it("is open where the browser keeps nothing, or something else", () => {
+    localStorage.setItem("perch.menu", "{not json");
+    render(<PanelNav groups={away} />);
+    expect(link("Settings")).not.toBeNull();
   });
 });
 
