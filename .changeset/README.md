@@ -17,4 +17,19 @@ Two things here differ from a default Changesets setup, both required by
 
 **Before 1.0, minor is breaking.** npm reads `^0.2.3` as `>=0.2.3 <0.3.0`, so the
 v0.1 → v0.2 → v0.3 tiers of PRD 00 §6 land on minors. Pick `patch` for a fix and
-`minor` for a breaking change; `major` is for 1.0 and after.
+`minor` for anything new or breaking; `major` is for 1.0 and after.
+
+**Say what breaks in a paragraph of its own, beginning `Breaking: `.** It is filed under
+that heading in the changelog, and the rest of the note under "Added" or "Fixed". What a
+reader has to do goes in [the upgrade guide](../docs/guide/upgrade.md), under the version
+it lands in. A test refuses the one without the other.
+
+```md
+---
+"@perchjs/core": minor
+---
+
+`ExportAction` hands over the list as a CSV file.
+
+Breaking: a column whose time zone does not exist stops the boot.
+```

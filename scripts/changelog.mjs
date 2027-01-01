@@ -26,6 +26,9 @@ const HEADER = `# Changelog
 
 All notable changes to Perch. The seven \`@perchjs/*\` packages share this file and
 this version number — they are released together ([ADR 0008](docs/adr/0008-versioning-policy.md)).
+
+Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
+[upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 `;
 
 /**
@@ -52,11 +55,34 @@ function status() {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** ADR 0008 §2: before 1.0, a minor is a breaking change, deliberately. */
-function heading(type, version) {
-  if (type === "patch") return "Fixed";
-  if (type === "major") return "Breaking";
-  return version.startsWith("0.") ? "Breaking" : "Added";
+/** How a paragraph says that it asks something of whoever upgrades. */
+const MARK = "Breaking: ";
+
+/**
+ * What a note says, each paragraph under its heading.
+ *
+ * ADR 0008 §2 lets a minor break before 1.0, and most of them only add. So the
+ * bump says what a release may do, and the author's mark what it does: read off
+ * the bump alone, a new button and a removed method were the same news.
+ */
+function filed(summary, type) {
+  const usual = { patch: "Fixed", minor: "Added", major: "Breaking" }[type];
+  const under = new Map();
+  for (const paragraph of summary.trim().split(/\n\s*\n/)) {
+    const text = paragraph.trim().replace(/\s*\n\s*/g, " ");
+    const breaks = text.startsWith(MARK);
+    const said = breaks
+      ? text.slice(MARK.length).replace(/^[a-z]/, (letter) => letter.toUpperCase())
+      : text;
+    const section = breaks ? "Breaking" : usual;
+    under.set(section, [...(under.get(section) ?? []), said]);
+  }
+  return under;
+}
+
+/** The smallest bump a break may travel in, which no install takes by itself. */
+function smallestBreak(version) {
+  return version.startsWith("0.") ? "minor" : "major";
 }
 
 if (pending().length === 0) {
@@ -82,11 +108,23 @@ for (const changeset of changesets) {
     (worst, r) => (rank(r.type) > rank(worst) ? r.type : worst),
     "patch",
   );
-  const section = heading(type, version);
   const scope =
     named.length > 0 && named.length < 5 ? `**${named.join(", ")}** — ` : "";
-  const summary = changeset.summary.trim().replace(/\n+/g, " ");
-  sections.set(section, [...(sections.get(section) ?? []), `- ${scope}${summary}`]);
+  const said = filed(changeset.summary, type);
+
+  const least = smallestBreak(version);
+  if (said.has("Breaking") && rank(type) < rank(least)) {
+    console.error(
+      `.changeset/${changeset.id}.md breaks something in a ${type}, which an ` +
+        `install already made would take by itself. Make it a ${least}.`,
+    );
+    process.exit(1);
+  }
+
+  for (const [section, paragraphs] of said) {
+    const line = `- ${scope}${paragraphs.join(" ")}`;
+    sections.set(section, [...(sections.get(section) ?? []), line]);
+  }
 }
 
 function rank(type) {
