@@ -21,7 +21,9 @@ export class ObserversResource implements PanelResource {
     return Schema.make([
       TextInput.make("name").required(),
       TextInput.make("email").email().required(),
-      TextInput.make("avatarUrl").label("Avatar").url(),
+      // No `.url()`: that asks for a whole link, and the pictures here are the
+      // application's own, kept as a path.
+      TextInput.make("avatarUrl").label("Avatar"),
     ]);
   }
 

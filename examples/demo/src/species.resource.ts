@@ -60,7 +60,9 @@ export class SpeciesResource implements PanelResource {
       TextInput.make("latinName").label("Latin name").required(),
       TextInput.make("family").required(),
       Select.make("status").options(STATUS).default("least").required(),
-      TextInput.make("photoUrl").label("Photo").url(),
+      // No `.url()`: that asks for a whole link, and the pictures here are the
+      // application's own, kept as a path.
+      TextInput.make("photoUrl").label("Photo"),
     ]);
   }
 
