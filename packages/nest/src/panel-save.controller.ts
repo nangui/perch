@@ -53,7 +53,7 @@ import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
 import type { SaveResponse } from "./save-response.js";
-import { withColumns } from "./column-fit.js";
+import { unfilled, withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 @Controller("api/:resource")
@@ -103,6 +103,13 @@ export class PanelSaveController {
     // The hook deals in columns; a repeater's rows are not columns, so they ride
     // alongside it rather than through it.
     const mutated = (await mutate?.({ ...written.write.set })) ?? written.write.set;
+    // A resource that writes the record itself knows what it can leave out.
+    if (resource.instance.handleRecordCreation === undefined) {
+      const empty = unfilled(data, resource.metadata.model, written.blanks, {
+        set: mutated,
+      });
+      if (Object.keys(empty).length > 0) return written.refuse(empty);
+    }
     // Files first, the row last: a failure between them leaves a file nobody
     // points at rather than a row pointing at nothing.
     const { write, committed } = await commitUploads(
@@ -191,6 +198,11 @@ export class PanelSaveController {
 
     const mutate = resource.instance.mutateFormDataBeforeSave?.bind(resource.instance);
     const mutated = (await mutate?.({ ...written.write.set })) ?? written.write.set;
+    // A resource that writes the record itself knows what it can leave out.
+    if (resource.instance.handleRecordUpdate === undefined) {
+      const empty = unfilled(data, model, written.blanks, { set: mutated });
+      if (Object.keys(empty).length > 0) return written.refuse(empty);
+    }
     const { write, committed } = await commitUploads(
       form,
       { ...written.write, set: mutated },

@@ -30,7 +30,11 @@ import { key, model, scalar } from "./__fixtures__/ir.js";
 
 const AUTHOR = model({ name: "Author", fields: [key(), scalar("name")] });
 const POST = model({
-  fields: [key(), scalar("title"), scalar("authorId", { type: "Int" })],
+  fields: [
+    key(),
+    scalar("title"),
+    scalar("authorId", { type: "Int", isRequired: false }),
+  ],
   relations: [
     {
       name: "author",

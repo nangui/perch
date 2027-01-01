@@ -7,7 +7,9 @@
  * carries the tree to draw and touches nothing.
  */
 import type {
+  BlankField,
   DehydratedWrite,
+  FieldErrors,
   FormState,
   OpenedOn,
   ResolveOptions,
@@ -42,6 +44,10 @@ export type Judged =
   | { readonly refused: SaveResponse }
   | {
       readonly write: DehydratedWrite;
+      /** What the write leaves empty, for a caller that knows the columns. */
+      readonly blanks: readonly BlankField[];
+      /** The refusal, with its form to draw, for what such a caller finds. */
+      readonly refuse: (errors: FieldErrors) => SaveResponse;
       /**
        * What the form is open on once this is written.
        *
@@ -133,8 +139,14 @@ export async function judgeSave(request: SaveRequest): Promise<Judged> {
     };
   }
 
+  const blanks: BlankField[] = [];
   return {
-    write: dehydrate(tree, options),
+    write: dehydrate(tree, options, blanks),
+    blanks,
+    refuse: (found) => ({
+      errors: found,
+      payload: serialise({ ...tree, errors: found }),
+    }),
     reopen: async (read) => {
       if (compared === undefined) return {};
       try {

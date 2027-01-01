@@ -22,7 +22,7 @@ const META = model({
   fields: [
     key(),
     scalar("title"),
-    scalar("body"),
+    scalar("body", { isRequired: false }),
     scalar("password"),
     scalar("internalNote"),
     scalar("computed"),

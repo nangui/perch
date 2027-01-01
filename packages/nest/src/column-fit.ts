@@ -5,7 +5,14 @@
  * Unasked, the database answers instead, and it answers by failing the write:
  * the reader is told the server broke, and not which box to look at.
  */
-import type { ColumnValue, DataAdapter, FieldMeta, ScalarType } from "@perchjs/core";
+import type {
+  BlankField,
+  ColumnValue,
+  DataAdapter,
+  FieldErrors,
+  FieldMeta,
+  ScalarType,
+} from "@perchjs/core";
 import { findModel, findRelation } from "@perchjs/core";
 import { heldKey } from "./record-id.js";
 
@@ -56,6 +63,50 @@ function misfitOf(column: FieldMeta, value: unknown): string | undefined {
     : column.type === "Float" || withinDigits(column, amount);
   if (fits) return undefined;
   return amount > 0 ? "This number is too large." : "This number is too small.";
+}
+
+/**
+ * The fields a write leaves empty over a column that takes nothing empty.
+ *
+ * Asked last, of what is about to be written and not of what was typed: an
+ * application may fill a value in on its way, and is never told it is missing
+ * before it has had the chance.
+ */
+export function unfilled(
+  data: DataAdapter,
+  model: string,
+  blanks: readonly BlankField[],
+  {
+    set,
+    given,
+  }: {
+    /** The form's own columns, once an application has had its say of them. */
+    readonly set?: Readonly<Record<string, unknown>>;
+    /** A column the address fills, whatever the form holds. */
+    readonly given?: string;
+  } = {},
+): FieldErrors {
+  const errors: Record<string, string> = {};
+  for (const { path, relations, field, value, created, said } of blanks) {
+    const own = relations.length === 0;
+    if (own && field === given) continue;
+    const owner = modelAt(data, model, relations);
+    const column =
+      owner === undefined
+        ? undefined
+        : findModel(data.ir(), owner)?.fields.find((one) => one.name === field);
+    if (column === undefined) continue;
+    if (!column.isRequired || column.isList || column.isReadOnly) continue;
+
+    const left = own && set !== undefined ? set[field] : value;
+    const empty =
+      left === undefined
+        ? created && !column.hasDefault
+        : // Text may well be empty, and a number may not.
+          left === null || (left === "" && NUMBERS.has(column.type));
+    if (empty) errors[path] = said ?? "This field is required.";
+  }
+  return errors;
 }
 
 /** Rounded to its decimals first, as the column does before it counts digits. */

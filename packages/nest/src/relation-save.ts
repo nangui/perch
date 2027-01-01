@@ -24,7 +24,7 @@ import { childOf, reachManager } from "./relation-reach.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import { projectOne } from "./row-projection.js";
 import type { PanelDisks } from "./storage.token.js";
-import { withColumns } from "./column-fit.js";
+import { unfilled, withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 export interface ChildWrite {
@@ -74,6 +74,13 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
 
   // Before the write, not after: a form with errors touches nothing.
   if ("refused" in judged) return judged.refused;
+  const empty = unfilled(
+    data,
+    scope.model,
+    judged.blanks,
+    scope.kind === "owned" ? { given: scope.foreignKey } : {},
+  );
+  if (Object.keys(empty).length > 0) return judged.refuse(empty);
 
   // Files first, the row last: a failure between them leaves a file nobody
   // points at rather than a row pointing at nothing.

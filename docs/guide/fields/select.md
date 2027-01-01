@@ -24,7 +24,8 @@ Options take an object keyed by the stored value, or a list of `{ value, label }
 the order matters more than the shape.
 
 A choice can be cleared with the cross beside it, which writes `null`. A `.required()`
-field has no cross, so declare it wherever the column does not take `null`.
+field has no cross, so declare it wherever the column does not take `null`. Forgotten, the
+save still says so on the field.
 
 ## Options that depend on something
 

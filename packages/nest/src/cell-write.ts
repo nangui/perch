@@ -13,7 +13,7 @@
  * rows, and offering one is a decision made column by column.
  */
 import { NotFoundException } from "@nestjs/common";
-import type { DataAdapter, NotificationState, Table } from "@perchjs/core";
+import type { BlankField, DataAdapter, NotificationState, Table } from "@perchjs/core";
 import { dehydrate, shownColumns, WritableColumn } from "@perchjs/core";
 import { announce, updateRecord } from "./handle-record.js";
 import { admit } from "./admission.js";
@@ -23,7 +23,7 @@ import { recordId } from "./record-id.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import type { PanelDisks } from "./storage.token.js";
 import { withOptions } from "./relationship-options.js";
-import { withColumns } from "./column-fit.js";
+import { unfilled, withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 export interface CellWriteResponse {
@@ -117,13 +117,24 @@ export async function writeCell(request: CellWrite): Promise<CellWriteResponse> 
   // single path, so the tree carries a value for that field and for no other,
   // and a field with no value is not written. The machinery that would have
   // built the whole form builds this.
-  const written = dehydrate(tree, { operation: "edit", user, record });
+  const blanks: BlankField[] = [];
+  const written = dehydrate(tree, { operation: "edit", user, record }, blanks);
   // A field whose write is not a plain value of its own — a relation, a nested
   // tree — is not something a cell writes.
   if (!(path in written.set)) return { value: record[path] };
 
   const mutate = resource.instance.mutateFormDataBeforeSave?.bind(resource.instance);
   const set = (await mutate?.({ ...written.set })) ?? written.set;
+
+  if (resource.instance.handleRecordUpdate === undefined) {
+    const empty = unfilled(data, model, blanks, { set })[path];
+    if (empty !== undefined) {
+      return {
+        value: record[path],
+        notification: { title: empty, tone: "danger" },
+      };
+    }
+  }
 
   // The same write every other save goes through, so an application that
   // replaces persistence is not bypassed by a cell.

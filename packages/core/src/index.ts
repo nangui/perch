@@ -319,6 +319,7 @@ export type {
   OpenedOn,
   ResolveOptions,
   ResolveResult,
+  BlankField,
   ColumnValue,
   UniqueRequest,
   UniqueValue,

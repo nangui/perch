@@ -24,6 +24,7 @@ import {
   Req,
 } from "@nestjs/common";
 import type {
+  BlankField,
   DataAdapter,
   FormState,
   Operation,
@@ -51,7 +52,7 @@ import type { OptionLoader } from "./relationship-options.js";
 import { optionLoader, optionTarget, withOptions } from "./relationship-options.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
-import { withColumns } from "./column-fit.js";
+import { unfilled, withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 const OPERATIONS = new Set<Operation>(["create", "edit", "view"]);
@@ -225,7 +226,12 @@ export class PanelOptionsController {
       return { errors: tree.errors, payload: serialise(tree) };
     }
 
-    const written = dehydrate(tree, { operation: "create", user });
+    const blanks: BlankField[] = [];
+    const written = dehydrate(tree, { operation: "create", user }, blanks);
+    const errors = unfilled(data, target.model, blanks);
+    if (Object.keys(errors).length > 0) {
+      return { errors, payload: serialise({ ...tree, errors }) };
+    }
     // Files first, the row last: a failure between them leaves a file nobody
     // points at rather than a row pointing at nothing.
     const { write, committed } = await commitUploads(form, written, null, this.#disks);

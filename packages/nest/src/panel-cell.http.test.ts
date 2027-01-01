@@ -59,7 +59,7 @@ const META = model({
     scalar("locked", { type: "Boolean" }),
     scalar("sealed", { type: "Boolean" }),
     scalar("note"),
-    scalar("role"),
+    scalar("role", { isRequired: false }),
   ],
 });
 

@@ -943,6 +943,16 @@ withDatabase("a unique field over the real adapter", () => {
     expect(refused.errors).toEqual({ email: "This value is already taken." });
   });
 
+  it("says which field a column needs, where the form did not", async () => {
+    const created = await send("invites", "POST", { state: { name: "Nobody" } });
+    const changed = await send(`invites/${String(holder["id"])}`, "PATCH", {
+      state: { name: null, email: TAKEN },
+    });
+
+    expect(created.errors).toEqual({ email: "This field is required." });
+    expect(changed.errors).toEqual({ name: "This field is required." });
+  });
+
   it("lets a record keep its own value", async () => {
     const saved = await send(`invites/${String(holder["id"])}`, "PATCH", {
       state: { name: "Renamed", email: TAKEN },

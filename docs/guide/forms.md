@@ -146,6 +146,11 @@ export class PeopleResource implements PanelResource {
 A rule answers `true` or the message to show. It runs on the server, with the rest of the
 form in reach, so a rule about two fields at once is a rule like any other.
 
+A field left empty over a column that takes no `null` is refused on the field, whether or not
+it is `.required()`. That is asked after `mutateFormDataBeforeCreate` and
+`mutateFormDataBeforeSave`, so a value you fill in there is never reported missing. A resource
+with a `handleRecordCreation` or a `handleRecordUpdate` is not asked: it does the writing.
+
 **Validation runs before the write, never after.** A form with errors touches nothing and
 comes back with the errors on the fields they belong to.
 

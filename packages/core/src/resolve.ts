@@ -503,12 +503,41 @@ export interface DehydratedWrite extends WriteTree {
   readonly set: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * A field a write has nothing for.
+ *
+ * Whether that matters is its column's to say, and core has never heard of the
+ * column. So a write is told apart from what it leaves empty, and the caller
+ * that knows the model decides.
+ */
+export interface BlankField extends ColumnValue {
+  /** Where the form shows it, for the message to land on. */
+  readonly path: string;
+  /** The row is being created, so a column nobody filled is missing. */
+  readonly created: boolean;
+  /** The words the application gave for an answer that is required. */
+  readonly said?: string;
+}
+
+/** `blanks` is given every field the write leaves empty, where one is passed. */
 export function dehydrate(
   result: ResolveResult,
   options: ResolveOptions,
+  blanks: BlankField[] = [],
 ): DehydratedWrite {
-  const written = branch(result.root.children, result, options, options.record);
+  const written = branch(result.root.children, result, options, options.record, {
+    relations: [],
+    created: options.record === undefined,
+    blanks,
+  });
   return { ...written, set: written.set ?? {} };
+}
+
+/** Which row is being written, and where to say what it leaves empty. */
+interface Writing {
+  readonly relations: readonly string[];
+  readonly created: boolean;
+  readonly blanks: BlankField[];
 }
 
 function branch(
@@ -516,6 +545,7 @@ function branch(
   result: ResolveResult,
   options: ResolveOptions,
   record: Row | undefined,
+  at: Writing,
 ): WriteTree {
   const set: Record<string, unknown> = {};
   const relations: Record<string, RelationWrite> = {};
@@ -525,14 +555,14 @@ function branch(
     if (!(field instanceof Field)) {
       // A layout holds fields without being one, so its children belong to
       // whatever it sits in rather than to it.
-      const inner = branch(node.children, result, options, record);
+      const inner = branch(node.children, result, options, record, at);
       Object.assign(set, inner.set);
       Object.assign(relations, inner.relations);
       continue;
     }
 
     if (field instanceof Repeater) {
-      const rows = rowsOf(field, node, result, options, record);
+      const rows = rowsOf(field, node, result, options, record, at);
       if (rows !== undefined) relations[field.state.relationship ?? field.name] = rows;
       continue;
     }
@@ -552,6 +582,17 @@ function branch(
       field instanceof Select && field.choosesRow ? keyToWrite(node, held) : held;
     const value = written(field, given, result.state, options);
     if (!isDehydrated(field, flagsOf(node), value)) continue;
+    if (value === undefined || value === null || value === "") {
+      const said = field.state.validationMessages?.required;
+      at.blanks.push({
+        path: node.path,
+        relations: at.relations,
+        field: field.name,
+        value,
+        created: at.created,
+        ...(said === undefined ? {} : { said }),
+      });
+    }
     // A field the form never carried a value for is absent from the write, not
     // present and empty. `null` is how a column is cleared; `undefined` would
     // leave every adapter to guess which of the two was meant.
@@ -587,6 +628,7 @@ function rowsOf(
   result: ResolveResult,
   options: ResolveOptions,
   record: Row | undefined,
+  at: Writing,
 ): RelationWrite | undefined {
   if (!isDehydrated(field, flagsOf(node), result.state[node.path])) return undefined;
 
@@ -611,16 +653,23 @@ function rowsOf(
   }
 
   for (const [key, fields] of byRow) {
-    const data = branch(fields, result, options, existing.get(key));
+    const blanks: BlankField[] = [];
+    const data = branch(fields, result, options, existing.get(key), {
+      relations: [...at.relations, field.state.relationship ?? field.name],
+      created: !existing.has(key),
+      blanks,
+    });
     const id = existing.get(key)?.[field.state.rowKey ?? DEFAULT_ROW_KEY];
     if (id === undefined) {
       // A row somebody added and never filled in. Writing it makes a child of
       // nothing, which the reader then has to find and delete — so pressing
       // "add" and changing your mind costs nothing, which is what it should.
       if (isEmptyRow(data)) continue;
+      at.blanks.push(...blanks);
       create.push(data);
       continue;
     }
+    at.blanks.push(...blanks);
     update.push({ id: id as Id, data });
   }
 
