@@ -97,6 +97,26 @@ describe("a date-only field", () => {
   });
 });
 
+describe("a date somebody cleared", () => {
+  it("is no date, rather than the text of an empty box", async () => {
+    // What the control sends. A date column refuses the text, and the whole
+    // save with it.
+    expect(await written({ publishedAt: "" })).toBeNull();
+    expect(await written({ publishedAt: "" }, field().date())).toBeNull();
+    expect(await written({ publishedAt: null })).toBeNull();
+  });
+
+  it("is not one where nobody answered, which the column's default is for", async () => {
+    expect(await written({})).toBeUndefined();
+  });
+
+  it("is inside any bounds", async () => {
+    const bounded = field().minDate("2026-01-01T00:00").maxDate("2026-12-31T23:59");
+
+    expect((await tree({ publishedAt: "" }, bounded)).errors).toEqual({});
+  });
+});
+
 describe("the bounds", () => {
   it("refuse a day before the first one allowed", async () => {
     const bounded = field().minDate("2026-06-01T00:00");

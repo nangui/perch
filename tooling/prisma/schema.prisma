@@ -40,6 +40,7 @@ model Country {
   deletedAt DateTime?
   tally     BigInt?
   amount    Decimal?  @db.Decimal(14, 2)
+  foundedOn DateTime? @db.Date
 
   authors Author[]
   ports   Port[]

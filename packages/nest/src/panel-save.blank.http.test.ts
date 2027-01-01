@@ -12,6 +12,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { DataAdapter, Id, Ir, ModelMeta, Row, WriteTree } from "@perchjs/core";
 import {
+  DateTimePicker,
   Repeater,
   Schema,
   Select,
@@ -60,6 +61,14 @@ const MODELS: readonly ModelMeta[] = [
     relations: [{ ...relation("post", "Post", "postId"), relationName: "LineToPost" }],
   }),
   model({ name: "Team", fields: [key(), scalar("name"), scalar("code")] }),
+  model({
+    name: "Event",
+    fields: [
+      key(),
+      scalar("startsAt", { type: "DateTime" }),
+      scalar("endsAt", { type: "DateTime", isRequired: false }),
+    ],
+  }),
 ];
 const meta = (name: string): ModelMeta => {
   const found = MODELS.find((one) => one.name === name);
@@ -224,6 +233,16 @@ class TeamResource {
   }
 }
 
+@PanelResource({ model: "Event", slug: "events" })
+class EventResource {
+  form(): Schema {
+    return Schema.make([
+      DateTimePicker.make("startsAt"),
+      DateTimePicker.make("endsAt").timezone("Europe/Paris"),
+    ]);
+  }
+}
+
 let app: INestApplication;
 let url: string;
 beforeAll(async () => {
@@ -238,6 +257,7 @@ beforeAll(async () => {
           PostResource,
           FilledResource,
           HandledResource,
+          EventResource,
           WordedResource,
           TeamResource,
         ],
@@ -302,6 +322,20 @@ describe("a field left empty over a column that needs something", () => {
     expect(answer.status).toBe(200);
     expect(answer.errors).toBeUndefined();
     expect(writes).toHaveLength(1);
+  });
+
+  it("is one where a date was cleared, and only if the column needs it", async () => {
+    const needed = await send("events/1", "PATCH", {
+      state: { startsAt: "", endsAt: "" },
+    });
+    expect(needed.errors).toEqual({ startsAt: REQUIRED });
+    expect(writes).toEqual([]);
+
+    const saved = await send("events/1", "PATCH", {
+      state: { startsAt: "2026-12-24T18:30", endsAt: "" },
+    });
+    expect(saved.errors).toBeUndefined();
+    expect(writes[0]?.data.set).toMatchObject({ endsAt: null });
   });
 
   it("is said on the row it is in", async () => {

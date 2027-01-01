@@ -36,6 +36,7 @@ import type {
   Table as TableTree,
 } from "@perchjs/core";
 import {
+  DateTimePicker,
   ExportAction,
   Grid,
   Repeater,
@@ -199,6 +200,7 @@ class NationResource {
       TextInput.make("name").required().unique(),
       TextInput.make("amount").numeric(0.01),
       TextInput.make("tally").numeric(1).unique(),
+      DateTimePicker.make("foundedOn").date(),
       Repeater.make("authors").schema([
         TextInput.make("name"),
         TextInput.make("email").unique(),
@@ -1086,10 +1088,12 @@ withDatabase("a number somebody typed", () => {
   });
 
   it("is nothing where the box was left empty", async () => {
-    expect((await ledger({ amount: "", tally: "" })).status).toBe(200);
+    const saved = await ledger({ amount: "", tally: "", foundedOn: "" });
+    expect(saved.status).toBe(200);
     expect(await stored("Country", "name", NAME)).toMatchObject({
       amount: null,
       tally: null,
+      foundedOn: null,
     });
   });
 

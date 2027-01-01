@@ -91,7 +91,7 @@ export class DateTimePicker extends Field {
     if (minDate !== undefined) {
       rules.push(
         ruleFor("minDate", (value) =>
-          typeof value !== "string" || value >= minDate
+          isUnset(value) || typeof value !== "string" || value >= minDate
             ? true
             : `Must be on or after ${minDate}.`,
         ),
@@ -124,6 +124,8 @@ export class DateTimePicker extends Field {
   }
 
   override toStorage(value: unknown): unknown {
+    // What the control sends once it is cleared. No date column takes it.
+    if (value === "") return null;
     if (!isWallClock(value, this.state.withTime)) return value;
     return toInstant(value, this.state.timezone) ?? value;
   }
