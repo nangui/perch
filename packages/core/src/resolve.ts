@@ -38,6 +38,12 @@ export type DependencyTrace = ReadonlyMap<string, ReadonlySet<string>>;
 
 /** What a `.relationship()` needs loaded, for whoever can run a query. */
 export interface OptionsRequest {
+  /**
+   * From the form's own model to the row's: a repeater's relation per step.
+   *
+   * Absent outside a repeater, where the relation below is the form's own.
+   */
+  readonly relations?: readonly string[];
   /** The relation on the model being edited, and the field to label rows by. */
   readonly relationship: { readonly name: string; readonly labelField: string };
   /** At most this many rows: a relation with 50k rows is not a dropdown. */
@@ -51,6 +57,14 @@ export interface OptionsRequest {
    * nobody touched — so the loader is told which value it must not omit.
    */
   readonly selected?: unknown;
+  /**
+   * What the same field holds in every row of its repeater, this one included.
+   *
+   * Each row is asked about on its own, and each may have chosen a row outside
+   * the window. Told of all of them, the loader reads them together rather
+   * than once per row.
+   */
+  readonly together?: readonly unknown[];
   /**
    * What the reader typed, when the field was declared `.searchable()`.
    *
@@ -353,6 +367,15 @@ export async function resolveSchema(
     }
   }
 
+  // By the declaration, which is one object however many rows it stands for.
+  const rowsOf = new Map<Component, string[]>();
+  for (const { component, path, relations } of flatTree) {
+    if (relations === undefined || !(component instanceof Select)) continue;
+    const paths = rowsOf.get(component);
+    if (paths === undefined) rowsOf.set(component, [path]);
+    else paths.push(path);
+  }
+
   const full = options.dirtyPath === undefined || options.previous === undefined;
   let changed = new Set<string>(
     options.dirtyPath === undefined ? [] : [options.dirtyPath],
@@ -390,6 +413,7 @@ export async function resolveSchema(
       full: full || passes > 1,
       counter,
       held,
+      rowsOf,
     });
 
     if (touched.size === 0) break;
@@ -429,7 +453,7 @@ export async function resolveSchema(
   const invalid = await validate(nodes, finalState, options, held, unsent);
   const errors = {
     ...invalid,
-    ...missingChoices(resolved, finalState, options, invalid, unsent),
+    ...missingChoices(resolved, finalState, options, invalid, unsent, options.record),
     ...(await taken(resolved, finalState, options, invalid, unsent)),
     ...vanished(root, nodes, finalState, options),
   };
@@ -994,6 +1018,8 @@ interface WalkedNode {
    * is that this one hands each row its own.
    */
   readonly record?: Row;
+  /** The repeaters' relations this node is under, and nothing outside one. */
+  readonly relations?: readonly string[];
   readonly children: readonly WalkedNode[];
 }
 
@@ -1014,6 +1040,7 @@ function walk(
   under = "",
   record?: Row,
   row = "",
+  relations: readonly string[] = [],
 ): WalkedNode {
   const own =
     component instanceof Field && component.name !== ""
@@ -1074,6 +1101,7 @@ function walk(
             `${own}.${key}.`,
             record,
             `${id}/${key}/`,
+            [...relations, component.state.relationship ?? component.name],
           ),
         ),
       ),
@@ -1085,8 +1113,9 @@ function walk(
     component,
     path: own,
     ...(record === undefined ? {} : { record }),
+    ...(relations.length === 0 ? {} : { relations }),
     children: component.children.map((child, i) =>
-      walk(child, state, `${id}/`, i, under, record, row),
+      walk(child, state, `${id}/`, i, under, record, row, relations),
     ),
   };
 }
@@ -1130,6 +1159,8 @@ interface PassContext {
   readonly full: boolean;
   readonly counter: { calls: number };
   readonly held: ReadonlySet<string>;
+  /** Where each select of a repeater holds its value, one path per row. */
+  readonly rowsOf: ReadonlyMap<Component, readonly string[]>;
 }
 
 /**
@@ -1331,6 +1362,12 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
     // list, and querying anyway would spend a round trip to be overruled.
     const selected = ctx.state[node.path];
     options = await ctx.options.loadOptions({
+      ...(node.relations === undefined
+        ? {}
+        : {
+            relations: node.relations,
+            together: (ctx.rowsOf.get(component) ?? []).map((path) => ctx.state[path]),
+          }),
       relationship: component.state.relationship,
       limit: component.state.optionsLimit,
       ...(selected === undefined || selected === null ? {} : { selected }),
@@ -1441,7 +1478,6 @@ async function validate(
  * else deleted the row.
  *
  * Only where every option was resolved for this state, which a save always is.
- * And not inside a repeater, whose rows the loader does not know the model of.
  */
 function missingChoices(
   node: ResolvedNode,
@@ -1449,15 +1485,19 @@ function missingChoices(
   options: ResolveOptions,
   invalid: FieldErrors,
   unsent: ReadonlySet<string>,
+  record: Row | undefined,
 ): FieldErrors {
   const { component: field, path } = node;
-  if (options.dirtyPath !== undefined || field instanceof Repeater) return {};
-  if (!(field instanceof Field)) {
+  if (options.dirtyPath !== undefined) return {};
+  if (field instanceof Repeater || !(field instanceof Field)) {
+    const rows = field instanceof Repeater ? loadedRows(record, field) : undefined;
     return Object.assign(
       {},
-      ...node.children.map((child) =>
-        missingChoices(child, state, options, invalid, unsent),
-      ),
+      ...node.children.map((child) => {
+        // A row just added has none, and the record it is under is not its own.
+        const own = rows === undefined ? record : rows.get(rowKeyOf(node, child) ?? "");
+        return missingChoices(child, state, options, invalid, unsent, own);
+      }),
     ) as FieldErrors;
   }
 
@@ -1472,8 +1512,7 @@ function missingChoices(
   if (chosen(node, current) !== undefined) return {};
   // What the row already holds is not this reader's doing. Its target may be
   // marked as deleted, which takes it off every list and breaks nothing.
-  const { record } = options;
-  if (record !== undefined && String(record[path]) === String(current)) return {};
+  if (record !== undefined && String(record[field.name]) === String(current)) return {};
 
   return {
     [path]:

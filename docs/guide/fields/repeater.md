@@ -108,6 +108,15 @@ export class InvoicesResource implements PanelResource {
 `.required()` here means at least one row, which is what `.minItems(1)` says more
 plainly.
 
+## A choice from another table
+
+A `Select` in a row takes `.relationship()`, and the relation is the row's own: on an order
+whose lines each have a product, it is the line's `product`. The lists are read once for the
+whole form, however many rows it has.
+
+`.searchable()` and `.createOptionForm()` are refused in there when the application starts.
+Raise `.optionsLimit()` where the list is longer than fifty.
+
 ## Repeater or relation manager
 
 | | Repeater | Relation manager |

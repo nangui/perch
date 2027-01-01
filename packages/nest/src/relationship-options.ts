@@ -42,18 +42,20 @@ export function optionLoader(
   model: string,
 ): OptionLoader | undefined {
   if (data === null) return undefined;
-  const { list, one } = optionReader(data, model);
 
   // Scoped to one request, and no wider. Admission resolves the same form up
   // to five times before it settles, and the live route resolves it again to
   // answer; every one of those passes wants the same list, and asking the
   // database each time would spend five queries to receive one answer.
   const lists = new Map<string, Promise<readonly Option[]>>();
-  const singles = new Map<string, Promise<Option | undefined>>();
+  const singles = new Map<string, Promise<readonly Option[]>>();
 
-  return async ({ relationship, limit, selected, term }) => {
+  return async ({ relations = [], relationship, limit, selected, together, term }) => {
+    const owner = rowModel(data, model, relations);
+    const { list, several } = optionReader(data, owner);
+    const from = `${owner}|${relationship.name}|${relationship.labelField}|`;
     const key =
-      `${relationship.name}|${relationship.labelField}|${String(limit)}|` +
+      `${from}${String(limit)}|` +
       // Told apart on purpose: no term asks for the window, and an empty term
       // is a search for nothing. They are not the same question.
       (term === undefined ? `-` : `t${term}`);
@@ -62,24 +64,58 @@ export function optionLoader(
     // A select carries its value in a URL and gets it back as text, so `2` and
     // `"2"` are the same choice here. Comparing them strictly would fetch a row
     // already on the list and show the reader two of it.
-    if (typeof selected !== "string" && typeof selected !== "number") return options;
-    // A cleared select holds `""`, which is the absence of a choice and not a
-    // key to go looking for. Whitespace counts as cleared for the same reason.
-    if (typeof selected === "string" && selected.trim() === "") return options;
-    if (options.some((option) => String(option.value) === String(selected)))
-      return options;
+    const listed = new Set(options.map((option) => String(option.value)));
+    const outside = (value: unknown): value is string | number =>
+      // A cleared select holds `""`, which is the absence of a choice and not a
+      // key to go looking for. Whitespace counts as cleared for the same reason.
+      (typeof value === "number" ||
+        (typeof value === "string" && value.trim() !== "")) &&
+      !listed.has(String(value));
+    if (!outside(selected)) return options;
 
     // The cap made the list a window, and this row is outside it. Without this
     // the select renders holding a value its own options do not contain, the
     // browser shows whatever came first, and saving rewrites a field the reader
     // never touched.
+    //
+    // With what the other rows of a repeater hold, where it is in one: a form
+    // of fifty lines asks once for the fifty rather than fifty times for one.
+    const wanted = [
+      ...new Map(
+        [selected, ...(together ?? [])]
+          .filter(outside)
+          .map((value) => [String(value), value]),
+      ).values(),
+    ];
     const found = await memo(
       singles,
-      `${relationship.name}|${relationship.labelField}|${String(selected)}`,
-      () => one(relationship, selected),
+      from + JSON.stringify(wanted.map(String).sort()),
+      () => several(relationship, wanted),
     );
-    return found === undefined ? options : [found, ...options];
+    const own = found.find((option) => String(option.value) === String(selected));
+    return own === undefined ? options : [own, ...options];
   };
+}
+
+/**
+ * The model a repeater's rows are, from the form's own.
+ *
+ * A form nobody writes may repeat something that is no relation, in an action's
+ * dialog or on a page of its own. Its rows are about nothing, and what a select
+ * in them names is a relation of the model the form is for.
+ */
+function rowModel(
+  data: DataAdapter,
+  model: string,
+  relations: readonly string[],
+): string {
+  return relations.reduce((current, name) => {
+    const owner = findModel(data.ir(), current);
+    return (
+      (owner === undefined ? undefined : findRelation(owner, name)?.targetModel) ??
+      current
+    );
+  }, model);
 }
 
 /** A row to choose, with its key as a link writes it. */
@@ -88,7 +124,7 @@ export interface FilterChoice {
   readonly label: string;
 }
 
-/** The two reads behind every list of choices: a window of them, and one. */
+/** The reads behind every list of choices: a window of them, and the ones held. */
 export function optionReader(
   adapter: DataAdapter,
   model: string,
@@ -102,8 +138,12 @@ export function optionReader(
     relationship: OptionsRequest["relationship"],
     selected: string | number,
   ) => Promise<Option | undefined>;
+  readonly several: (
+    relationship: OptionsRequest["relationship"],
+    selected: readonly (string | number)[],
+  ) => Promise<readonly Option[]>;
 } {
-  return { list, one };
+  return { list, one, several };
 
   async function list(
     relationship: OptionsRequest["relationship"],
@@ -130,20 +170,32 @@ export function optionReader(
     relationship: OptionsRequest["relationship"],
     selected: string | number,
   ): Promise<Option | undefined> {
+    return (await several(relationship, [selected]))[0];
+  }
+
+  async function several(
+    relationship: OptionsRequest["relationship"],
+    selected: readonly (string | number)[],
+  ): Promise<readonly Option[]> {
     const target = resolve(relationship);
     // A form returns `"2"` for a key the database stores as `2`, and compared
     // against text an Int column does not answer: it refuses.
-    const value = keyIn(target.model, target.valueField, selected);
-    if (value === null) return undefined;
-    const clause: Clause = { path: target.valueField, operator: "equals", value };
+    const values = selected.flatMap((one) => {
+      const value = keyIn(target.model, target.valueField, one);
+      return value === null ? [] : [value];
+    });
+    if (values.length === 0) return [];
+    const clause: Clause =
+      values.length === 1
+        ? { path: target.valueField, operator: "equals", value: values[0] }
+        : { path: target.valueField, operator: "in", value: values };
     const page = await adapter.findMany({
       model: target.relation.targetModel,
       clauses: [clause],
-      take: 1,
+      take: values.length,
       count: false,
     });
-    const row = page.rows[0];
-    return row === undefined ? undefined : option(row, target)[0];
+    return page.rows.flatMap((row) => option(row, target));
   }
 
   function resolve(relationship: OptionsRequest["relationship"]): Target {
