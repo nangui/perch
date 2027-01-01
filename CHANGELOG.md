@@ -6,6 +6,15 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.3 — 2027-01-01
+
+### Fixed
+
+- **core** — A date can be cleared. Emptying a `DateTimePicker` and saving answered 500, because the empty text of the box went to the column. It is now written as `null`, which is also what `mutateFormDataBeforeCreate` and `mutateFormDataBeforeSave` are given, and over a column that takes no `null` it is "This field is required." on the field. An optional date with a `.minDate()` was refused as too early once cleared, and is not any more.
+- **prisma** — A list whose rows require a soft-deleted model opens. An order with a required `customer`, where `Customer` has a `deletedAt`, answered 500 as soon as one of its columns showed the customer: Prisma takes no `where` on a required relation. A deleted customer is left out of the row, as it already was on an optional relation, and the "Only deleted" filter now shows what each deleted row belongs to.
+- **ui** — A form refused for a field nobody answered says so. Saving an empty create form drew no error at all: the server had sent them, and the form only showed the ones about a field already holding a value. The reader is also taken to the first field refused, through the tab, the section or the repeater row that hides it.
+- **core, prisma, nest** — Deleting a record that others still use says so, and deletes nothing. It answered 500, and the list said "That did not work" with no reason. An adapter of your own gets the same message by throwing the new `StillUsedError` from `forceDelete`, and from `delete` where it destroys.
+
 ## 0.8.2 — 2027-01-01
 
 ### Fixed
