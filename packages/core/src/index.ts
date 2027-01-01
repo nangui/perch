@@ -319,6 +319,7 @@ export type {
   OpenedOn,
   ResolveOptions,
   ResolveResult,
+  ColumnValue,
   UniqueRequest,
   UniqueValue,
 } from "./resolve.js";

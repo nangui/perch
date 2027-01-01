@@ -375,6 +375,41 @@ describe("writing", () => {
     expect(argsOf(calls.create)).toEqual({ data: { email: "a@b.c" } });
   });
 
+  it.each([
+    ["Post", "authorId", "42", 42],
+    ["Post", "authorId", " 42 ", 42],
+    ["Post", "authorId", "1e3", 1000],
+    ["Post", "authorId", 42, 42],
+    ["Note", "weight", "1.5", 1.5],
+    ["Note", "tally", "42", 42n],
+    // Past what a number holds, the digits are the value.
+    ["Note", "tally", "9007199254740993", 9007199254740993n],
+    ["Note", "price", " 123456789012.05 ", "123456789012.05"],
+    ["Note", "price", "", null],
+    ["Post", "authorId", "", null],
+    // A column of text may well be given digits, and keeps them.
+    ["Post", "title", "007", "007"],
+    // Not a number at all: Prisma's to refuse, and not ours to guess at.
+    ["Post", "authorId", "many", "many"],
+  ])("writes %s.%s as its column types it: %j", async (model, name, given, wanted) => {
+    const { adapter, calls } = recorder();
+    await adapter.create(model, { set: { [name]: given } });
+
+    expect(argsOf(calls.create)).toEqual({ data: { [name]: wanted } });
+  });
+
+  it("types what it writes to the rows under a record too", async () => {
+    const { adapter, calls } = recorder();
+    await adapter.create("User", {
+      set: { name: "Ada" },
+      relations: { notes: { create: [{ set: { tally: "7" } }] } },
+    });
+
+    expect(argsOf(calls.create)).toEqual({
+      data: { name: "Ada", notes: { create: [{ tally: 7n }] } },
+    });
+  });
+
   it("names the row it updates", async () => {
     const { adapter, calls } = recorder();
     await adapter.update("User", 3, { set: { email: "a@b.c" } });

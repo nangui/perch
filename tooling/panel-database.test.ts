@@ -126,6 +126,23 @@ class AuthorResource {
 
 PanelResource({ model: "Author", slug: "authors" })(AuthorResource);
 
+/** A whole number, in a box that says so and in one that does not. */
+class MemberResource {
+  form(): SchemaTree {
+    return Schema.make([
+      TextInput.make("name").required(),
+      TextInput.make("email").required(),
+      TextInput.make("countryId").numeric(),
+      Repeater.make("posts").schema([
+        TextInput.make("title").required(),
+        Repeater.make("comments").schema([TextInput.make("body")]),
+      ]),
+    ]);
+  }
+}
+
+PanelResource({ model: "Author", slug: "members" })(MemberResource);
+
 /** Rows laid out in a grid, holding rows of their own. */
 class WriterResource {
   form(): SchemaTree {
@@ -180,6 +197,8 @@ class NationResource {
   form(): SchemaTree {
     return Schema.make([
       TextInput.make("name").required().unique(),
+      TextInput.make("amount").numeric(0.01),
+      TextInput.make("tally").numeric(1).unique(),
       Repeater.make("authors").schema([
         TextInput.make("name"),
         TextInput.make("email").unique(),
@@ -325,6 +344,7 @@ beforeAll(async () => {
           PieceResource,
           DeskResource,
           ChosenResource,
+          MemberResource,
         ],
         dataAdapter: AppAdapter,
         assets: assets(),
@@ -988,6 +1008,106 @@ withDatabase("a unique field over the real adapter", () => {
 
     expect(child.errors).toEqual({ email: "This value is already taken." });
     expect(option.errors).toEqual({ name: "This value is already taken." });
+  });
+});
+
+withDatabase("a number somebody typed", () => {
+  const NAME = "Panel Ledger";
+  const EMAIL = "member.panel@example.com";
+
+  const sweep = async (): Promise<void> => {
+    for (const [model, path, value] of [
+      ["Author", "email", EMAIL],
+      ["Country", "name", NAME],
+    ] as const) {
+      const { rows } = await adapter.findMany({
+        model,
+        clauses: [{ path, operator: "equals", value }],
+        deleted: "with",
+      });
+      await adapter.forceDelete(
+        model,
+        rows.map((row) => row["id"] as never),
+      );
+    }
+  };
+  beforeEach(sweep);
+  afterAll(sweep);
+
+  /** A browser sends what is in the box, and what is in a box is text. */
+  const post = async (slug: string, state: object): Promise<Answer> => {
+    const answer = await fetch(`${url}/admin/api/${slug}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state }),
+    });
+    return { status: answer.status, ...((await answer.json()) as object) };
+  };
+  const ledger = (state: object): Promise<Answer> =>
+    post("nations", { name: NAME, authors: [], ...state });
+  const member = (countryId: unknown): Promise<Answer> =>
+    post("members", { name: "Member", email: EMAIL, countryId, posts: [] });
+  const stored = async (model: string, path: string, value: string) =>
+    (
+      await adapter.findMany({
+        model,
+        clauses: [{ path, operator: "equals", value }],
+      })
+    ).rows[0];
+
+  it("is written as its column types it", async () => {
+    const nation = await adapter.create("Country", { set: { name: NAME } });
+
+    expect(await member(String(nation["id"]))).not.toHaveProperty("errors");
+    expect((await stored("Author", "email", EMAIL))?.["countryId"]).toBe(nation["id"]);
+  });
+
+  it("keeps every digit of one longer than a number holds", async () => {
+    const saved = await ledger({
+      amount: "123456789012.05",
+      tally: "9007199254740993",
+    });
+
+    expect(saved).not.toHaveProperty("errors");
+    expect(saved.status).toBe(200);
+    const row = await stored("Country", "name", NAME);
+    expect(row?.["tally"]).toBe("9007199254740993");
+    expect(String(row?.["amount"])).toBe("123456789012.05");
+  });
+
+  it("is nothing where the box was left empty", async () => {
+    expect((await ledger({ amount: "", tally: "" })).status).toBe(200);
+    expect(await stored("Country", "name", NAME)).toMatchObject({
+      amount: null,
+      tally: null,
+    });
+  });
+
+  it("is looked for as a number where it has to be unique", async () => {
+    expect((await ledger({ tally: "9007199254740993" })).status).toBe(200);
+    const again = await post("nations", {
+      name: `${NAME} again`,
+      authors: [],
+      tally: "9007199254740993",
+    });
+    expect(again.errors).toEqual({ tally: "This value is already taken." });
+  });
+
+  it("is refused on the field where the column cannot hold it", async () => {
+    const big = "This number is too large.";
+    const small = "This number is too small.";
+
+    expect((await member("99999999999")).errors).toEqual({ countryId: big });
+    expect((await member(-2147483649)).errors).toEqual({ countryId: small });
+    expect((await member("1.5")).errors).toEqual({
+      countryId: "Must be a whole number.",
+    });
+    expect((await ledger({ amount: "1000000000000" })).errors).toEqual({ amount: big });
+    expect((await ledger({ tally: "9223372036854775808" })).errors).toEqual({
+      tally: big,
+    });
+    expect(await stored("Country", "name", NAME)).toBeUndefined();
+    expect(await stored("Author", "email", EMAIL)).toBeUndefined();
   });
 });
 

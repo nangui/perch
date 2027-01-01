@@ -119,6 +119,8 @@ export const FIXTURE_IR: Ir = {
         // The one type `JSON.stringify` refuses, so the one the adapter has to
         // widen on its way out of a row.
         field("tally", { type: "BigInt" }),
+        field("weight", { type: "Float" }),
+        field("price", { type: "Decimal", precision: 14, scale: 2 }),
         field("tallies", { type: "BigInt", isList: true }),
       ],
       // A to-one back to its parent, so the widening can be asked to cross

@@ -24,6 +24,7 @@ import { childOf, reachManager } from "./relation-reach.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import { projectOne } from "./row-projection.js";
 import type { PanelDisks } from "./storage.token.js";
+import { withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 export interface ChildWrite {
@@ -67,6 +68,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     // declares. The parent's would offer a dropdown of the wrong table.
     ...withOptions(data, scope.model),
     ...withUniqueness(data, scope.model),
+    ...withColumns(data, scope.model),
     ...fileUrls(request.disks),
   });
 

@@ -53,6 +53,7 @@ import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
 import type { SaveResponse } from "./save-response.js";
+import { withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 @Controller("api/:resource")
@@ -281,6 +282,7 @@ export class PanelSaveController {
       fill: (row) => filled(resource, row),
       ...withOptions(this.#data, resource.metadata.model),
       ...withUniqueness(this.#data, resource.metadata.model),
+      ...withColumns(this.#data, resource.metadata.model),
       ...fileUrls(this.#disks),
     });
   }

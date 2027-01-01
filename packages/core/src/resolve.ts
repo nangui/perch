@@ -100,6 +100,14 @@ export interface UniqueValue {
   readonly record?: Row;
 }
 
+/** A value a write would carry, and the column it is for. */
+export interface ColumnValue {
+  /** The repeaters it is under, from the form's own model down. */
+  readonly relations: readonly string[];
+  readonly field: string;
+  readonly value: unknown;
+}
+
 export interface ResolveOptions {
   readonly operation: Operation;
   readonly user?: unknown;
@@ -145,6 +153,13 @@ export interface ResolveOptions {
    * about to be written and nowhere else, so without it the check is not made.
    */
   readonly findTaken?: (request: UniqueRequest) => Promise<readonly boolean[]>;
+  /**
+   * Why a column could not hold this value, or nothing where it could.
+   *
+   * Core knows what a field is and not what its column is. Supplied where a
+   * form is about to be written, as the one above is.
+   */
+  readonly misfit?: (one: ColumnValue) => string | undefined;
   /**
    * Where a stored file can be fetched.
    *
@@ -450,7 +465,11 @@ export async function resolveSchema(
   );
 
   // VALIDATE — visible fields only.
-  const invalid = await validate(nodes, finalState, options, held, unsent);
+  const refused = await validate(nodes, finalState, options, held, unsent);
+  const invalid = {
+    ...refused,
+    ...misfits([resolved], finalState, options, refused, unsent),
+  };
   const errors = {
     ...invalid,
     ...missingChoices(resolved, finalState, options, invalid, unsent, options.record),
@@ -1531,6 +1550,59 @@ function chosen(node: ResolvedNode, value: unknown): Option | undefined {
   return typeof value === "string" || typeof value === "number"
     ? node.options?.find((option) => String(option.value) === String(value))
     : undefined;
+}
+
+/**
+ * The typed values their own column could not hold.
+ *
+ * Before anything asks the database about them: a number no column of that type
+ * can hold is refused by the question as surely as by the write.
+ */
+function misfits(
+  nodes: readonly ResolvedNode[],
+  state: FormState,
+  options: ResolveOptions,
+  invalid: FieldErrors,
+  unsent: ReadonlySet<string>,
+  relations: readonly string[] = [],
+): FieldErrors {
+  const { misfit } = options;
+  if (misfit === undefined) return {};
+
+  const errors: Record<string, string> = {};
+  for (const node of nodes) {
+    const field = node.component;
+    if (!(field instanceof TextInput)) {
+      if (
+        field instanceof Repeater &&
+        !isDehydrated(field, flagsOf(node), state[node.path])
+      ) {
+        continue;
+      }
+      const under =
+        field instanceof Repeater
+          ? [...relations, field.state.relationship ?? field.name]
+          : relations;
+      Object.assign(
+        errors,
+        misfits(node.children, state, options, invalid, unsent, under),
+      );
+      continue;
+    }
+    // A password is no number, and the transform it has may be a costly one.
+    if (node.path in invalid || field.withholdsStored) continue;
+
+    const given = sent(field, node.path, state, options, unsent);
+    const value = written(field, given, state, options);
+    if (value === undefined || value === null || value === "") continue;
+    if (!isDehydrated(field, flagsOf(node), value)) continue;
+
+    const problem = misfit({ relations, field: field.name, value });
+    if (problem !== undefined) {
+      errors[node.path] = field.state.validationMessages?.numeric ?? problem;
+    }
+  }
+  return errors;
 }
 
 /**

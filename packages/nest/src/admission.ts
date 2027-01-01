@@ -83,6 +83,8 @@ export interface Admission {
    * while somebody types writes nothing.
    */
   readonly findTaken?: TakenFinder;
+  /** Says what a column could not hold. Asked where the one above is. */
+  readonly misfit?: ResolveOptions["misfit"];
   /** Resolves a stored key to an address. Same reason as the loader above. */
   readonly fileUrl?: ResolveOptions["fileUrl"];
 }
@@ -113,6 +115,7 @@ export function resolving(request: Admission): ResolveOptions {
     ...(request.record === null ? {} : { record: request.record }),
     ...(request.loadOptions === undefined ? {} : { loadOptions: request.loadOptions }),
     ...(request.findTaken === undefined ? {} : { findTaken: request.findTaken }),
+    ...(request.misfit === undefined ? {} : { misfit: request.misfit }),
     ...(request.fileUrl === undefined ? {} : { fileUrl: request.fileUrl }),
   };
 }

@@ -12,7 +12,9 @@ import type {
   Row,
   UniqueRequest,
 } from "@perchjs/core";
-import { findModel, findRelation, TextInput } from "@perchjs/core";
+import { TextInput } from "@perchjs/core";
+import { modelAt, NUMBERS } from "./column-fit.js";
+import { heldKey } from "./record-id.js";
 
 export type TakenFinder = (request: UniqueRequest) => Promise<readonly boolean[]>;
 
@@ -37,13 +39,25 @@ export function withUniqueness(
   return {
     findTaken: async ({ relations, field, values }) => {
       const owner = modelAt(adapter, model, relations);
+      const column =
+        owner === undefined
+          ? undefined
+          : adapter.meta(owner).fields.find((one) => one.name === field);
       // Not a column, so no row can hold it. The boot has already refused a
       // written field naming none.
-      if (owner === undefined || !adapter.meta(owner).fields.some(named(field))) {
-        return values.map(() => false);
-      }
+      if (owner === undefined || column === undefined) return values.map(() => false);
 
-      const wanted = [...new Set(values.map((one) => one.value))];
+      // A box gives text, and a column of numbers does not answer to text.
+      const typed = (value: unknown): unknown =>
+        NUMBERS.has(column.type) &&
+        (typeof value === "string" || typeof value === "number")
+          ? heldKey(column.type, value)
+          : value;
+      // An emptied box holds no number, and any number of rows may have none.
+      const wanted = [...new Set(values.map((one) => typed(one.value)))].filter(
+        (one) => one !== null,
+      );
+      if (wanted.length === 0) return values.map(() => false);
       const question = JSON.stringify([owner, field, wanted.map(String)]);
       let rows = read.get(question);
       if (rows === undefined) {
@@ -58,7 +72,8 @@ export function withUniqueness(
           (row) =>
             // One value was asked about, so every row that came back holds it,
             // whatever the column makes of its case.
-            (wanted.length === 1 || String(row[field]) === String(value)) &&
+            typed(value) !== null &&
+            (wanted.length === 1 || String(row[field]) === String(typed(value))) &&
             (record === undefined || String(row[key]) !== String(record[key])),
         ),
       );
@@ -87,26 +102,6 @@ async function holders(
   });
   return rows;
 }
-
-/** The model a repeater's rows are written to, from the form's own. */
-function modelAt(
-  adapter: DataAdapter,
-  model: string,
-  relations: readonly string[],
-): string | undefined {
-  let current: string | undefined = model;
-  for (const name of relations) {
-    const owner = findModel(adapter.ir(), current);
-    current = owner === undefined ? undefined : findRelation(owner, name)?.targetModel;
-    if (current === undefined) return undefined;
-  }
-  return current;
-}
-
-const named =
-  (name: string) =>
-  (one: { readonly name: string }): boolean =>
-    one.name === name;
 
 /**
  * A unique field in a form the panel does not write.

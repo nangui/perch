@@ -23,6 +23,7 @@ import { recordId } from "./record-id.js";
 import type { RegisteredResource } from "./resource-registry.js";
 import type { PanelDisks } from "./storage.token.js";
 import { withOptions } from "./relationship-options.js";
+import { withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 export interface CellWriteResponse {
@@ -87,6 +88,7 @@ export async function writeCell(request: CellWrite): Promise<CellWriteResponse> 
     shown: () => Promise.resolve(record),
     ...withOptions(data, model),
     ...withUniqueness(data, model),
+    ...withColumns(data, model),
     ...fileUrls(request.disks),
   });
 

@@ -30,6 +30,7 @@ import type {
   RelationMeta,
   RelationWrite,
   Row,
+  ScalarType,
   Search,
   Sort,
   WriteTree,
@@ -466,8 +467,16 @@ export class PrismaDataAdapter implements DataAdapter {
    * works until somebody has a `uuid`, and then it fails at the database.
    */
   #dataOf(model: string, tree: WriteTree): Record<string, unknown> {
-    const data: Record<string, unknown> = { ...tree.set };
-    const relations = this.meta(model).relations;
+    const { fields, relations } = this.meta(model);
+    const types = new Map(
+      fields.map((one) => [one.name, one.isList ? null : one.type]),
+    );
+    const data: Record<string, unknown> = Object.fromEntries(
+      Object.entries(tree.set ?? {}).map(([name, value]) => [
+        name,
+        typed(types.get(name), value),
+      ]),
+    );
 
     for (const [name, write] of Object.entries(tree.relations ?? {})) {
       const relation = relations.find((candidate) => candidate.name === name);
@@ -637,6 +646,33 @@ function gathered(raw: unknown): GroupKey {
   // No date: a timestamp is refused as a key, so one arriving here would mean
   // the audit above let through what it is there to stop.
   return typeof raw === "object" ? printed(raw) : null;
+}
+
+/**
+ * What a column of numbers is given, from the text a box holds.
+ *
+ * A form sends what was typed, and Prisma takes no text for an `Int`: it
+ * refuses the whole write. What is not a number is left as it came, for Prisma
+ * to refuse rather than for this to guess at.
+ */
+function typed(type: ScalarType | null | undefined, value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  if (type !== "Int" && type !== "BigInt" && type !== "Float" && type !== "Decimal") {
+    return value;
+  }
+
+  const text = value.trim();
+  // An emptied box holds no number, and zero is one.
+  if (text === "") return null;
+  const amount = Number(text);
+  if (!Number.isFinite(amount)) return value;
+  if (type === "Int" || type === "Float") return amount;
+
+  // The digits themselves where there are any: both of these columns keep more
+  // of them than a number does.
+  if (type === "Decimal") return /^-?\d+(\.\d+)?$/.test(text) ? text : amount;
+  if (/^-?\d+$/.test(text)) return BigInt(text);
+  return Number.isInteger(amount) ? BigInt(amount) : value;
 }
 
 /** Prisma names each function by underscoring it. */

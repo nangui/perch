@@ -51,6 +51,7 @@ import type { OptionLoader } from "./relationship-options.js";
 import { optionLoader, optionTarget, withOptions } from "./relationship-options.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
+import { withColumns } from "./column-fit.js";
 import { withUniqueness } from "./unique-values.js";
 
 const OPERATIONS = new Set<Operation>(["create", "edit", "view"]);
@@ -215,6 +216,7 @@ export class PanelOptionsController {
       record: null,
       ...withOptions(data, target.model),
       ...withUniqueness(data, target.model),
+      ...withColumns(data, target.model),
       ...fileUrls(this.#disks),
     });
 

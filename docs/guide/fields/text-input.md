@@ -62,6 +62,11 @@ export class PeopleResource implements PanelResource {
 }
 ```
 
+A number is written as its column types it, whatever the box sends. One the column cannot
+hold is refused on the field: a fraction in an `Int`, or more digits than an `Int`, a
+`BigInt` or a `Decimal` keeps. An emptied box writes `null`. To say it in your own words,
+give `.validationMessages({ numeric: "…" })`.
+
 `.password()` hides what is typed and never sends what is stored: on an edit the box opens
 empty, and leaving it empty keeps the value the row has. It does not hash anything. What
 reaches the column is what was typed, so hash it on the way in with
