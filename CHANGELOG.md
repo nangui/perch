@@ -3,6 +3,20 @@
 All notable changes to Perch. The seven `@perchjs/*` packages share this file and
 this version number — they are released together ([ADR 0008](docs/adr/0008-versioning-policy.md)).
 
+## 0.7.0 — 2027-01-01
+
+### Breaking
+
+- **core, ui, cli** — `TextColumn` and `TextEntry` take `.date()`, for a birthday or a due date: the day with no time beside it, in the list, on the record and in an exported file. It reads the day in UTC unless a zone is named, where `.dateTime()` reads the reader's own clock, so a day is the same one for everybody. The generator writes it for a column that holds a day.
+- **ui** — The filters' panel draws a `SelectFilter` over a relation: the rows of the other table by name, with a box to search them where the filter is searchable. They are asked for when the panel opens, on a list and under a relation manager. The row in use is always named, whether or not the first choices hold it.
+- **ui** — The list draws a button for each `ExportAction` its table declares, beside the one that creates. It asks for the rows on screen in the order they are in, on every page of them, and the browser saves the file. A list too long for one file says so and asks for a filter.
+- **core, nest** — `ExportAction`, among a table's header actions, exports what the list is showing as a CSV file: the same search, filters and order, and every column its reader is given. Values are written as the row holds them, dates as a spreadsheet reads them, and a text a spreadsheet would run is preceded by an apostrophe. Ten thousand rows at most unless `.limit()` says otherwise, refused past that rather than cut; `.delimiter(";")` is for an Excel that expects one, and `.authorize()` says who may take it. A column told to read its dates in a time zone that does not exist now stops the boot and is named, as a filter's already did.
+- **core, nest** — `SelectFilter` takes `.relationship("customer", "name")`, so a list is narrowed to the rows of one other row: the orders of one customer. The first fifty are offered by name, and `.searchable()` finds the rest. They are read when somebody asks for them, at `filters/:name/options` beside the list, so a page costs what it did. The boot refuses a filter whose relation is not held by the column it reads.
+
+### Fixed
+
+- **nest** — A list no longer answers 500 to a link whose filter names a row that has been deleted. It narrows to what the link asked for, and a key no row could have, such as `abc`, narrows nothing. The same key in a form's select no longer takes the form down, and a record's address past what its key can hold answers 404. A `BigInt` key larger than a JavaScript number is read by its digits, where it was rounded to the key of another row.
+
 ## 0.6.0 — 2026-12-31
 
 ### Breaking
