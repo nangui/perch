@@ -3,8 +3,10 @@
  */
 import {
   AvatarColumn,
+  CreateAction,
   DeleteAction,
   EditAction,
+  ExportAction,
   Schema,
   Table,
   TextColumn,
@@ -38,6 +40,7 @@ export class ObserversResource implements PanelResource {
         // travelling anyway, and correctly, because that column needs it.
         TextColumn.make("email").label("Address").visible(isWarden),
       ])
+      .headerActions([CreateAction.make().label("New observer"), ExportAction.make()])
       .actions([EditAction.make(), DeleteAction.make()])
       .defaultSort("name");
   }

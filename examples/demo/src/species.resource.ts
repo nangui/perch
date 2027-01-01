@@ -3,8 +3,10 @@
  */
 import {
   BadgeColumn,
+  CreateAction,
   DeleteAction,
   EditAction,
+  ExportAction,
   ImageColumn,
   ImageEntry,
   Schema,
@@ -90,6 +92,7 @@ export class SpeciesResource implements PanelResource {
         BadgeColumn.make("status").color(worry),
       ])
       .filters([SelectFilter.make("status").options(STATUS)])
+      .headerActions([CreateAction.make().label("New species"), ExportAction.make()])
       .actions([ViewAction.make(), EditAction.make(), DeleteAction.make()])
       .defaultSort("commonName");
   }

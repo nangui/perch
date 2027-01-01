@@ -19,7 +19,8 @@ import { SightingsResource } from "./sightings.resource.js";
 import { SightingsWidget } from "./sightings.widget.js";
 import { SitesResource } from "./sites.resource.js";
 import { SpeciesResource } from "./species.resource.js";
-import { QueryUserResolver } from "./who.js";
+import { RoleController } from "./role.controller.js";
+import { QueryUserResolver, WHO } from "./who.js";
 
 @Module({
   imports: [
@@ -34,13 +35,14 @@ import { QueryUserResolver } from "./who.js";
       widgets: [SightingsWidget, ReferenceWidget, CalendarWidget, CertaintyWidget],
       dataAdapter: DemoDataAdapter,
       userResolver: QueryUserResolver,
+      userMenu: WHO,
       // What the panel's own container may inject: the adapter needs the client.
       imports: [PrismaModule],
       // Records first: the reference tables are what it points at.
       navigationGroups: ["Records", "Reference"],
     }),
   ],
-  controllers: [ImagesController],
+  controllers: [ImagesController, RoleController],
   providers: [Seed],
 })
 export class AppModule {}

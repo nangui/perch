@@ -79,7 +79,8 @@ would any unauthenticated form.
 
 It has no authentication. Perch authenticates nobody and the demo has nobody to
 authenticate: everyone who opens it is the same anonymous visitor, which is
-what makes it a demo. An application puts its own guards on `forRoot`, and
+what makes it a demo. The menu at the foot of the page switches to a warden, who
+sees one column more; it keeps a word in a cookie and proves nothing. An application puts its own guards on `forRoot`, and
 [Users](../../docs/guide/users.md) says how.
 
 `/admin` sends a visitor to the first table their menu offers, which the panel

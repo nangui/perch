@@ -8,7 +8,9 @@
  * that matters would read exactly like this one.
  */
 import { describe, expect, it } from "vitest";
-import { isWarden, QueryUserResolver } from "./who.js";
+import { buildUserMenu } from "@perchjs/nest";
+import { RoleController } from "./role.controller.js";
+import { isWarden, QueryUserResolver, WHO } from "./who.js";
 
 const asking = (url: string): unknown => new QueryUserResolver().resolve({ url });
 
@@ -37,6 +39,42 @@ describe("who the demo thinks is asking", () => {
     ]) {
       expect(isWarden(asking(url)), `from ${url}`).toBe(false);
     }
+  });
+
+  it("is whoever was chosen last, until the address says otherwise", () => {
+    // The list asks for its own pages, and those addresses carry no `?as=`.
+    const asked = (url: string, cookie: string): unknown =>
+      new QueryUserResolver().resolve({ url, headers: { cookie } });
+    const list = "/admin/api/observers/records";
+
+    expect(isWarden(asked(list, "a=b; demo_role=warden"))).toBe(true);
+    expect(isWarden(asked(`${list}?as=visitor`, "demo_role=warden"))).toBe(false);
+    for (const wrong of ["demo_role=WARDEN", "not_demo_role=warden", "demo_role="]) {
+      expect(isWarden(asked(list, wrong)), wrong).toBe(false);
+    }
+  });
+
+  it("is chosen from the menu, which offers the other one", async () => {
+    const offered = async (role: string) =>
+      (await buildUserMenu(WHO, { role }))?.items.map((one) => one.href);
+    expect(await offered("visitor")).toEqual(["/as/warden"]);
+    expect(await offered("warden")).toEqual(["/as/visitor"]);
+
+    const kept: unknown[] = [];
+    const answer = new RoleController().become("warden", {
+      cookie: (...args: unknown[]) => kept.push(args),
+    });
+    expect(kept).toEqual([
+      ["demo_role", "warden", { httpOnly: true, sameSite: "lax" }],
+    ]);
+    // Where what a warden sees is.
+    expect(answer).toEqual({ url: "/admin/observers" });
+  });
+
+  it("keeps no role the demo does not have", () => {
+    const kept: unknown[] = [];
+    new RoleController().become("admin;", { cookie: (_, role) => kept.push(role) });
+    expect(kept).toEqual(["visitor"]);
   });
 
   it("answers for a request with no address at all", () => {

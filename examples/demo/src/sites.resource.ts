@@ -2,8 +2,10 @@
  * Where. Small on purpose: the demo needs one table that is simply a table.
  */
 import {
+  CreateAction,
   DeleteAction,
   EditAction,
+  ExportAction,
   Schema,
   Select,
   SelectFilter,
@@ -39,6 +41,7 @@ export class SitesResource implements PanelResource {
         TextColumn.make("habitat"),
       ])
       .filters([SelectFilter.make("habitat").options(HABITAT)])
+      .headerActions([CreateAction.make().label("New site"), ExportAction.make()])
       .actions([EditAction.make(), DeleteAction.make()])
       .defaultSort("name");
   }

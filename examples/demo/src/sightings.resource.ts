@@ -9,8 +9,10 @@ import {
   BadgeColumn,
   DateRangeFilter,
   DateTimePicker,
+  CreateAction,
   DeleteAction,
   EditAction,
+  ExportAction,
   ForceDeleteAction,
   RestoreAction,
   Schema,
@@ -106,6 +108,7 @@ export class SightingsResource implements PanelResource {
         DateRangeFilter.make("seenAt").label("Seen between"),
         TrashedFilter.make(),
       ])
+      .headerActions([CreateAction.make().label("New sighting"), ExportAction.make()])
       .actions([
         ViewAction.make().inModal(),
         EditAction.make(),
