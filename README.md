@@ -84,7 +84,27 @@ export class SpeciesResource implements PanelResource {
 </picture>
 
 That is the bird records panel in [`examples/demo`](examples/demo), whose
-[own version of this file](examples/demo/src/species.resource.ts) says a little more.
+[own version of this file](examples/demo/src/species.resource.ts) says a little more, the
+two buttons at the top included.
+
+A filter that searches another table, and a form, from the same panel:
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/filters-dark.webp">
+        <img alt="The list of sightings with its filters open: a search box under Species, and the species whose name matches what was typed" src="docs/images/filters.webp">
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/form-dark.webp">
+        <img alt="The form that edits a sighting: its species, observer and site, and a calendar open over the date it was seen" src="docs/images/form.webp">
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Start
 
