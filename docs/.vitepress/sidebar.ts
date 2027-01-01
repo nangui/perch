@@ -18,7 +18,7 @@ export const SITE = "https://nangui.github.io/perch";
 /** The path the site sits under, with a slash at both ends. */
 export const BASE = `${new URL(SITE).pathname.replace(/\/$/, "")}/`;
 
-/** How an address is built from a sidebar link. `/` is the guide's index. */
+/** How an address is built from a sidebar link. `/` is the front page. */
 export function addressOf(link: string): string {
   return `${SITE}${link === "/" ? "/index" : link}.md`;
 }
@@ -48,7 +48,7 @@ export const SIDEBAR: readonly SidebarSection[] = [
   {
     text: "Getting started",
     items: [
-      { text: "Introduction", link: "/" },
+      { text: "Introduction", link: "/introduction" },
       { text: "Installation", link: "/installation" },
       { text: "How the pieces fit", link: "/how-it-fits" },
       { text: "AI-assisted development", link: "/ai-assisted" },

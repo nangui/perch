@@ -1,6 +1,7 @@
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defineConfig } from "vitepress";
+import core from "../../packages/core/package.json" with { type: "json" };
 import { llmsTxt, servedMarkdown } from "./llms.js";
 import { BASE, SIDEBAR, SITE } from "./sidebar.js";
 
@@ -26,6 +27,29 @@ export default defineConfig({
   sitemap: { hostname: `${SITE}/` },
   cleanUrls: true,
   lastUpdated: true,
+
+  head: [
+    ["link", { rel: "icon", href: `${BASE}mark.svg`, type: "image/svg+xml" }],
+    ["meta", { property: "og:type", content: "website" }],
+    ["meta", { property: "og:site_name", content: "Perch" }],
+    // Whole, because whoever draws a shared link reads this from elsewhere.
+    ["meta", { property: "og:image", content: `${SITE}/social.png` }],
+    ["meta", { property: "og:image:width", content: "1200" }],
+    ["meta", { property: "og:image:height", content: "630" }],
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+  ],
+
+  /** What a shared link says, and the one address a search engine keeps. */
+  transformHead({ pageData, title, description }) {
+    const page = pageData.relativePath.replace(/(^|\/)index\.md$|\.md$/, "$1");
+    if (pageData.isNotFound === true) return [];
+    return [
+      ["link", { rel: "canonical", href: `${SITE}/${page}` }],
+      ["meta", { property: "og:url", content: `${SITE}/${page}` }],
+      ["meta", { property: "og:title", content: title }],
+      ["meta", { property: "og:description", content: description }],
+    ];
+  },
 
   /**
    * What the built site carries beyond its pages.
@@ -64,13 +88,28 @@ export default defineConfig({
   },
 
   themeConfig: {
+    logo: { light: "/mark.svg", dark: "/mark-dark.svg", alt: "" },
+
     nav: [
-      { text: "Guide", link: "/" },
+      { text: "Guide", link: "/introduction", activeMatch: "^/(?!upgrade).+" },
       {
-        text: "GitHub",
-        link: "https://github.com/nangui/perch",
+        // Read from the package, so the site cannot name a version by hand.
+        text: `v${core.version}`,
+        items: [
+          { text: "Upgrade guide", link: "/upgrade" },
+          {
+            text: "Changelog",
+            link: "https://github.com/nangui/perch/blob/main/CHANGELOG.md",
+          },
+          { text: "npm", link: "https://www.npmjs.com/package/@perchjs/nest" },
+        ],
       },
     ],
+
+    // Built into the site. Nothing a reader types leaves their browser.
+    search: { provider: "local" },
+
+    outline: { level: [2, 3] },
 
     // A copy, because VitePress takes a mutable sidebar and this one is shared
     // with the thing that builds llms.txt. Handing over the constant itself

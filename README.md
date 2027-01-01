@@ -11,6 +11,8 @@
 forms, search and dashboard. You never write any front end. If you know Laravel Filament,
 this is that idea for Node.
 
+**[Read the documentation](https://nangui.github.io/perch/)**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
   <img alt="A Perch dashboard: four figures, a curve of sightings by month and a ring of how certain they were" src="docs/images/dashboard.webp">
@@ -166,7 +168,7 @@ PostgreSQL, Prisma and Express are the only ones supported today.
 
 ## Go further
 
-- **[The guide](docs/guide/index.md)**, one page a subject.
+- **[The guide](https://nangui.github.io/perch/introduction)**, one page a subject.
 - **[The examples](examples/README.md)**. `examples/basic` runs without a database.
 - **[Why it is like this](docs/adr/README.md)**: 51 records in [`docs/adr/`](docs/adr/README.md),
   each with the rule that would reopen it.

@@ -29,7 +29,12 @@ import {
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GUIDE = join(ROOT, "docs", "guide");
 
-/** Every page on disk, as the link a sidebar would use for it. */
+/**
+ * Every page on disk, as the link a sidebar would use for it.
+ *
+ * Except the front page. It sells what the others explain, every page's own
+ * title leads back to it, and an agent is better served by the introduction.
+ */
 function pages(directory: string = GUIDE): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -38,7 +43,7 @@ function pages(directory: string = GUIDE): string[] {
     if (entry.isDirectory()) out.push(...pages(path));
     else if (entry.name.endsWith(".md")) {
       const link = `/${relative(GUIDE, path).replace(/\.md$/, "")}`;
-      out.push(link === "/index" ? "/" : link);
+      if (link !== "/index") out.push(link);
     }
   }
   return out.sort();

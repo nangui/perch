@@ -1,69 +1,126 @@
 ---
-title: Introduction
+layout: home
+markdownStyles: false
+title: Perch
+titleTemplate: An admin panel for NestJS
 ---
 
-# Perch
-
-You declare a resource in TypeScript and get a complete admin panel. You never write
-a front end.
-
-That is the whole idea, and everything in this documentation is a consequence of it.
-A resource says which Prisma model it is about, what its form holds and what its table
-shows; the panel serves the pages, resolves the state, checks the permissions and draws
-the screens.
+<Landing>
+<template #table>
 
 ```ts
-import { Schema, Select, Table, TextColumn, TextInput } from "@perchjs/core";
-import { PanelResource } from "@perchjs/nest";
+import { BadgeColumn, CreateAction, DeleteAction, EditAction, ExportAction, ImageColumn, SelectFilter, Table, TextColumn } from "@perchjs/core";
 
-@PanelResource({ model: "Person", slug: "people" })
-export class PeopleResource implements PanelResource {
-  form() {
-    return Schema.make([
-      TextInput.make("name").required(),
-      Select.make("countryId").options({ fr: "France", be: "Belgium" }).live(),
-      // Shown only once a country has been answered, and the panel decides
-      // that on the server, where the rule was written.
-      Select.make("cityId")
-        .options(({ get }): Record<string, string> =>
-          get("countryId") === "fr" ? { paris: "Paris" } : {},
-        )
-        .visible(({ get }) => Boolean(get("countryId"))),
-    ]);
-  }
+const COLORS = {
+  least: "success",
+  near: "neutral",
+  vulnerable: "warning",
+  endangered: "danger",
+} as const;
 
-  table() {
-    return Table.make().columns([TextColumn.make("name").label("Name")]);
+export const table = Table.make()
+  .columns([
+    ImageColumn.make("photoUrl").label("").circular(),
+    TextColumn.make("commonName").searchable().sortable(),
+    TextColumn.make("latinName").searchable(),
+    TextColumn.make("family").sortable(),
+    BadgeColumn.make("status").color(
+      (value) => COLORS[value as keyof typeof COLORS],
+    ),
+  ])
+  .filters([
+    SelectFilter.make("status").options({
+      least: "Least concern",
+      near: "Near threatened",
+      vulnerable: "Vulnerable",
+      endangered: "Endangered",
+    }),
+  ])
+  .headerActions([CreateAction.make(), ExportAction.make()])
+  .actions([EditAction.make(), DeleteAction.make()])
+  .defaultSort("commonName");
+```
+
+</template>
+<template #form>
+
+```ts
+import { DateTimePicker, Schema, Select, TextInput, Textarea, Toggle } from "@perchjs/core";
+
+export const form = Schema.make([
+  Select.make("speciesId")
+    .label("Species")
+    .relationship("species", "commonName")
+    .required(),
+  Select.make("observerId")
+    .label("Observer")
+    .relationship("observer")
+    .required(),
+  Select.make("siteId")
+    .label("Site")
+    .relationship("site")
+    .required(),
+  DateTimePicker.make("seenAt")
+    .label("Seen at")
+    .required(),
+  TextInput.make("count").numeric(1).default(1).required(),
+  Select.make("certainty")
+    .options({
+      certain: "Certain",
+      probable: "Probable",
+      possible: "Possible",
+    })
+    .required(),
+  Toggle.make("confirmed"),
+  Textarea.make("notes"),
+]);
+```
+
+</template>
+<template #dashboard>
+
+```ts
+import { Inject } from "@nestjs/common";
+import type { DataAdapter } from "@perchjs/core";
+import { Chart } from "@perchjs/core";
+import type { ChartWidget } from "@perchjs/nest";
+import { PANEL_DATA_ADAPTER, PanelWidget } from "@perchjs/nest";
+
+// The ring. Every card is a class like this one.
+@PanelWidget({ name: "certainty", sort: 4, columnSpan: 2 })
+export class CertaintyWidget implements ChartWidget {
+  constructor(
+    @Inject(PANEL_DATA_ADAPTER)
+    private readonly data: DataAdapter,
+  ) {}
+
+  async chart(): Promise<Chart> {
+    const groups = await this.data.groupBy({
+      model: "Sighting",
+      by: "certainty",
+    });
+
+    return Chart.make("How sure they were", "doughnut")
+      .description("Every sighting on the list")
+      .labels(groups.map((group) => String(group.key)))
+      .series(
+        "Sightings",
+        groups.map((group) => group.total),
+      );
   }
 }
 ```
 
-## What you are not writing
+</template>
+<template #install>
 
-No React. No route file. No fetch. No form state. The dependent `Select` above takes a
-round trip to the server and comes back resolved, and nothing in the browser was told how
-to do that.
+```sh
+npm install @perchjs/core @perchjs/nest @perchjs/prisma
+npm install -D @perchjs/prisma-generator @perchjs/cli
 
-## The one rule worth knowing first
+npx perch panel --write     # adds the panel to your application
+npx prisma generate         # tells it about your models
+```
 
-**The state is authoritative on the server.** When a field decides whether another is
-visible, or what options it offers, that decision is made where the rule was written.
-The browser is an interpreter: it draws what it is given and sends back what was typed.
-
-This is not a performance trade-off that was lost. It is what makes the rest possible.
-A condition evaluated in the browser is a condition an attacker can answer differently,
-and a panel where a hidden field can be saved by hand is not an admin panel, it is a form
-with decoration.
-
-## Where to go next
-
-- **[Installation](/installation)**: putting a panel into an existing NestJS application.
-- **[How the pieces fit](/how-it-fits)**: what each package does, and what happens on a
-  round trip.
-
-## Status
-
-Perch is in implementation. The four acceptance milestones pass, the packages are
-published together under one version, and the documentation is being written alongside.
-Every TypeScript example on this site is extracted and compiled against what the packages
-publish, so an example that stopped being true fails the build rather than you.
+</template>
+</Landing>
