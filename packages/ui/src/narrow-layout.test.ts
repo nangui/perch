@@ -53,6 +53,25 @@ function narrowBlockNaming(selector: string): string {
   return named.join("\n");
 }
 
+describe("a list's title and its buttons", () => {
+  /** What the sheet declares on this class alone, at any width. */
+  const rule = (name: string): string =>
+    new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`).exec(STYLES)?.[1] ?? "";
+
+  it("take a second line rather than the page's edge", () => {
+    // A long name, a create and an export are wider than a phone.
+    expect(rule("perch-list__header")).toContain("flex-wrap: wrap");
+    expect(rule("perch-list__actions")).toContain("flex-wrap: wrap");
+  });
+
+  it("start that line where the title starts", () => {
+    const tools = narrowBlockNaming(".perch-list__tools");
+    expect(/\.perch-list__tools\s*\{([^}]*)\}/.exec(tools)?.[1]).toMatch(
+      /margin-left: 0/,
+    );
+  });
+});
+
 describe("a form in a narrow window", () => {
   const narrow = (): string => narrowBlockNaming(".perch-layout__body");
 

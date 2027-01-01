@@ -14,12 +14,12 @@
   .perch-list__header {
     /* The space under every page's title, so what follows a list's starts
        where a dashboard's cards and a form's first field do. */
-    @apply flex gap-(--perch-space-5) items-baseline justify-between
+    @apply flex flex-wrap gap-(--perch-space-5) items-baseline justify-between
       mb-(--perch-space-8);
   }
 
   .perch-list__actions {
-    @apply flex gap-(--perch-space-4);
+    @apply flex flex-wrap gap-(--perch-space-4);
   }
 
   /* A heading's own margin is the browser's, and nothing asked for it.
@@ -48,6 +48,14 @@
 
   .perch-list__tools {
     @apply flex items-center gap-(--perch-space-3) ml-auto;
+  }
+
+  /* On the title's own line where it fits, and under it from its first letter
+     where it does not. */
+  @variant narrow {
+    .perch-list__tools {
+      margin-left: 0;
+    }
   }
 
   /* What narrows the rows at the start of the line, what shapes the table at
