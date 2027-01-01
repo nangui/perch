@@ -180,6 +180,64 @@ jobs:
         env:
           DATABASE_URL: postgresql://perch:perch@host.docker.internal:5432/demo
 
+  # ------------------------------------------------------------------- docs
+  #
+  # The guide, sent to GitHub Pages from every push to `main`, with the index an
+  # agent reads beside it. After `verify`, because that is what compiles every
+  # example in it: a page with a broken one is never the page a reader gets.
+  #
+  # It asks for one setting, once: Settings, Pages, Source, "GitHub Actions".
+  # Without it the first step fails and says so, and nothing else waits for it.
+  docs:
+    name: docs site
+    needs: verify
+    if: github.repository == 'nangui/perch' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+      pages: write
+      # How Pages knows the site comes from this workflow.
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/configure-pages@v6
+
+      # Full history: each page says when it last changed, and that is read from
+      # git. On a shallow clone they would all say today.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the site
+        run: pnpm --filter @perchjs/docs build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/.vitepress/dist
+
+      - uses: actions/deploy-pages@v5
+        id: deployment
+
   # ---------------------------------------------------------------- release
   #
   # Opens a version pull request while changesets are pending, and publishes

@@ -10,12 +10,13 @@
 /**
  * Where the guide is published.
  *
- * The one line to change when a domain is bought. Until then it is the
- * markdown in the repository, which is real, stable, and already the clean
- * markdown the llms.txt proposal asks a site to serve: what the guide is
- * written in is what a reader fetching these addresses receives.
+ * The one line to change when a domain is bought: the path the site is built
+ * for, the sitemap and every address in `llms.txt` are read off it.
  */
-export const SITE = "https://github.com/nangui/perch/blob/main/docs/guide";
+export const SITE = "https://nangui.github.io/perch";
+
+/** The path the site sits under, with a slash at both ends. */
+export const BASE = `${new URL(SITE).pathname.replace(/\/$/, "")}/`;
 
 /** How an address is built from a sidebar link. `/` is the guide's index. */
 export function addressOf(link: string): string {

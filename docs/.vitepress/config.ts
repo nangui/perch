@@ -1,8 +1,8 @@
-import { cpSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { defineConfig } from "vitepress";
-import { llmsTxt } from "./llms.js";
-import { SIDEBAR } from "./sidebar.js";
+import { llmsTxt, servedMarkdown } from "./llms.js";
+import { BASE, SIDEBAR, SITE } from "./sidebar.js";
 
 /**
  * The documentation site.
@@ -22,6 +22,8 @@ export default defineConfig({
   description:
     "An admin panel for NestJS. Declare a resource in TypeScript; never write a front end.",
   srcDir: "guide",
+  base: BASE,
+  sitemap: { hostname: `${SITE}/` },
   cleanUrls: true,
   lastUpdated: true,
 
@@ -50,13 +52,15 @@ export default defineConfig({
       }),
       "utf8",
     );
-    // Markdown and the directories holding it, named rather than excluded by
-    // what a path happens to contain: a page called `publications.md` has the
-    // word `public` in it.
-    cpSync(site.srcDir, site.outDir, {
-      recursive: true,
-      filter: (from) => statSync(from).isDirectory() || from.endsWith(".md"),
-    });
+    for (const page of globSync("**/*.md", { cwd: site.srcDir })) {
+      const copy = join(site.outDir, page);
+      mkdirSync(dirname(copy), { recursive: true });
+      writeFileSync(
+        copy,
+        servedMarkdown(readFileSync(join(site.srcDir, page), "utf8")),
+        "utf8",
+      );
+    }
   },
 
   themeConfig: {

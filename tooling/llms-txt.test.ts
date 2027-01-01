@@ -17,8 +17,14 @@ import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { llmsTxt } from "../docs/.vitepress/llms.js";
-import { addressOf, OPTIONAL_SECTIONS, SIDEBAR } from "../docs/.vitepress/sidebar.js";
+import { llmsTxt, servedMarkdown } from "../docs/.vitepress/llms.js";
+import {
+  addressOf,
+  BASE,
+  OPTIONAL_SECTIONS,
+  SIDEBAR,
+  SITE,
+} from "../docs/.vitepress/sidebar.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GUIDE = join(ROOT, "docs", "guide");
@@ -91,11 +97,43 @@ describe("llms.txt", () => {
   it("carries a note on a link, taken whole rather than to the wrapping", () => {
     const line = generated()
       .split("\n")
-      .find((one) => one.includes("guide/tables.md)"));
+      .find((one) => one.includes(`(${addressOf("/tables")})`));
 
     // The pages are wrapped at ninety columns, so a note cut at the first line
     // break ends mid-sentence. This one is a whole sentence and ends in a stop.
     expect(line).toContain(": A resource's `table()`");
     expect(line?.trimEnd().endsWith(".")).toBe(true);
+  });
+});
+
+describe("an address in the index", () => {
+  it("is on the site, and ends in the markdown the site serves there", () => {
+    expect(addressOf("/fields/select")).toBe(`${SITE}/fields/select.md`);
+    expect(addressOf("/")).toBe(`${SITE}/index.md`);
+    expect(new URL(SITE).hostname).not.toBe("github.com");
+  });
+
+  it("sits under the path the site is built for", () => {
+    // Built for another one, every page loads and none of its styles do.
+    expect(new URL(addressOf("/tables")).pathname).toBe(`${BASE}tables.md`);
+  });
+});
+
+describe("the markdown copy of a page", () => {
+  it("carries whole addresses where the page is written from the root", () => {
+    // VitePress puts the site's path in front of these for the HTML. Nobody does
+    // it for a copy, and `/fields/select` is then another site's page.
+    expect(servedMarkdown("A [Select](/fields/select) hides.")).toBe(
+      `A [Select](${SITE}/fields/select.md) hides.`,
+    );
+    expect(servedMarkdown("[Home](/) and [one](/tables#totals)")).toBe(
+      `[Home](${SITE}/index.md) and [one](${SITE}/tables.md#totals)`,
+    );
+  });
+
+  it("leaves the others as they are", () => {
+    const text = "[Users](./users), [out](https://example.com/a), [here](#there)";
+
+    expect(servedMarkdown(text)).toBe(text);
   });
 });

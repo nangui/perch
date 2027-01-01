@@ -56,6 +56,21 @@ export function summaryOf(guide: string, link: string): string | undefined {
   return paragraph.length > 0 ? paragraph.join(" ") : undefined;
 }
 
+/**
+ * A page as its markdown copy carries it.
+ *
+ * A link written from the site's root is right in the HTML, where VitePress
+ * puts the site's path in front of it. The copy is the source untouched, so the
+ * same link leaves the site altogether. Each becomes the whole address of the
+ * markdown it names, which is what a reader of the copy came for.
+ */
+export function servedMarkdown(page: string): string {
+  return page.replace(
+    /\]\((\/[^)#\s]*)(#[^)\s]*)?\)/g,
+    (_, link: string, anchor = "") => `](${addressOf(link)}${String(anchor)})`,
+  );
+}
+
 export interface LlmsOptions {
   /** Where the pages are, so the notes can be read off them. */
   readonly guide: string;
