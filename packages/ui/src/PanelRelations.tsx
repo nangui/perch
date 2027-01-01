@@ -14,6 +14,7 @@ import type { UploadedFile } from "./node-props.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { PanelForm } from "./PanelForm.js";
 import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
+import type { FilterOptions } from "./RelationFilter.js";
 import { PanelList } from "./PanelList.js";
 import type {
   SaveRequest,
@@ -73,6 +74,11 @@ type Asked =
 export interface PanelRelationsProps {
   readonly relations: readonly ManagedRelation[];
   readonly fetchPage: (relation: string, request: PageRequest) => Promise<RecordsPage>;
+  /** The rows a filter by a relation may be set to, on that manager's list. */
+  readonly filterOptions?: (
+    relation: string,
+    ...asked: Parameters<FilterOptions>
+  ) => ReturnType<FilterOptions>;
   readonly runAction: (
     relation: string,
     name: string,
@@ -165,6 +171,7 @@ const DETACH: ActionNode = {
 export function PanelRelations({
   relations,
   fetchPage,
+  filterOptions,
   runAction,
   actionForm,
   actionState,
@@ -535,6 +542,12 @@ export function PanelRelations({
               }
             : {})}
         fetchPage={(request) => fetchPage(one.relation, request)}
+        {...(filterOptions === undefined
+          ? {}
+          : {
+              filterOptions: (...asked: Parameters<FilterOptions>) =>
+                filterOptions(one.relation, ...asked),
+            })}
         runAction={(name, ids, data, idempotencyKey) =>
           runAction(one.relation, name, ids, data, idempotencyKey)
         }

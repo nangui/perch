@@ -700,6 +700,54 @@ describe("a shell that says too little", () => {
     });
   });
 
+  it("asks for the rows a filter by a relation may be set to", async () => {
+    const list = paged(1);
+    const declared = {
+      ...list,
+      columns: {
+        ...list.columns,
+        filters: [
+          {
+            type: "SelectFilter",
+            name: "teamId",
+            relationship: true,
+            searchable: true,
+          },
+        ],
+      },
+    };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ options: [{ value: "7", label: "Red" }] }),
+    });
+    act(() => {
+      mount(
+        element({
+          payload: JSON.stringify(declared),
+          api: "/admin/api/people",
+          operation: "list",
+          title: "People",
+        }),
+      );
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(callArgs(0)[0]).toBe("/admin/api/people/filters/teamId/options");
+
+    fireEvent.click(screen.getByLabelText("Team id"));
+    await screen.findByRole("option", { name: "Red" });
+    fireEvent.change(screen.getByRole("combobox", { name: /^Search/ }), {
+      target: { value: "a&b" },
+    });
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(callArgs(1)[0]).toBe("/admin/api/people/filters/teamId/options?term=a%26b");
+  });
+
   it("puts a filter's value in the query string, and in the address", async () => {
     const declared = {
       ...paged(1),

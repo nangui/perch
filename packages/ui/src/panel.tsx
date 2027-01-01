@@ -28,6 +28,7 @@ import type { Brand } from "./PanelBrand.js";
 import type { NavigationGroup } from "./PanelNav.js";
 import type { ActionAnswer, PageRequest, RecordsPage } from "./PanelList.js";
 import { PanelList } from "./PanelList.js";
+import type { ListSelectOption } from "./ListSelect.js";
 import type { ManagedRelation } from "./PanelRelations.js";
 import { PanelRelations } from "./PanelRelations.js";
 import type { WidgetCard, WidgetFigures } from "./PanelWidgets.js";
@@ -98,6 +99,7 @@ export function mount(element: HTMLElement): void {
           title={title}
           {...(flash === undefined ? {} : { flash })}
           fetchPage={(request) => records(api, request)}
+          filterOptions={(name, term) => filterOptions(api, name, term)}
           runAction={(name, ids, data, key) => runAction(api, name, ids, data, key)}
           exportList={(name, request) => exportList(api, name, request)}
           writeCell={(id, path, value) => writeCell(api, id, path, value)}
@@ -182,6 +184,9 @@ export function mount(element: HTMLElement): void {
             // manager's own routes. That the base changes and nothing else is
             // what the addresses were shaped for.
             fetchPage={(relation, request) => records(under(relation), request)}
+            filterOptions={(relation, name, term) =>
+              filterOptions(under(relation), name, term)
+            }
             runAction={(relation, name, ids, data, key) =>
               runAction(under(relation), name, ids, data, key)
             }
@@ -625,6 +630,23 @@ async function records(
   }
 
   return (await response.json()) as RecordsPage;
+}
+
+/** The rows a filter by a relation may be set to, or those a term finds. */
+async function filterOptions(
+  api: string,
+  name: string,
+  term?: string,
+): Promise<readonly ListSelectOption[]> {
+  const query = term === undefined ? "" : `?${String(new URLSearchParams({ term }))}`;
+  const response = await fetch(
+    `${api}/filters/${encodeURIComponent(name)}/options${query}`,
+    { headers: { accept: "application/json" } },
+  );
+  if (!response.ok) {
+    throw new Error(`/filters answered ${String(response.status)}`);
+  }
+  return ((await response.json()) as { options: readonly ListSelectOption[] }).options;
 }
 
 /**

@@ -14,6 +14,8 @@ import { headingOf } from "./heading.js";
 import { AppliedFilters } from "./AppliedFilters.js";
 import { appliedFilters } from "./applied-filters.js";
 import { ListSelect } from "./ListSelect.js";
+import type { FilterOptions } from "./RelationFilter.js";
+import { RelationFilter } from "./RelationFilter.js";
 import { IconMark } from "./icons.js";
 import { ColumnMenu, hiddenAtFirst } from "./ColumnMenu.js";
 import { Notice } from "./notice.js";
@@ -125,6 +127,11 @@ export interface PanelListProps {
     request: Pick<PageRequest, "sort" | "search" | "filters">,
   ) => Promise<void>;
   /**
+   * Asks for the rows a filter by a relation may be set to. Absent means no
+   * such filter is drawn: there would be nothing in it to choose.
+   */
+  readonly filterOptions?: FilterOptions;
+  /**
    * Writes one cell, and answers with what it holds now.
    *
    * Absent means the table draws no cell controls: nobody would carry them out.
@@ -203,6 +210,7 @@ export function PanelList({
   onPage,
   flash,
   exportList,
+  filterOptions,
   runAction,
   writeCell,
   actionForm,
@@ -727,6 +735,7 @@ export function PanelList({
             button: filterButton,
           },
           listId,
+          filterOptions,
         )}
         <ColumnMenu
           columns={page.columns.columns}
@@ -1060,9 +1069,12 @@ function narrowing(
   // The list's own id, so a filter's name has an id to be pointed at by: two
   // lists on one page may declare a filter of the same name.
   base: string,
+  ask: FilterOptions | undefined,
 ): ReactNode {
   const searchable = page.columns.searchable === true;
-  const filters = page.columns.filters.filter(drawable);
+  const filters = page.columns.filters.filter((one) =>
+    one.relationship === true ? ask !== undefined : drawable(one),
+  );
   if (find === undefined || (!searchable && filters.length === 0)) return null;
 
   return (
@@ -1162,6 +1174,22 @@ function narrowing(
                       <span className="perch-list__narrow-name">{named}</span>
                       <input {...shared} type="text" />
                     </label>
+                  );
+                }
+                if (filter.relationship === true) {
+                  if (ask === undefined) return null;
+                  return (
+                    <RelationFilter
+                      key={filter.name}
+                      id={`${base}-filter-${filter.name}`}
+                      filter={filter}
+                      named={named}
+                      value={shared.value}
+                      onValueChange={(value) => {
+                        shared.onChange({ target: { value } });
+                      }}
+                      ask={ask}
+                    />
                   );
                 }
                 // A choice with nothing to choose from is a control that can only be

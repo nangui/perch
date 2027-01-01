@@ -34,7 +34,8 @@ export interface SearchableSelectProps {
   /** What the server sent with the form: the window, before any typing. */
   readonly options: readonly SearchableOption[];
   readonly status: FieldStatus;
-  readonly binding: ControlBinding;
+  /** Its id, and whatever a field's shell adds. A list's filter has no shell. */
+  readonly binding: Partial<ControlBinding> & Pick<ControlBinding, "id">;
   readonly placeholder?: string;
   /** Names the search box. The field's own label, not its id. */
   readonly label: string;
