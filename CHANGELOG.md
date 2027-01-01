@@ -6,6 +6,13 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.2 — 2027-01-01
+
+### Fixed
+
+- **ui** — An optional `Select` can be emptied, with a cross beside its value. Once something had been chosen there was no way back to nothing. A required, disabled or read-only one has no cross.
+- **core, nest** — A field left empty over a column that takes no `null` is a message on the field, even where the form does not declare `.required()`. The save failed with a 500. It is asked after `mutateFormDataBeforeCreate` and `mutateFormDataBeforeSave`, so a value filled in there is not reported missing, and not at all where a resource writes the record itself.
+
 ## 0.8.1 — 2027-01-01
 
 ### Fixed
