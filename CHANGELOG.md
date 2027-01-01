@@ -6,6 +6,14 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.7 — 2027-01-01
+
+### Fixed
+
+- **prisma-generator** — `prisma generate` prints the release of the generator that ran: it said `Generated Perch IR (0.0.0)` whichever one was installed.
+- **ui** — A confirmation with no wording of its own says what it is about: "Delete this record?" over what the table shows of the row, or "Delete 3 records?" over a selection, with the action's name on the button. It said "Are you sure?" and "Confirm". A heading, a description or a label passed to `.requiresConfirmation()` is used as it was.
+- **ui** — `Radio`, `ToggleButtons` and a `Select` of several can be emptied. An optional radio answered by mistake kept an answer for good. The first two draw a "Clear" button beside their label and write `null`; the last has the cross a single select has and writes an empty list. A required, disabled or read-only field has neither. A `.grouped()` set also keeps its rounded end while a change is unsaved.
+
 ## 0.8.6 — 2027-01-01
 
 ### Fixed
