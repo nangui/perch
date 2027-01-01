@@ -519,16 +519,21 @@ export interface BlankField extends ColumnValue {
   readonly said?: string;
 }
 
-/** `blanks` is given every field the write leaves empty, where one is passed. */
+/**
+ * `blanks` is given every field the write leaves empty, where one is passed, and
+ * `shortened` the path of every repeater it deletes a row of.
+ */
 export function dehydrate(
   result: ResolveResult,
   options: ResolveOptions,
   blanks: BlankField[] = [],
+  shortened: string[] = [],
 ): DehydratedWrite {
   const written = branch(result.root.children, result, options, options.record, {
     relations: [],
     created: options.record === undefined,
     blanks,
+    shortened,
   });
   return { ...written, set: written.set ?? {} };
 }
@@ -538,6 +543,7 @@ interface Writing {
   readonly relations: readonly string[];
   readonly created: boolean;
   readonly blanks: BlankField[];
+  readonly shortened: string[];
 }
 
 function branch(
@@ -658,6 +664,7 @@ function rowsOf(
       relations: [...at.relations, field.state.relationship ?? field.name],
       created: !existing.has(key),
       blanks,
+      shortened: at.shortened,
     });
     const id = existing.get(key)?.[field.state.rowKey ?? DEFAULT_ROW_KEY];
     if (id === undefined) {
@@ -677,6 +684,7 @@ function rowsOf(
   const remove = [...existing]
     .filter(([key]) => opened.has(key) && !kept.has(key))
     .map(([, row]) => row[field.state.rowKey ?? DEFAULT_ROW_KEY] as Id);
+  if (remove.length > 0) at.shortened.push(node.path);
 
   return {
     ...(create.length === 0 ? {} : { create }),

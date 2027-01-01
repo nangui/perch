@@ -47,7 +47,7 @@ export type {
   SortDirection,
   WriteTree,
 } from "./data-adapter.js";
-export { narrowingOf, StillUsedError } from "./data-adapter.js";
+export { AlreadyTakenError, narrowingOf, StillUsedError } from "./data-adapter.js";
 
 // Relation paths: validation, include plans, safe reads.
 export type { PathErrorReason, ResolvedPath } from "./path.js";

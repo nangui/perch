@@ -41,6 +41,7 @@ import {
   findModel,
   findRelation,
   SOFT_DELETE_FIELD,
+  AlreadyTakenError,
   StillUsedError,
 } from "@perchjs/core";
 
@@ -289,10 +290,17 @@ export class PrismaDataAdapter implements DataAdapter {
   }
 
   async update(model: string, id: Id, data: WriteTree): Promise<Row> {
-    const row = (await this.#delegate(model).update({
-      where: { [this.meta(model).primaryKey.name]: id },
-      data: this.#dataOf(model, data),
-    })) as Row;
+    let row: Row;
+    try {
+      row = (await this.#delegate(model).update({
+        where: { [this.meta(model).primaryKey.name]: id },
+        data: this.#dataOf(model, data),
+      })) as Row;
+    } catch (cause) {
+      throw keptByOthers(cause) && this.#destroys(model, data)
+        ? new StillUsedError({ cause })
+        : cause;
+    }
     return this.#widened(model, [row], undefined)[0] ?? row;
   }
 
@@ -368,7 +376,24 @@ export class PrismaDataAdapter implements DataAdapter {
     // Nothing to lift on a model with no mark, and answering zero says so
     // without pretending a row changed.
     if (!this.meta(model).hasSoftDelete) return 0;
-    return await this.#mark(model, ids, null);
+    try {
+      return await this.#mark(model, ids, null);
+    } catch (cause) {
+      throw codeOf(cause) === UNIQUE ? new AlreadyTakenError({ cause }) : cause;
+    }
+  }
+
+  /** Whether a write destroys a row at any depth, where marking is not enough. */
+  #destroys(model: string, { relations = {} }: WriteTree): boolean {
+    return Object.entries(relations).some(([name, write]) => {
+      const target = this.meta(model).relations.find((one) => one.name === name);
+      if (target === undefined) return false;
+      const inner = target.targetModel;
+      return (
+        ((write.delete ?? []).length > 0 && !this.meta(inner).hasSoftDelete) ||
+        (write.update ?? []).some(({ data }) => this.#destroys(inner, data))
+      );
+    });
   }
 
   /** Sets or clears the tombstone, and answers how many rows moved. */
@@ -746,6 +771,25 @@ function typed(type: ScalarType | null | undefined, value: unknown): unknown {
 
 /** What Prisma calls a row others point at, when asked to destroy it. */
 const FOREIGN_KEY = "P2003";
+
+/** What it calls a value that another row already holds. */
+const UNIQUE = "P2002";
+
+/**
+ * Whether a write broke a foreign key by destroying a row.
+ *
+ * Prisma has one code for that and for a key that points at nothing, and a save
+ * can do both. PostgreSQL words the second as an insert. A server speaking
+ * another language words it otherwise, and then the code has to do.
+ */
+function keptByOthers(error: unknown): boolean {
+  if (codeOf(error) !== FOREIGN_KEY) return false;
+  const { meta } = error as {
+    meta?: { driverAdapterError?: { cause?: { originalMessage?: unknown } } };
+  };
+  const said = meta?.driverAdapterError?.cause?.originalMessage;
+  return typeof said !== "string" || !said.startsWith("insert or update");
+}
 
 /** Read off the error's shape: its class comes from a client this never imports. */
 function codeOf(error: unknown): unknown {

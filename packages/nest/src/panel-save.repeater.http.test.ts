@@ -22,11 +22,12 @@ import type {
   Schema as SchemaTree,
   WriteTree,
 } from "@perchjs/core";
-import { Repeater, Schema, TextInput } from "@perchjs/core";
+import { Repeater, Schema, StillUsedError, TextInput } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
 import { PanelResource } from "./resource.js";
+import type { SaveResponse } from "./save-response.js";
 import { key, model, scalar } from "./__fixtures__/ir.js";
 
 const META = model({
@@ -74,6 +75,8 @@ let posts: Row[] = [];
 let sections: Section[] = [];
 let nextSection = 1;
 let refuse = false;
+/** Sections something else points at, which the database would keep. */
+let held: readonly Id[] = [];
 
 /**
  * Writes the relation, and can be put back the way it was.
@@ -107,6 +110,7 @@ class MemoryAdapter implements DataAdapter {
     return Promise.resolve(row);
   }
   update(_model: string, id: Id, data: WriteTree): Promise<Row> {
+    if (held.includes(id)) throw new StillUsedError();
     const at = posts.findIndex((row) => row["id"] === id);
     posts[at] = { ...posts[at], ...data.set };
     this.#writeRelations(data);
@@ -174,6 +178,7 @@ class MemoryAdapter implements DataAdapter {
       }
     }
     for (const id of write.delete ?? []) {
+      if (held.includes(id)) throw new StillUsedError();
       sections = sections.filter((section) => section.id !== id);
     }
   }
@@ -213,6 +218,7 @@ beforeEach(async () => {
   ];
   nextSection = 12;
   refuse = false;
+  held = [];
 
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -310,6 +316,41 @@ describe("editing a repeater over HTTP", () => {
 
     expect(sections.find((s) => s.id === 10)?.label).toBe("First");
     expect(sections.find((s) => s.id === 11)?.label).toBe("Second");
+  });
+});
+
+describe("removing a row that others still use", () => {
+  const remove = (title: string, items: string[]): Promise<Response> =>
+    fetch(`${url}/admin/api/posts/1`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        state: { title, items, "items.10.label": "Changed" },
+        opened: { rows: { items: ["10", "11"] } },
+      }),
+    });
+
+  it("is said on the repeater, and nothing is written", async () => {
+    held = [11];
+    const response = await remove("Renamed", ["10"]);
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as SaveResponse;
+    const said =
+      "Not saved: other records still use a row you removed. Reload the page to see it again.";
+    // By the repeater's own name, which is not its relation's.
+    expect(answer.errors).toEqual({ items: said });
+    expect(answer.payload?.errors).toEqual({ items: said });
+    expect(answer.notification).toBeUndefined();
+    expect(labels()).toEqual(["First", "Second"]);
+    expect(posts[0]?.["title"]).toBe("Post");
+  });
+
+  it("is nobody's message where the save removed no row", async () => {
+    // Said by something else then, a hook of the application's for one, and a
+    // sentence about a removed row would be an invention.
+    held = [1];
+    expect((await remove("Renamed", ["10", "11"])).status).toBe(500);
   });
 });
 

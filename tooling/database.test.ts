@@ -19,7 +19,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { SCHEMAS } from "./schemas.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DataAdapter, Id, Ir, Row } from "@perchjs/core";
-import { StillUsedError } from "@perchjs/core";
+import { AlreadyTakenError, StillUsedError } from "@perchjs/core";
 import { PrismaDataAdapter } from "@perchjs/prisma";
 
 const DATABASE_URL = process.env["DATABASE_URL"];
@@ -94,6 +94,7 @@ beforeAll(async () => {
   await adapter.forceDelete("Comment", await ids("Comment"));
   await adapter.forceDelete("Post", await ids("Post"));
   await adapter.forceDelete("Author", await ids("Author"));
+  await adapter.forceDelete("Berth", await ids("Berth"));
   await adapter.forceDelete("Port", await ids("Port"));
   await adapter.forceDelete("Country", await ids("Country"));
 }, 120_000);
@@ -621,6 +622,81 @@ withDatabase("writing, against a real database", () => {
       adapter.transaction((tx) => tx.forceDelete("Country", [id])),
     ).rejects.toBeInstanceOf(StillUsedError);
     expect(await adapter.findOne("Country", id)).toMatchObject({ name: "Norway" });
+  });
+
+  it("says the same of a row a repeater drops, and writes nothing of the save", async () => {
+    const country = await adapter.create("Country", {
+      set: { name: "Denmark" },
+      relations: { ports: { create: [{ set: { name: "Aarhus" } }] } },
+    });
+    const id = country["id"] as Id;
+    const read = (): Promise<Row | null> =>
+      adapter.findOne("Country", id, { include: { ports: true } });
+    const [port] = (await read())?.["ports"] as Row[];
+    const portId = port?.["id"] as Id;
+    await adapter.create("Berth", {
+      set: { name: "East" },
+      relations: { port: { connect: [portId] } },
+    });
+
+    const save = adapter.transaction((tx) =>
+      tx.update("Country", id, {
+        set: { name: "Danmark" },
+        relations: { ports: { delete: [portId] } },
+      }),
+    );
+    await expect(save).rejects.toBeInstanceOf(StillUsedError);
+    expect(await read()).toMatchObject({
+      name: "Denmark",
+      ports: [{ name: "Aarhus" }],
+    });
+  });
+
+  it("does not blame a dropped row for a key that points at nothing", async () => {
+    const author = await adapter.create("Author", {
+      set: { name: "Ari", email: "ari@example.com" },
+      relations: { posts: { create: [{ set: { title: "Dropped" } }] } },
+    });
+    const posts = await adapter.findMany({
+      model: "Post",
+      clauses: [{ path: "title", operator: "equals", value: "Dropped" }],
+    });
+    const wrong = adapter.update("Author", author["id"] as Id, {
+      set: { countryId: 999_999 },
+      relations: { posts: { delete: [posts.rows[0]?.["id"] as Id] } },
+    });
+    await expect(wrong).rejects.toMatchObject({ code: "P2003" });
+  });
+
+  it("says a value was taken where a restore would hold it twice", async () => {
+    // Written by hand in a migration, which is how a model that hides its rows
+    // lets go of their values: Prisma's own `@unique` keeps them.
+    await pool?.query(
+      `CREATE UNIQUE INDEX live_body ON "${SCHEMAS.queries}"."Comment" ("body") ` +
+        `WHERE "deletedAt" IS NULL AND "body" LIKE 'clash%'`,
+    );
+    try {
+      await adapter.create("Author", {
+        set: { name: "Liv", email: "liv@example.com" },
+        relations: { posts: { create: [{ set: { title: "Clash" } }] } },
+      });
+      const posts = await adapter.findMany({
+        model: "Post",
+        clauses: [{ path: "title", operator: "equals", value: "Clash" }],
+      });
+      const post = { connect: [posts.rows[0]?.["id"] as Id] };
+      const write = { set: { body: "clash" }, relations: { post } };
+      const hidden = (await adapter.create("Comment", write))["id"] as Id;
+      await adapter.delete("Comment", [hidden]);
+      await adapter.create("Comment", write);
+
+      await expect(adapter.restore("Comment", [hidden])).rejects.toBeInstanceOf(
+        AlreadyTakenError,
+      );
+      expect(await adapter.findOne("Comment", hidden)).toBeNull();
+    } finally {
+      await pool?.query(`DROP INDEX "${SCHEMAS.queries}".live_body`);
+    }
   });
 
   it("leaves a marked row out of a page and out of its total", async () => {

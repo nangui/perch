@@ -315,6 +315,20 @@ export class StillUsedError extends Error {
   }
 }
 
+/**
+ * A row that could not come back, because another holds a value only one may.
+ *
+ * Thrown by an adapter from `restore`, for the reason the one above exists: a
+ * reader can change the other row, or leave this one where it is.
+ */
+export class AlreadyTakenError extends Error {
+  override readonly name = "AlreadyTakenError";
+
+  constructor(options?: ErrorOptions) {
+    super("Another record holds a value only one may have.", options);
+  }
+}
+
 export interface DataAdapter {
   /** Resolved once at bootstrap and cached; never called on a hot path. */
   ir(): Ir;
@@ -358,6 +372,10 @@ export interface DataAdapter {
   groupBy(query: GroupQuery): Promise<readonly GroupCount[]>;
   findOne(model: string, id: Id, options?: ReadOptions): Promise<Row | null>;
   create(model: string, data: WriteTree): Promise<Row>;
+  /**
+   * Throws a `StillUsedError` where the write destroys a row that others point
+   * at, a repeater's for instance, and writes nothing.
+   */
   update(model: string, id: Id, data: WriteTree): Promise<Row>;
   /**
    * Marks the rows deleted on a soft-deleting model, and destroys them on every
@@ -383,8 +401,8 @@ export interface DataAdapter {
    * were asked for — one already live was never marked.
    *
    * May fail on a unique column: an address a hidden row still holds can have
-   * been taken while it was hidden. That is a constraint error to report, not
-   * one to work around.
+   * been taken while it was hidden. That is an `AlreadyTakenError`, to report
+   * and not to work around, and it lifts none of them.
    */
   restore(model: string, ids: readonly Id[]): Promise<number>;
 

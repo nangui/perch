@@ -27,6 +27,7 @@ import {
   TextColumn,
   TextInput,
   TextInputColumn,
+  AlreadyTakenError,
   StillUsedError,
 } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -61,6 +62,9 @@ const told: string[] = [];
 
 /** Rows the database would not let go of, because others point at them. */
 const used = new Set<Id>();
+
+/** Rows holding a value another one has taken since they were hidden. */
+const taken = new Set<Id>();
 
 /** What a hook was handed, so a test can say what the panel offered it. */
 const offered: { create?: WriteTree; update?: [Row, WriteTree] } = {};
@@ -123,6 +127,7 @@ class MemoryAdapter implements DataAdapter {
   }
   restore(_model: string, ids: readonly Id[]): Promise<number> {
     touched.push("restore");
+    if (ids.some((id) => taken.has(id))) return Promise.reject(new AlreadyTakenError());
     return Promise.resolve(ids.length);
   }
   attach(): Promise<void> {
@@ -450,6 +455,37 @@ describe("a resource told a row was deleted", () => {
       }
     },
   );
+
+  it("is answered where a restored row holds a value taken since", async () => {
+    taken.add(1);
+    try {
+      const url = await serve();
+      const one = await act(url, "/admin/api/handled", "RestoreAction", { ids: [1] });
+      const two = await act(url, "/admin/api/handled", "RestoreAction", {
+        ids: [1, 2],
+      });
+
+      expect([one.status, two.status]).toEqual([200, 200]);
+      expect(await one.json()).toEqual({
+        processed: 0,
+        refused: 1,
+        notification: {
+          title: "Not restored: another record now has a value only one may have.",
+          tone: "danger",
+        },
+      });
+      expect(await two.json()).toMatchObject({
+        processed: 0,
+        refused: 2,
+        notification: {
+          title:
+            "None was restored: another record now has a value only one may have, for at least one of them.",
+        },
+      });
+    } finally {
+      taken.clear();
+    }
+  });
 
   it("says nothing about a restore, which is not a delete", async () => {
     const url = await serve();

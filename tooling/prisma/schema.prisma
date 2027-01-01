@@ -54,6 +54,16 @@ model Port {
   countryId Int
 
   country Country @relation(fields: [countryId], references: [id])
+  berths  Berth[]
+}
+
+/// Keeps its port: the database refuses to let one go that has a berth.
+model Berth {
+  id     Int    @id @default(autoincrement())
+  name   String @db.VarChar(80)
+  portId Int
+
+  port Port @relation(fields: [portId], references: [id])
 }
 
 model Author {

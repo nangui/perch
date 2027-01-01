@@ -25,7 +25,14 @@ import type {
   Schema as SchemaTree,
   WriteTree,
 } from "@perchjs/core";
-import { FileUpload, Schema, TextColumn, TextInput } from "@perchjs/core";
+import {
+  FileUpload,
+  Repeater,
+  Schema,
+  StillUsedError,
+  TextColumn,
+  TextInput,
+} from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Authorization } from "./authorization.js";
 import type { PanelAssets } from "./panel-assets.js";
@@ -131,6 +138,9 @@ class MemoryAdapter implements DataAdapter {
     return Promise.resolve(row);
   }
   update(name: string, id: Id, data: WriteTree): Promise<Row> {
+    if (data.relations?.["replies"]?.delete !== undefined) {
+      return Promise.reject(new StillUsedError());
+    }
     const at = comments.findIndex((row) => row["id"] === id);
     if (at === -1 || name !== "Comment") throw new Error("no such row");
     const row: Row = { ...comments[at], ...data.set };
@@ -305,6 +315,25 @@ describe("editing a child", () => {
     expect(comments.find((row) => row["id"] === 10)).toMatchObject({
       body: "Reworded",
       postId: 1,
+    });
+  });
+
+  it("says on a repeater that others still use the row it removed", async () => {
+    fields = [Repeater.make("replies").schema([TextInput.make("text")])];
+    comments = [{ id: 10, body: "x", postId: 1, replies: [{ id: 5, text: "y" }] }];
+    const response = await fetch(`${url}/admin/api/posts/1/relations/comments/10`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        state: { replies: [] },
+        opened: { rows: { replies: ["5"] } },
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { errors: unknown }).errors).toEqual({
+      replies:
+        "Not saved: other records still use a row you removed. Reload the page to see it again.",
     });
   });
 

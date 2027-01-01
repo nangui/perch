@@ -15,7 +15,13 @@ import type {
   ResolveOptions,
   Row,
 } from "@perchjs/core";
-import { dehydrate, movedSince, openedAgain, serialise } from "@perchjs/core";
+import {
+  dehydrate,
+  movedSince,
+  openedAgain,
+  serialise,
+  StillUsedError,
+} from "@perchjs/core";
 import type { Admission } from "./admission.js";
 import { admit } from "./admission.js";
 import { readOpened, readState } from "./form-body.js";
@@ -30,6 +36,11 @@ const TAKEN =
 const KEPT =
   "This changed while the form was open. What you typed is still here, " +
   "and saving again replaces the new value.";
+
+/** On the repeater: the row itself is no longer there to say it of. */
+const STILL_USED =
+  "Not saved: other records still use a row you removed. " +
+  "Reload the page to see it again.";
 
 export interface SaveRequest extends Omit<
   Admission,
@@ -48,6 +59,14 @@ export type Judged =
       readonly blanks: readonly BlankField[];
       /** The refusal, with its form to draw, for what such a caller finds. */
       readonly refuse: (errors: FieldErrors) => SaveResponse;
+      /**
+       * The answer to a write that failed because others still use a row this
+       * form removed, and nothing for any other failure.
+       *
+       * Every repeater that lost a row says so where several did: which of them
+       * the database meant is not something it tells.
+       */
+      readonly kept: (error: unknown) => SaveResponse | undefined;
       /**
        * What the form is open on once this is written.
        *
@@ -140,13 +159,19 @@ export async function judgeSave(request: SaveRequest): Promise<Judged> {
   }
 
   const blanks: BlankField[] = [];
+  const shortened: string[] = [];
+  const refuse = (found: FieldErrors): SaveResponse => ({
+    errors: found,
+    payload: serialise({ ...tree, errors: found }),
+  });
   return {
-    write: dehydrate(tree, options, blanks),
+    write: dehydrate(tree, options, blanks, shortened),
     blanks,
-    refuse: (found) => ({
-      errors: found,
-      payload: serialise({ ...tree, errors: found }),
-    }),
+    refuse,
+    kept: (error) =>
+      error instanceof StillUsedError && shortened.length > 0
+        ? refuse(Object.fromEntries(shortened.map((path) => [path, STILL_USED])))
+        : undefined,
     reopen: async (read) => {
       if (compared === undefined) return {};
       try {

@@ -21,6 +21,7 @@ import type {
   Table,
 } from "@perchjs/core";
 import {
+  AlreadyTakenError,
   DeleteAction,
   DetachAction,
   actsOn,
@@ -348,12 +349,9 @@ export async function carryAction(options: {
     // Caught out here, once the transaction has undone the rest. Only where the
     // panel was the one deleting: what an author's own callback had done by the
     // time it raised is not something this can speak for.
-    if (!(error instanceof StillUsedError) || !destroys(action)) throw error;
-    return {
-      processed: 0,
-      refused: refusedAlready + rows.length,
-      notification: stillUsed(rows.length),
-    };
+    const notification = refusalOf(error, action, rows.length);
+    if (notification === undefined) throw error;
+    return { processed: 0, refused: refusedAlready + rows.length, notification };
   }
 
   for (const resource of watching) {
@@ -402,24 +400,36 @@ function withoutIdentity(
   );
 }
 
-/** Whether this is one of the deletes the framework carries out itself. */
-function destroys(action: Action): boolean {
-  const port = builtIn(action);
-  return port === "delete" || port === "forceDelete";
-}
-
 /**
- * Said without naming what uses them: a reader who may delete a product may have
+ * What to say of a delete or a restore the database turned down, if anything.
+ *
+ * Never which record is in the way: a reader who may delete a product may have
  * no right to know that there are orders.
  */
-function stillUsed(asked: number): NotificationState {
-  return Notification.make()
-    .title(
-      asked === 1
-        ? "Not deleted: other records still use it."
-        : "None was deleted: other records still use at least one of them.",
-    )
-    .danger().state;
+function refusalOf(
+  error: unknown,
+  action: Action,
+  asked: number,
+): NotificationState | undefined {
+  const port = builtIn(action);
+  const say = (one: string, several: string): NotificationState =>
+    Notification.make()
+      .title(asked === 1 ? one : several)
+      .danger().state;
+
+  if (error instanceof StillUsedError && port !== undefined && port !== "restore") {
+    return say(
+      "Not deleted: other records still use it.",
+      "None was deleted: other records still use at least one of them.",
+    );
+  }
+  if (error instanceof AlreadyTakenError && port === "restore") {
+    return say(
+      "Not restored: another record now has a value only one may have.",
+      "None was restored: another record now has a value only one may have, for at least one of them.",
+    );
+  }
+  return undefined;
 }
 
 /** Which port method carries this action out, where the framework does. */

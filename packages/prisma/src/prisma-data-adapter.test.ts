@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { Ir, Row } from "@perchjs/core";
-import { StillUsedError } from "@perchjs/core";
+import { AlreadyTakenError, StillUsedError } from "@perchjs/core";
 import type { PrismaClientLike, PrismaDelegate } from "./prisma-data-adapter.js";
 import { delegateName, PrismaDataAdapter } from "./prisma-data-adapter.js";
 import { FIXTURE_IR } from "./__fixtures__/ir.js";
@@ -614,6 +614,16 @@ describe("writing", () => {
 
     const failed = adapter.delete("User", [4]);
     await expect(failed).rejects.toBeInstanceOf(StillUsedError);
+    await expect(failed).rejects.toMatchObject({ cause: refusal });
+  });
+
+  it("says a value was taken where the database would not hold it twice", async () => {
+    const { adapter, calls } = recorder();
+    const refusal = Object.assign(new Error("Unique"), { code: "P2002" });
+    calls.updateMany.mockRejectedValue(refusal);
+
+    const failed = adapter.restore("Note", [4]);
+    await expect(failed).rejects.toBeInstanceOf(AlreadyTakenError);
     await expect(failed).rejects.toMatchObject({ cause: refusal });
   });
 

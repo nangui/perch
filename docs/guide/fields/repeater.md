@@ -108,6 +108,12 @@ export class InvoicesResource implements PanelResource {
 `.required()` here means at least one row, which is what `.minItems(1)` says more
 plainly.
 
+## Removing a row others still use
+
+Where the database keeps a row because others point at it, a product an order holds for
+instance, the repeater says so and nothing of the save is written. What happens to those
+others is the `onDelete` of their relation in your Prisma schema.
+
 ## A choice from another table
 
 A `Select` in a row takes `.relationship()`, and the relation is the row's own: on an order

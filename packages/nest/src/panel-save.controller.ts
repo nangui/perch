@@ -215,6 +215,8 @@ export class PanelSaveController {
       updated = await updateRecord(resource, data, key, record, write);
     } catch (error) {
       await undoCommitted(committed, this.#disks);
+      const kept = written.kept(error);
+      if (kept !== undefined) return kept;
       throw error;
     }
     // Only now: an attachment the row no longer points at, and only because it

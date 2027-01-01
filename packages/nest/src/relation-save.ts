@@ -100,6 +100,8 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     );
   } catch (error) {
     await undoCommitted(committed, request.disks);
+    const kept = judged.kept(error);
+    if (kept !== undefined) return kept;
     throw error;
   }
   await dropReplaced(committed, request.disks);
