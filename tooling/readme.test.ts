@@ -41,6 +41,17 @@ describe("the front page", () => {
     expect(shown).toContain("docs/images/dashboard-dark.webp");
   });
 
+  it("leads to the film, which GitHub does not play from a file of the repository", () => {
+    expect(page).toMatch(
+      /<a href="https:\/\/nangui\.github\.io\/perch\/#video">\s*<img [^>]*src="docs\/images\/video\.webp"/,
+    );
+    const landing = readFileSync(
+      join(ROOT, "docs/.vitepress/theme/Landing.vue"),
+      "utf8",
+    );
+    expect(landing).toContain('id="video"');
+  });
+
   it("leaves no picture in the folder that nothing shows", () => {
     const kept = readdirSync(join(ROOT, "docs", "images"))
       .filter((name) => !name.startsWith("."))

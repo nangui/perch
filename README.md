@@ -15,10 +15,9 @@ this is that idea for Node.
 
 **[Read the documentation](https://nangui.github.io/perch/)**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
-  <img alt="A Perch dashboard: four figures, a curve of sightings by month and a ring of how certain they were" src="docs/images/dashboard.webp">
-</picture>
+<a href="https://nangui.github.io/perch/#video">
+  <img alt="Watch the video: from an existing NestJS project to an admin panel, in a minute" src="docs/images/video.webp">
+</a>
 
 ## What you write
 
@@ -109,6 +108,13 @@ A filter that searches another table, and a form, from the same panel:
     </td>
   </tr>
 </table>
+
+And a dashboard, whose figures come from your own queries:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img alt="A Perch dashboard: four figures, a curve of sightings by month and a ring of how certain they were" src="docs/images/dashboard.webp">
+</picture>
 
 ## Start
 
