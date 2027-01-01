@@ -97,6 +97,11 @@ export class SightingsResource implements PanelResource {
         ToggleColumn.make("confirmed"),
       ])
       .filters([
+        SelectFilter.make("speciesId")
+          .label("Species")
+          .relationship("species", "commonName")
+          .searchable(),
+        SelectFilter.make("siteId").label("Site").relationship("site", "name"),
         SelectFilter.make("certainty").options(CERTAINTY),
         DateRangeFilter.make("seenAt").label("Seen between"),
         TrashedFilter.make(),

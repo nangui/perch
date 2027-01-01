@@ -277,6 +277,53 @@ A filter the table did not declare is dropped in silence when it arrives. That i
 boundary working, and it is why a test that filters should assert on what came back
 rather than trusting that it asked.
 
+### The orders of one customer
+
+A list is often narrowed to the rows of one other row. Name the filter after the foreign
+key, and say which relation it holds and which column names a row:
+
+```ts
+import { Schema, SelectFilter, Table, TextColumn, TextInput } from "@perchjs/core";
+import { PanelResource } from "@perchjs/nest";
+
+@PanelResource({ model: "Order" })
+export class OrdersResource implements PanelResource {
+  form() {
+    return Schema.make([TextInput.make("reference")]);
+  }
+
+  table() {
+    return Table.make()
+      .columns([TextColumn.make("reference"), TextColumn.make("customer.name")])
+      .filters([
+        SelectFilter.make("customerId")
+          .label("Customer")
+          .relationship("customer", "name")
+          .searchable(),
+      ]);
+  }
+}
+```
+
+The choices are the first fifty customers by name, read when a reader opens the filters.
+A page nobody narrows costs what it did. `.searchable()` puts a box above them that finds
+the others by name, on the server. Leave it off only where there are fewer than fifty:
+past that, the rest cannot be reached. A filter that wants another name points at the
+column with `.path("customerId")`.
+
+- **Everybody who may read the list sees every name in it.** The customers' own policy is
+  not asked, because declaring the filter is what offers them. Where the names are private,
+  leave the filter out.
+- **Put an index on the foreign key.** PostgreSQL makes none by itself, and without one
+  every narrowed page reads the whole table: `@@index([customerId])`.
+- **The relation leads to one row, by one column of this table.** The boot refuses a
+  relation to many, one held by two columns, and one the other table holds.
+
+A link keeps working once its customer is deleted. The list stays narrowed, and shows the
+key where the name was.
+
+### What the boot refuses
+
 The boot checks that a filter has a column it can actually ask about. A date range over a
 text column is refused there rather than becoming a 500 under a reader, because the two
 adapters disagree about it: Prisma refuses a `Date` against a `String` column and an
