@@ -35,6 +35,7 @@
   --vp-button-brand-text: #ffffff;
   --vp-button-brand-hover-text: #ffffff;
   --vp-button-brand-active-text: #ffffff;
+  --site-red: #e0234e;
   --site-frame-shadow: 0 1px 2px rgb(2 6 24 / 0.05), 0 18px 40px -18px rgb(2 6 24 / 0.22);
 }
 
@@ -60,6 +61,7 @@
   --vp-code-block-bg: #0b1224;
   --vp-code-bg: #1a2539;
   --vp-code-color: #e2e8f0;
+  --site-red: #ff4d73;
   --site-frame-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 40px -18px rgb(0 0 0 / 0.8);
 }
 
