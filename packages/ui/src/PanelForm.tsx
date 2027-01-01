@@ -13,6 +13,7 @@ import type { ReactNode, SyntheticEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { FormState, SchemaNode, SchemaPayload } from "@perchjs/core";
 import type { CreatedOption, SearchedOption, UploadedFile } from "./node-props.js";
+import { goToRefused } from "./refused-field.js";
 import { SchemaRenderer } from "./SchemaRenderer.js";
 import type {
   SaveRequest,
@@ -113,6 +114,12 @@ export function PanelForm({
     [client],
   );
 
+  const form = useRef<HTMLFormElement>(null);
+  const { refusals } = snapshot;
+  useEffect(() => {
+    if (refusals > 0 && form.current !== null) goToRefused(form.current);
+  }, [refusals]);
+
   const retry = useCallback(() => {
     client.retry();
   }, [client]);
@@ -172,7 +179,7 @@ export function PanelForm({
   const inFlight = useMemo(() => new Set(snapshot.inFlight), [snapshot.inFlight]);
 
   return (
-    <form className="perch-form" onSubmit={onSubmit} noValidate>
+    <form ref={form} className="perch-form" onSubmit={onSubmit} noValidate>
       {snapshot.failure === undefined ? null : renderFailure?.(snapshot, retry)}
       <SchemaRenderer
         payload={snapshot.payload}

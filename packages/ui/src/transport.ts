@@ -78,6 +78,8 @@ export interface Snapshot {
   readonly submitting: boolean;
   /** The last submission was written. Cleared by the next edit. */
   readonly saved: boolean;
+  /** How many submissions came back with errors, so that each can be noticed. */
+  readonly refusals: number;
 }
 
 export interface TransportOptions {
@@ -126,6 +128,7 @@ export class TransportClient {
   /** Paths the user has touched, and whether a submission was ever refused. */
   #touched = new Set<string>();
   #submitted = false;
+  #refusals = 0;
   /** Of the paths touched, the ones a submission left without. */
   #since = new Set<string>();
   /** Paths whose value on screen is one the server has actually judged. */
@@ -234,6 +237,7 @@ export class TransportClient {
             // The server judged what was on screen when it was sent. An error
             // about a value typed over since would be about one nobody sees.
             this.#markSeen(sent);
+            this.#refusals += 1;
             return;
           }
           // Written. What the user typed is canonical now — promoted rather
@@ -326,6 +330,7 @@ export class TransportClient {
       overridden: new Set(this.#overridden),
       submitting: this.#submitting,
       saved: this.#saved,
+      refusals: this.#refusals,
       ...(this.#failure === undefined ? {} : { failure: this.#failure }),
     };
   }
@@ -349,9 +354,13 @@ export class TransportClient {
   /**
    * The server judged the state it was sent. A path still holds that value
    * unless the user has typed since, which `change` records by forgetting it.
+   *
+   * The paths come from the errors as well as from the state: a field nobody
+   * answered has an error and no entry in the state.
    */
   #markSeen(sent: ReadonlyMap<string, unknown>): void {
-    for (const path of Object.keys(this.#canonical.state)) {
+    const { state, errors } = this.#canonical;
+    for (const path of [...Object.keys(state), ...Object.keys(errors)]) {
       if (!this.#draft.has(path) || this.#draft.get(path) === sent.get(path)) {
         this.#seen.add(path);
       }
