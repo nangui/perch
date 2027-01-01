@@ -35,7 +35,7 @@ pnpm --filter @perchjs/example-demo exec prisma db push
 pnpm --filter @perchjs/example-demo start
 ```
 
-Then open <http://localhost:3000/admin>.
+Then open <http://localhost:3000>, which sends you to the panel under `/admin`.
 
 `start` reads an `.env` beside this file if there is one, so the connection string can
 live there instead of in your shell:

@@ -10,6 +10,7 @@ import { DemoDataAdapter } from "./adapter.js";
 import { CalendarWidget } from "./calendar.widget.js";
 import { CertaintyWidget } from "./certainty.widget.js";
 import { DashboardPage } from "./dashboard.page.js";
+import { HomeController } from "./home.controller.js";
 import { ImagesController } from "./images.controller.js";
 import { PrismaModule } from "./prisma.module.js";
 import { ObserversResource } from "./observers.resource.js";
@@ -42,7 +43,7 @@ import { QueryUserResolver, WHO } from "./who.js";
       navigationGroups: ["Records", "Reference"],
     }),
   ],
-  controllers: [ImagesController, RoleController],
+  controllers: [HomeController, ImagesController, RoleController],
   providers: [Seed],
 })
 export class AppModule {}
