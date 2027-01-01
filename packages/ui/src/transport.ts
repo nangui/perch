@@ -64,6 +64,27 @@ export type TransportFailure =
   | { readonly kind: "timeout"; readonly after: number }
   | { readonly kind: "server"; readonly status: number; readonly requestId?: string };
 
+/**
+ * Thrown by `send` or `save` where the server answered and the answer is no use.
+ *
+ * Anything else they throw is taken for a server nobody reached.
+ */
+export class ServerError extends Error {
+  override readonly name = "ServerError";
+  readonly status: number;
+
+  constructor(status: number, options?: ErrorOptions) {
+    super(`The server answered ${String(status)}.`, options);
+    this.status = status;
+  }
+}
+
+function failureOf(error: unknown): TransportFailure {
+  return error instanceof ServerError
+    ? { kind: "server", status: error.status }
+    : { kind: "network", error };
+}
+
 export interface Snapshot {
   /** The payload to render: canonical, with unconfirmed local edits on top. */
   readonly payload: SchemaPayload;
@@ -123,6 +144,8 @@ export class TransportClient {
   #abandoned = new Set<number>();
   #cancelTimeout: (() => void) | null = null;
   #failure: TransportFailure | undefined;
+  /** What failed was the save, so trying again is saving again. */
+  #unsaved = false;
   #submitting = false;
   #saved = false;
   /** Paths the user has touched, and whether a submission was ever refused. */
@@ -215,6 +238,7 @@ export class TransportClient {
     this.#since.clear();
     this.#saved = false;
     this.#failure = undefined;
+    this.#unsaved = false;
     this.#emit();
 
     void save({
@@ -259,7 +283,8 @@ export class TransportClient {
       },
       (error: unknown) => {
         this.#finish(() => {
-          this.#failure = { kind: "network", error };
+          this.#failure = failureOf(error);
+          this.#unsaved = true;
         });
       },
     );
@@ -313,6 +338,10 @@ export class TransportClient {
   /** Retries the last failure. Never a silent loss. */
   retry(): void {
     if (this.#failure === undefined) return;
+    if (this.#unsaved) {
+      this.submit();
+      return;
+    }
     this.#failure = undefined;
     this.#latest = this.#sequence;
     this.#flush(this.#queuedPath ?? [...this.#draft.keys()][0] ?? "");
@@ -402,6 +431,7 @@ export class TransportClient {
       this.#inFlight = null;
       this.#cancelTimeout = null;
       this.#failure = { kind: "timeout", after: this.#timeout };
+      this.#unsaved = false;
       this.#emit();
     }, this.#timeout);
 
@@ -413,7 +443,8 @@ export class TransportClient {
       },
       (error: unknown) => {
         this.#settle(sequence, () => {
-          this.#failure = { kind: "network", error };
+          this.#failure = failureOf(error);
+          this.#unsaved = false;
         });
       },
     );

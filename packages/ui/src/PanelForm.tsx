@@ -13,6 +13,7 @@ import type { ReactNode, SyntheticEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { FormState, SchemaNode, SchemaPayload } from "@perchjs/core";
 import type { CreatedOption, SearchedOption, UploadedFile } from "./node-props.js";
+import { FormFailure } from "./FormFailure.js";
 import { goToRefused } from "./refused-field.js";
 import { SchemaRenderer } from "./SchemaRenderer.js";
 import type {
@@ -32,7 +33,7 @@ export interface PanelFormProps {
   readonly save?: (request: SaveRequest) => Promise<SaveResponse>;
   readonly onSaved?: (response: SaveResponse) => void;
   readonly submitLabel?: string;
-  /** Rendered above the form when a request failed. Never silent. */
+  /** Drawn above the form when a request failed, in place of the form's own words. */
   readonly renderFailure?: (snapshot: Snapshot, retry: () => void) => ReactNode;
   /**
    * Asks the server for a searchable field's options. The state travels with
@@ -180,7 +181,11 @@ export function PanelForm({
 
   return (
     <form ref={form} className="perch-form" onSubmit={onSubmit} noValidate>
-      {snapshot.failure === undefined ? null : renderFailure?.(snapshot, retry)}
+      {snapshot.failure === undefined ? null : renderFailure === undefined ? (
+        <FormFailure failure={snapshot.failure} retry={retry} />
+      ) : (
+        renderFailure(snapshot, retry)
+      )}
       <SchemaRenderer
         payload={snapshot.payload}
         onChange={onChange}

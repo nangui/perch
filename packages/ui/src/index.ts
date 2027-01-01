@@ -98,7 +98,7 @@ export type {
   TransportFailure,
   TransportOptions,
 } from "./transport.js";
-export { TransportClient } from "./transport.js";
+export { ServerError, TransportClient } from "./transport.js";
 
 // The form: transport plus renderer, which is A1 on the client.
 export type { PanelFormProps } from "./PanelForm.js";

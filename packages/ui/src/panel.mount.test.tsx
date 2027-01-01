@@ -242,6 +242,145 @@ describe("absorbing the answer", () => {
   });
 });
 
+/** What the browser keeps for the next page. */
+const kept = (): string | null => globalThis.sessionStorage.getItem("perch:flash");
+
+describe("what the server says once a form is written", () => {
+  const SAID = { title: "Person saved", tone: "success" };
+  afterEach(() => {
+    globalThis.sessionStorage.clear();
+  });
+
+  const open = (operation: string, over: Record<string, string> = {}): void => {
+    act(() => {
+      mount(
+        element({
+          api: "/admin/api/people",
+          operation,
+          id: "7",
+          payload: JSON.stringify(payload),
+          ...over,
+        }),
+      );
+    });
+  };
+  const answers = (body: object): void => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(body),
+    });
+  };
+  const press = (): void => {
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  };
+
+  it("is said on the page that stays, and not on the next one", async () => {
+    open("edit");
+    answers({ record: { id: 7 }, notification: SAID });
+    press();
+
+    expect(await screen.findByText("Person saved")).toBeDefined();
+    // Kept, it would come up on whatever list was opened next, minutes later.
+    expect(kept()).toBeNull();
+  });
+
+  it("is kept for the page a save leads to", async () => {
+    // jsdom does not navigate, and says so on the console.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    open("create");
+    answers({ redirect: "/admin/people/7/edit", notification: SAID });
+    press();
+
+    await waitFor(() => {
+      expect(JSON.parse(kept() ?? "null")).toEqual(SAID);
+    });
+    expect(screen.queryByText("Person saved")).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it.each(["edit", "view"])(
+    "is read by a page that is no list (%s), and once",
+    async (operation) => {
+      globalThis.sessionStorage.setItem("perch:flash", JSON.stringify(SAID));
+      open(operation);
+
+      expect(await screen.findByText("Person saved")).toBeDefined();
+      expect(kept()).toBeNull();
+    },
+  );
+
+  it("is said where a page of the application answers with a sentence", async () => {
+    open("create");
+    answers({ notification: "Settings saved." });
+    press();
+
+    expect(await screen.findByText("Settings saved.")).toBeDefined();
+  });
+});
+
+describe("a form that could not be written", () => {
+  const open = (): void => {
+    act(() => {
+      mount(
+        element({
+          api: "/admin/api/people",
+          operation: "edit",
+          id: "7",
+          payload: JSON.stringify(payload),
+        }),
+      );
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  };
+  const unreadable = () => Promise.reject(new SyntaxError("Unexpected token <"));
+
+  it.each([
+    [
+      "the server failed",
+      () => Promise.resolve({ ok: false, status: 500 }),
+      "Something went wrong on the server. Your changes are still here.",
+    ],
+    [
+      "the reader is signed out",
+      () => Promise.resolve({ ok: false, status: 401 }),
+      "You are signed out. Your changes are still here: sign in again in another tab, then try again.",
+    ],
+    [
+      "the server would not have it",
+      () => Promise.resolve({ ok: false, status: 403 }),
+      "The server refused this. Your changes are still here.",
+    ],
+    [
+      "what came back is a page and not an answer",
+      () => Promise.resolve({ ok: true, status: 200, json: unreadable }),
+      "Something went wrong on the server. Your changes are still here.",
+    ],
+    [
+      "nothing answered",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "Could not reach the server. Your changes are still here.",
+    ],
+  ])("says so where %s", async (_when, answer, said) => {
+    fetchMock.mockReturnValueOnce(answer());
+    open();
+
+    expect((await screen.findByRole("alert")).textContent).toContain(said);
+  });
+
+  it("is written by trying again, which is what was being tried", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(callArgs(1)[0]).toBe("/admin/api/people/7");
+    expect(callArgs(1)[1].method).toBe("PATCH");
+  });
+});
+
 describe("taking the list away", () => {
   const listing = {
     ...paged(2),

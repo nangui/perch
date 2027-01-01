@@ -17,7 +17,7 @@
  * who looked away never learns about.
  */
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import * as Toast from "@radix-ui/react-toast";
 import { IconMark } from "./icons.js";
 
@@ -42,6 +42,7 @@ const Hosted = createContext(false);
  * notice with no host above it brings its own.
  */
 export function NoticeHost({ children }: { readonly children: ReactNode }): ReactNode {
+  if (useContext(Hosted)) return children;
   return (
     <Toast.Provider label="Notification" swipeDirection="right">
       <Hosted.Provider value={true}>{children}</Hosted.Provider>
@@ -87,4 +88,38 @@ export function Notice({
   );
 
   return hosted ? toast : <NoticeHost>{toast}</NoticeHost>;
+}
+
+/**
+ * A page that says what the server answered, over whatever it holds.
+ *
+ * `first` is what the page before left to be said here. What the page's own
+ * form is answered with goes through `say`.
+ */
+export function SpeakingPage({
+  first,
+  children,
+}: {
+  readonly first?: Said;
+  readonly children: (say: (said: Said) => void) => ReactNode;
+}): ReactNode {
+  const [told, setTold] = useState({ said: first, number: 0 });
+  const say = useCallback((said: Said) => {
+    setTold((was) => ({ said, number: was.number + 1 }));
+  }, []);
+
+  return (
+    <NoticeHost>
+      {children(say)}
+      {told.said === undefined ? null : (
+        <Notice
+          key={told.number}
+          said={told.said}
+          onClose={() => {
+            setTold((was) => ({ ...was, said: undefined }));
+          }}
+        />
+      )}
+    </NoticeHost>
+  );
 }

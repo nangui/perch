@@ -10,7 +10,7 @@ import type {
   StateRequest,
   StateResponse,
 } from "./transport.js";
-import { TransportClient } from "./transport.js";
+import { ServerError, TransportClient } from "./transport.js";
 
 const INITIAL: SchemaPayload = {
   schema: {
@@ -284,6 +284,41 @@ describe("failure is surfaced, never swallowed", () => {
     expect(attempt).toBe(2);
     expect(client.snapshot().failure).toBeUndefined();
     expect(client.snapshot().pending.has("a")).toBe(false);
+  });
+});
+
+describe("trying again does what was being tried", () => {
+  const settled = async (): Promise<void> => {
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  };
+
+  it("saves again after a save, and not after a round trip that failed since", async () => {
+    const send = vi.fn(() => Promise.reject(new Error("offline")));
+    const save = vi.fn(() => Promise.reject(new ServerError(500)));
+    const client = new TransportClient({
+      initial: INITIAL,
+      send,
+      save,
+      onSnapshot: () => undefined,
+      schedule: () => () => undefined,
+    });
+
+    client.submit();
+    await settled();
+    expect(client.snapshot().failure).toEqual({ kind: "server", status: 500 });
+    client.retry();
+    await settled();
+    expect(save).toHaveBeenCalledTimes(2);
+
+    // Writing the record because a field could not be checked would be a save
+    // nobody asked for.
+    client.change("a", "typed", { debounce: 0 });
+    await settled();
+    expect(client.snapshot().failure?.kind).toBe("network");
+    client.retry();
+    await settled();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 

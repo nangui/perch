@@ -179,6 +179,17 @@ describe("a failure is shown, never swallowed", () => {
     }
   });
 
+  it("is said by the form itself where the caller supplies nothing", async () => {
+    // A form in a dialog was given no words for it, and simply stopped.
+    const save = () => Promise.reject(new Error("offline"));
+    render(<PanelForm initial={payload()} send={vi.fn()} save={save} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Could not reach the server.",
+    );
+  });
+
   it("keeps the typed value while the failure is on screen", async () => {
     vi.useFakeTimers();
     try {

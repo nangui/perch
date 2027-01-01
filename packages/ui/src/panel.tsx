@@ -39,10 +39,12 @@ import { registerComponent } from "./registry.js";
 import type {
   SaveRequest,
   SaveResponse,
-  Snapshot,
   StateRequest,
   StateResponse,
 } from "./transport.js";
+import { ServerError } from "./transport.js";
+import type { Said } from "./notice.js";
+import { SpeakingPage } from "./notice.js";
 import "./styles.css";
 
 /** The contract with the HTML shell. Changing it is a manifest version bump. */
@@ -87,10 +89,11 @@ export function mount(element: HTMLElement): void {
   // a page with nothing to submit is the one case that says so.
   const saves = element.dataset["saves"] !== "false";
 
+  // Read once, on the way in. Whatever was said on the page that sent the
+  // reader here, said here instead.
+  const flash = takeFlash();
+
   if (operation === "list") {
-    // Read once, on the way in. Whatever was said on the page that sent the
-    // reader here, said here instead.
-    const flash = takeFlash();
     createRoot(element).render(
       <PanelShell {...frame}>
         <RenderHooks at="page.start" />
@@ -118,7 +121,7 @@ export function mount(element: HTMLElement): void {
 
   // The trail, the heading and the shell are the same on both: what differs is
   // whether the page can be changed.
-  const framed = (body: ReactNode): ReactNode => (
+  const framed = (body: (say: (said: Said) => void) => ReactNode): ReactNode => (
     <PanelShell {...frame}>
       <Breadcrumb
         {...(listPath === undefined ? {} : { listPath })}
@@ -134,7 +137,9 @@ export function mount(element: HTMLElement): void {
               whatever the page declared under them — and a page that declared
               no card draws nothing here at all. */}
       <PanelWidgets widgets={cards} load={(card) => figures(card.href)} />
-      {body}
+      <SpeakingPage {...(flash === undefined ? {} : { first: flash })}>
+        {body}
+      </SpeakingPage>
       <RenderHooks at="page.end" />
     </PanelShell>
   );
@@ -143,7 +148,7 @@ export function mount(element: HTMLElement): void {
   // keep and nothing to send back.
   if (operation === "view") {
     createRoot(element).render(
-      framed(<PanelView payload={JSON.parse(payload) as SchemaPayload} />),
+      framed(() => <PanelView payload={JSON.parse(payload) as SchemaPayload} />),
     );
     return;
   }
@@ -156,7 +161,7 @@ export function mount(element: HTMLElement): void {
     `${api}/${encodeURIComponent(id ?? "")}/relations/${encodeURIComponent(relation)}`;
 
   createRoot(element).render(
-    framed(
+    framed((say) => (
       <>
         <PanelForm
           initial={JSON.parse(payload) as SchemaPayload}
@@ -164,8 +169,9 @@ export function mount(element: HTMLElement): void {
           {...(saves
             ? { save: (request: SaveRequest) => save(api, operation, id, request) }
             : {})}
-          onSaved={goWhereTheServerSays}
-          renderFailure={renderFailure}
+          onSaved={(response) => {
+            followed(response, say);
+          }}
           searchOptions={(path, term, state) =>
             askOptions(api, operation, id, path, term, state)
           }
@@ -221,8 +227,8 @@ export function mount(element: HTMLElement): void {
             attachChild={(relation, ids) => attach(under(relation), ids)}
           />
         )}
-      </>,
-    ),
+      </>
+    )),
   );
 }
 
@@ -258,11 +264,40 @@ function relationsOf(raw: string | undefined): readonly ManagedRelation[] {
 /**
  * A create leaves the page it was made on, and the server says where to. The
  * transport does not know about the browser, so the navigation happens here.
+ *
+ * The message goes with the reader: kept for the next page where there is one,
+ * and said here where they stay. Kept all the same, it would come up on
+ * whatever page they opened next, about something they had moved on from.
  */
-function goWhereTheServerSays(response: SaveResponse): void {
-  // Kept before the navigation, not after: `assign` does not come back.
-  if (response.notification !== undefined) keepFlash(response.notification);
-  if (response.redirect !== undefined) globalThis.location.assign(response.redirect);
+function followed(response: SaveResponse, say: (said: Said) => void): void {
+  const said = worded(response.notification);
+  if (response.redirect === undefined) {
+    if (said !== undefined) say(said);
+    return;
+  }
+  // Before the navigation, not after: `assign` does not come back.
+  if (said !== undefined) keepFlash(said);
+  globalThis.location.assign(response.redirect);
+}
+
+/** A page of the application's own may answer with nothing but the sentence. */
+function worded(said: SaveResponse["notification"] | string): Said | undefined {
+  return typeof said === "string" ? { title: said, tone: "success" } : said;
+}
+
+/**
+ * What the server answered a form with.
+ *
+ * A page where an answer should be is an answer too: a session that ended often
+ * sends the sign-in page, with a 200 on it.
+ */
+async function answerOf(response: Response): Promise<unknown> {
+  if (!response.ok) throw new ServerError(response.status);
+  try {
+    return await response.json();
+  } catch (cause) {
+    throw new ServerError(response.status, { cause });
+  }
 }
 
 /**
@@ -283,25 +318,7 @@ async function save(
     credentials: "same-origin",
   });
 
-  if (!response.ok) throw new Error(`save answered ${String(response.status)}`);
-  return (await response.json()) as SaveResponse;
-}
-
-/**
- * Without this, `PanelForm` renders nothing on a failure and the form silently
- * stops answering, which is the opposite of what is asked. `role="alert"`
- * because the failure appears while focus is in the field the user is still
- * typing in.
- */
-function renderFailure(_: Snapshot, retry: () => void): ReactNode {
-  return (
-    <div className="perch-notice" role="alert">
-      <span>Could not reach the server. Your changes are still here.</span>
-      <button type="button" className="perch-button" onClick={retry}>
-        Try again
-      </button>
-    </div>
-  );
+  return (await answerOf(response)) as SaveResponse;
 }
 
 /**
@@ -329,15 +346,10 @@ async function send(
     }),
     credentials: "same-origin",
   });
-  // A failure has to reach the user rather than resolve to nothing: PanelForm
-  // renders whatever `renderFailure` is given, and cannot show what it is not
-  // told.
-  if (!response.ok) throw new Error(`/state answered ${String(response.status)}`);
-
   // The route answers with the tree itself; the client's envelope
   // has room for more than that, so the wrapping happens here rather than on
   // the wire.
-  return { payload: (await response.json()) as SchemaPayload };
+  return { payload: (await answerOf(response)) as SchemaPayload };
 }
 
 /**
@@ -548,10 +560,7 @@ async function makeOption(
     }),
     credentials: "same-origin",
   });
-  if (!response.ok) {
-    throw new Error(`/options/create answered ${String(response.status)}`);
-  }
-  return (await response.json()) as CreatedOption;
+  return (await answerOf(response)) as CreatedOption;
 }
 
 async function askOptions(
