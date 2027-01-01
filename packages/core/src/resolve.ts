@@ -429,6 +429,7 @@ export async function resolveSchema(
   const invalid = await validate(nodes, finalState, options, held, unsent);
   const errors = {
     ...invalid,
+    ...missingChoices(resolved, finalState, options, invalid, unsent),
     ...(await taken(resolved, finalState, options, invalid, unsent)),
     ...vanished(root, nodes, finalState, options),
   };
@@ -503,7 +504,9 @@ function branch(
       continue;
     }
 
-    const given = sent(field, node.path, result.state, options, result.unsent);
+    const held = sent(field, node.path, result.state, options, result.unsent);
+    const given =
+      field instanceof Select && field.choosesRow ? keyToWrite(node, held) : held;
     const value = written(field, given, result.state, options);
     if (!isDehydrated(field, flagsOf(node), value)) continue;
     // A field the form never carried a value for is absent from the write, not
@@ -1426,6 +1429,69 @@ async function validate(
     }
   }
   return errors;
+}
+
+/**
+ * The selects over a relation holding a key no row answers to.
+ *
+ * The loader is asked for the row a form holds as well as for a window of the
+ * others, so a key missing from what came back is a key nothing has. The
+ * foreign key would refuse it as well, as a write that failed rather than as a
+ * message on the field: this is for whoever had the form open while somebody
+ * else deleted the row.
+ *
+ * Only where every option was resolved for this state, which a save always is.
+ * And not inside a repeater, whose rows the loader does not know the model of.
+ */
+function missingChoices(
+  node: ResolvedNode,
+  state: FormState,
+  options: ResolveOptions,
+  invalid: FieldErrors,
+  unsent: ReadonlySet<string>,
+): FieldErrors {
+  const { component: field, path } = node;
+  if (options.dirtyPath !== undefined || field instanceof Repeater) return {};
+  if (!(field instanceof Field)) {
+    return Object.assign(
+      {},
+      ...node.children.map((child) =>
+        missingChoices(child, state, options, invalid, unsent),
+      ),
+    ) as FieldErrors;
+  }
+
+  const current = state[path];
+  if (
+    !(field instanceof Select && field.choosesRow) ||
+    node.options === undefined ||
+    !node.visible
+  )
+    return {};
+  if (path in invalid || unsent.has(path) || isUnset(current)) return {};
+  if (chosen(node, current) !== undefined) return {};
+  // What the row already holds is not this reader's doing. Its target may be
+  // marked as deleted, which takes it off every list and breaks nothing.
+  const { record } = options;
+  if (record !== undefined && String(record[path]) === String(current)) return {};
+
+  return {
+    [path]:
+      field.state.validationMessages?.exists ??
+      "This choice no longer exists. Pick another one.",
+  };
+}
+
+/** As its table types it: neither text nor a blank goes in a column of numbers. */
+function keyToWrite(node: ResolvedNode, held: unknown): unknown {
+  return held === "" ? null : (chosen(node, held)?.value ?? held);
+}
+
+/** The option a value stands for. By its text, since `"2"` is the key `2`. */
+function chosen(node: ResolvedNode, value: unknown): Option | undefined {
+  return typeof value === "string" || typeof value === "number"
+    ? node.options?.find((option) => String(option.value) === String(value))
+    : undefined;
 }
 
 /**

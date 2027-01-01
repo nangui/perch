@@ -592,6 +592,32 @@ withDatabase("a link that names a row of another table", () => {
     expect(answer.status).toBe(200);
   });
 
+  it("is a message on the field once a form tries to save it", async () => {
+    const at = `${url}/admin/api/chosen/${String(author["id"])}`;
+    const save = async (state: Row): Promise<unknown> => {
+      const answer = await fetch(at, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state }),
+      });
+      expect(answer.status).toBe(200);
+      return ((await answer.json()) as { errors?: unknown }).errors;
+    };
+    const gone = await adapter.create("Country", { set: { name: `${NAME} gone` } });
+    await adapter.forceDelete("Country", [gone["id"] as never]);
+
+    for (const countryId of [gone["id"], "abc", 99999999999]) {
+      expect(await save({ name: "Plato", countryId })).toHaveProperty("countryId");
+    }
+    // The one it holds is marked as deleted by now, and stays where it is.
+    expect(await save({ name: "Plato", countryId: country["id"] })).toBeUndefined();
+    // Taken back.
+    expect(await save({ name: "Plato", countryId: "" })).toBeUndefined();
+    expect(
+      (await adapter.findOne("Author", author["id"] as never))?.["countryId"],
+    ).toBe(null);
+  });
+
   it("is chosen by its name, and named once it is", async () => {
     const at = `${url}/admin/api/chosen`;
     const kept = await adapter.create("Country", { set: { name: `${NAME} kept` } });

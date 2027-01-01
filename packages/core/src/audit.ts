@@ -677,6 +677,7 @@ function inspectMessages(field: Field, into: Complaint[]): void {
   if (field instanceof TextInput && field.state.unique !== undefined) {
     kinds.add("unique");
   }
+  if (field instanceof Select && field.choosesRow) kinds.add("exists");
 
   for (const kind of Object.keys(said) as RuleKind[]) {
     if (kinds.has(kind)) continue;

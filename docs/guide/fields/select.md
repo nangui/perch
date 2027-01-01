@@ -74,6 +74,10 @@ export class PostsResource implements PanelResource {
 
 The second argument is the column to read the label from, and it defaults to `name`.
 
+A save looks for the row that was picked. If somebody deleted it while the form was open,
+the field says so and nothing is written. `.validationMessages({ exists: "…" })` puts it in
+your own words.
+
 ## Searching
 
 ```ts

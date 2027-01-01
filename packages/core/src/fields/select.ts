@@ -53,6 +53,11 @@ export class Select extends Field {
     return this.state.options;
   }
 
+  /** Holds the key of a row. A declared list wins, so a field with both does not. */
+  get choosesRow(): boolean {
+    return this.state.relationship !== undefined && this.state.options === undefined;
+  }
+
   options(value: Resolvable<OptionsInput>): this {
     return this.with({ options: value });
   }
@@ -91,7 +96,8 @@ export class Select extends Field {
    *
    * A relation is exempt: its options are a window onto a table — fifty rows of
    * fifty thousand — so judging against them would refuse the very value being
-   * edited. Its closed set is the table, and the foreign key is what closes it.
+   * edited. Its closed set is the table, and a save looks there: a key no row
+   * answers to is a message on the field rather than a value turned away here.
    *
    * Nothing declared means nothing is legal, not everything: a select with
    * neither options nor a relation is a mistake, and being lenient about it

@@ -48,8 +48,9 @@ function tagged(): readonly string[] {
   // Checked before any rule and worded on its own, so nothing tags it — and it
   // is a kind a resource may write a message for all the same.
   names.add("required");
-  // Asked of the database once the rules have passed, so nothing tags it either.
+  // Asked of the database once the rules have passed, so nothing tags these either.
   names.add("unique");
+  names.add("exists");
   return [...names].sort();
 }
 
