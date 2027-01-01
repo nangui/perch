@@ -6,6 +6,12 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.6 — 2027-01-01
+
+### Fixed
+
+- **ui** — `Unsaved`, `Saving…` and the error badge stand beside the calendar button of a date field, and no longer over its edge. The suffix of a password field had the same fault beside its "show" button.
+
 ## 0.8.5 — 2027-01-01
 
 ### Fixed
