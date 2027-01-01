@@ -133,6 +133,13 @@
     font-weight: 600;
   }
 
+  /* Only where the button comes last does it end the box. Before anything else
+     its reach is given back, or what follows is drawn over it. */
+  .perch-control__affix--button + .perch-control__mark,
+  .perch-control__affix--button + .perch-control__affix--suffix {
+    margin-left: var(--perch-space-5);
+  }
+
   .perch-control__mark--draft {
     @apply text-accent;
   }
