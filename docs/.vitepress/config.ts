@@ -30,6 +30,8 @@ export default defineConfig({
 
   head: [
     ["link", { rel: "icon", href: `${BASE}mark.svg`, type: "image/svg+xml" }],
+    ["link", { rel: "apple-touch-icon", href: `${BASE}icon.png` }],
+    ["meta", { name: "theme-color", content: "#e0234e" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: "Perch" }],
     // Whole, because whoever draws a shared link reads this from elsewhere.
@@ -88,7 +90,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: { light: "/mark.svg", dark: "/mark-dark.svg", alt: "" },
+    logo: { src: "/mark.svg", alt: "" },
 
     nav: [
       { text: "Guide", link: "/introduction", activeMatch: "^/(?!upgrade).+" },

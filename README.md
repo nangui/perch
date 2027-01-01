@@ -1,3 +1,5 @@
+<img src="docs/guide/public/mark.svg" alt="" width="88">
+
 # Perch
 
 > The lookout over your Nest app.

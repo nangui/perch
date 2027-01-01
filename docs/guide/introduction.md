@@ -63,7 +63,6 @@ with decoration.
 
 ## Status
 
-Perch is in implementation. The four acceptance milestones pass, the packages are
-published together under one version, and the documentation is being written alongside.
-Every TypeScript example on this site is extracted and compiled against what the packages
-publish, so an example that stopped being true fails the build rather than you.
+Perch is usable, and has not reached 1.0. A minor release may break something, and the
+[upgrade guide](/upgrade) says what to change each time. Every TypeScript example on this
+site is compiled against what the packages publish.

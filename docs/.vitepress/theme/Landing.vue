@@ -231,7 +231,7 @@ const contents = [
 }
 
 .landing__button:hover {
-  background: var(--vp-c-brand-soft);
+  background: var(--vp-c-default-soft);
 }
 
 .landing__button--main {
