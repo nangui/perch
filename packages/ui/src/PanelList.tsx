@@ -34,11 +34,13 @@ import type {
   Summary,
 } from "@perchjs/core";
 import { ConfirmDialog } from "./ConfirmDialog.js";
+import type { Confirmation } from "./ConfirmDialog.js";
 import { PanelForm } from "./PanelForm.js";
 import { PanelView } from "./PanelView.js";
 import { SchemaRenderer } from "./SchemaRenderer.js";
 import type { StateRequest, StateResponse } from "./transport.js";
-import { DataTable, defaultLabel } from "./DataTable.js";
+import { asking, defaultLabel } from "./asking.js";
+import { DataTable } from "./DataTable.js";
 import type { DataTableSort } from "./DataTable.js";
 
 /**
@@ -669,6 +671,12 @@ export function PanelList({
     );
   }
 
+  /** What the dialog says, over the rows it is about as the page holds them. */
+  function askedOf({ action, ids }: Pending): Confirmation {
+    const rows = page.rows.filter((row) => ids.some((id) => id === keyOf(row)));
+    return asking(action, rows, page.columns.columns);
+  }
+
   function pressBulk(action: ActionNode): void {
     if (selected.length === 0) return;
     void open(action, selected);
@@ -925,7 +933,7 @@ export function PanelList({
         // A question, which the dialog's own buttons answer.
         <ConfirmDialog
           open
-          confirmation={pending.action.confirmation ?? {}}
+          confirmation={askedOf(pending)}
           danger={pending.action.danger === true}
           busy={busy}
           {...modalOf(pending.action)}
@@ -942,7 +950,7 @@ export function PanelList({
         // callers, and the dialog's own type says so.
         <ConfirmDialog
           open
-          confirmation={pending.action.confirmation ?? {}}
+          confirmation={askedOf(pending)}
           danger={pending.action.danger === true}
           busy={busy}
           {...modalOf(pending.action)}
@@ -962,7 +970,7 @@ export function PanelList({
               key={pending.action.name}
               initial={pending.schema}
               send={actionState(pending.action.name)}
-              submitLabel={pending.action.confirmation?.confirmLabel ?? "Confirm"}
+              submitLabel={askedOf(pending).confirmLabel ?? "Confirm"}
               save={async ({ state }) => {
                 const answer = await carry(pending.action, pending.ids, state);
                 return answer?.errors === undefined

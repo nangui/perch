@@ -274,6 +274,16 @@ describe("an action that declared a confirmation", () => {
     expect(screen.getByRole("heading", { name: "Delete this person?" })).toBeTruthy();
   });
 
+  it("names the record where the server sent no wording", async () => {
+    const silent = { ...REMOVE, confirmation: {} };
+    render(<PanelList initial={page([silent])} title="People" runAction={vi.fn()} />);
+
+    await pressRow("Delete");
+
+    expect(screen.getByRole("heading", { name: "Delete this record?" })).toBeTruthy();
+    expect(dialogOf(document.body).textContent).toContain("Ada");
+  });
+
   it("does it once the reader agrees", async () => {
     const runAction = vi.fn().mockResolvedValue(ANSWER);
     render(<PanelList initial={page([REMOVE])} title="People" runAction={runAction} />);
@@ -552,6 +562,24 @@ describe("ticking rows", () => {
       expect(fetchPage).toHaveBeenCalledTimes(1);
     });
     expect(await screen.findByText("Nothing to show.")).toBeTruthy();
+  });
+
+  it("counts the rows where the server sent no wording", () => {
+    const silent = { ...REMOVE, confirmation: {} };
+    render(
+      <PanelList
+        initial={{ ...many(), columns: { ...many().columns, bulkActions: [silent] } }}
+        title="People"
+        runAction={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Select every row on this page" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByRole("heading", { name: "Delete 3 records?" })).toBeTruthy();
   });
 
   it("asks before a bulk action that declared a confirmation", async () => {

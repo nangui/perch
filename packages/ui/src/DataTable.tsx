@@ -26,6 +26,7 @@ import type {
 import { formatValue } from "./format.js";
 import { EllipsisMark, SortMark } from "./marks.js";
 import { IconMark } from "./icons.js";
+import { defaultLabel, wordsOf } from "./asking.js";
 import { readPath } from "./read-path.js";
 import { lookupColumn } from "./column-registry.js";
 import { headingOf } from "./heading.js";
@@ -196,9 +197,6 @@ export interface DataTableProps {
   };
 }
 
-/** The column types a row can be named by. */
-const READS_TEXT = new Set(["TextColumn", "TextInputColumn"]);
-
 export function DataTable({
   columns,
   rows,
@@ -253,14 +251,9 @@ export function DataTable({
     return value === undefined ? {} : { asked: value };
   };
 
-  // Editable or not, a column of text is what a reader reads the row by.
-  const reading = columns.columns.filter((column) => READS_TEXT.has(column.type));
   const named = (row: Row): { rowName?: string } => {
-    for (const column of reading) {
-      const held = readPath(row, column.path);
-      if (typeof held === "string" && held.trim() !== "") return { rowName: held };
-    }
-    return {};
+    const [first] = wordsOf(row, columns.columns);
+    return first === undefined ? {} : { rowName: first };
   };
 
   // One lookup per column, before any row is touched.
@@ -640,19 +633,6 @@ function rowAction(
  * The type, as words. `ForceDeleteAction` is a class name and `ForceDelete` is
  * still one — a button says "Force delete".
  */
-/**
- * What to call an action that did not say.
- *
- * Exported because three places needed it and two had written their own: the
- * row menu, the bulk bar, and the heading of a dialog a view opens in. A
- * built-in action reading `View` in the menu and `ViewAction` at the top of
- * what it opened is one word too many for a reader to have to reconcile.
- */
-export function defaultLabel(action: ActionNode): string {
-  const words = action.type.replace(/Action$/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
-  return words.charAt(0) + words.slice(1).toLowerCase();
-}
-
 /**
  * A row's actions, behind one control.
  *

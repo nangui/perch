@@ -30,6 +30,11 @@ Both are on before you touch it: the button is styled as dangerous and the reade
 asked before anything happens. You do not add `.requiresConfirmation()` or `.danger()` to
 this one, and you would have to say so explicitly to take either off.
 
+The question names what would go: "Delete this record?" over the first two words the table
+shows of the row, or "Delete 3 records?" over a selection. To ask it in your own words, give
+`.requiresConfirmation()` a `heading`, a `description` or a `confirmLabel`. What you write
+is used as it is.
+
 ## What it does depends on the model
 
 On a soft-deleting model it puts a mark on the row and [`RestoreAction`](./restore) lifts
