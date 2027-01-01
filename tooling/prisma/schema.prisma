@@ -42,6 +42,17 @@ model Country {
   amount    Decimal?  @db.Decimal(14, 2)
 
   authors Author[]
+  ports   Port[]
+}
+
+/// Its country is required and may be marked deleted: Prisma takes no `where`
+/// on such a relation.
+model Port {
+  id        Int    @id @default(autoincrement())
+  name      String @db.VarChar(80)
+  countryId Int
+
+  country Country @relation(fields: [countryId], references: [id])
 }
 
 model Author {

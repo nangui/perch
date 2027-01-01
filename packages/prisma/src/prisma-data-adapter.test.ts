@@ -23,6 +23,7 @@ function recorder(
   total = 0,
   worked: unknown = {},
   grouped: unknown[] = [],
+  ir: Ir = FIXTURE_IR,
 ): Recorder {
   const calls = {
     findMany: vi.fn(() => Promise.resolve(rows)),
@@ -44,7 +45,7 @@ function recorder(
   } as unknown as PrismaClientLike;
 
   return {
-    adapter: new PrismaDataAdapter({ client, ir: FIXTURE_IR }),
+    adapter: new PrismaDataAdapter({ client, ir }),
     calls,
     client,
   };
@@ -338,6 +339,68 @@ describe("what a read leaves out of a relation", () => {
     await adapter.findMany({ model: "Post", include: { author: true } });
 
     expect(argsOf(calls.findMany)).toMatchObject({ include: { author: true } });
+  });
+
+  it("takes a deleted row out of a required relation itself", async () => {
+    // Prisma takes no `where` on a relation its schema requires: the whole read
+    // fails on one, and the page of every live row with it.
+    const { adapter, calls } = recorder([
+      { id: 1, note: { id: 7, body: "gone", deletedAt: new Date(0) } },
+      { id: 2, note: { id: 8, body: "here", deletedAt: null } },
+    ]);
+    const page = await adapter.findMany({ model: "Post", include: { note: true } });
+
+    expect(argsOf(calls.findMany)).toMatchObject({ include: { note: true } });
+    expect(page.rows[0]?.["note"]).toBeNull();
+    expect(page.rows[1]?.["note"]).toMatchObject({ body: "here" });
+  });
+
+  it("does so on one row, and under a list", async () => {
+    const deletedAt = new Date(0);
+    const { adapter } = recorder([
+      { id: 1, posts: [{ id: 2, note: { id: 7, body: "gone", deletedAt } }] },
+    ]);
+    const row = await adapter.findOne("User", 1, {
+      include: { posts: { note: true } },
+    });
+
+    expect(row?.["posts"]).toEqual([{ id: 2, note: null }]);
+  });
+
+  it("leaves it in for a reader who asked for deleted rows", async () => {
+    const note = { id: 7, body: "gone", deletedAt: new Date(0) };
+    const { adapter } = recorder([{ id: 1, note }]);
+
+    for (const deleted of ["with", "only"] as const) {
+      const query = { model: "Post", include: { note: true }, deleted } as const;
+      const page = await adapter.findMany(query);
+      expect(page.rows[0]?.["note"]).toMatchObject({ body: "gone" });
+    }
+  });
+
+  it("shows a deleted row what it belongs to, which may well be live", async () => {
+    // "Only deleted" is about the rows of the page. A bin where every note had
+    // lost its author would be one nobody could sort through.
+    const live = { id: 8, body: "here", deletedAt: null };
+    for (const isRequired of [true, false]) {
+      const { adapter, calls } = recorder([{ id: 1, note: live }], 1, {}, [], {
+        models: FIXTURE_IR.models.map((model) => ({
+          ...model,
+          relations: model.relations.map((one) =>
+            one.name === "note" ? { ...one, isRequired } : one,
+          ),
+        })),
+      });
+      const query = {
+        model: "Post",
+        include: { note: true },
+        deleted: "only",
+      } as const;
+      const page = await adapter.findMany(query);
+
+      expect(argsOf(calls.findMany)).toMatchObject({ include: { note: true } });
+      expect(page.rows[0]?.["note"]).toMatchObject({ body: "here" });
+    }
   });
 
   it("carries the reader's question down with it", async () => {

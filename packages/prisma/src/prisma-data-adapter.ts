@@ -188,7 +188,11 @@ export class PrismaDataAdapter implements DataAdapter {
     ]);
 
     return {
-      rows: this.#widened(query.model, rows as Row[], query.include),
+      rows: this.#widened(
+        query.model,
+        this.#without(query.model, rows as Row[], query.include, query.deleted),
+        query.include,
+      ),
       total: total ?? (rows as Row[]).length,
     };
   }
@@ -272,7 +276,8 @@ export class PrismaDataAdapter implements DataAdapter {
     // in hand, so this costs nothing.
     if (row === null) return null;
     if (!this.#wanted(model, row, options?.deleted)) return null;
-    return this.#widened(model, [row], options?.include)[0] ?? null;
+    const kept = this.#without(model, [row], options?.include, options?.deleted);
+    return this.#widened(model, kept, options?.include)[0] ?? null;
   }
 
   async create(model: string, data: WriteTree): Promise<Row> {
@@ -397,6 +402,62 @@ export class PrismaDataAdapter implements DataAdapter {
   }
 
   /**
+   * Whether Prisma can be asked to leave the marked rows of a relation out.
+   *
+   * It takes a `where` on a list and on an optional to-one. On a required one it
+   * refuses the whole read, so `#without` takes that row out afterwards.
+   *
+   * "Only the deleted ones" is a question about the rows being listed. What a
+   * deleted row belongs to is usually live, and is shown.
+   */
+  #filters(relation: RelationMeta, deleted: DeletedRows | undefined): boolean {
+    return relation.isList || (!relation.isRequired && deleted !== "only");
+  }
+
+  /** The rows again, without the marked ones Prisma could not be asked to skip. */
+  #without(
+    model: string,
+    rows: readonly Row[],
+    include: IncludePlan | undefined,
+    deleted: DeletedRows | undefined,
+  ): readonly Row[] {
+    if (deleted === "with" || deleted === "only") return rows;
+
+    const meta = this.meta(model);
+    const branches = Object.entries(include ?? {}).flatMap(([name, nested]) => {
+      const relation = findRelation(meta, name);
+      if (relation === undefined) return [];
+      const deeper = nested === true ? undefined : nested;
+      const judged =
+        !this.#filters(relation, deleted) &&
+        this.meta(relation.targetModel).hasSoftDelete;
+      return judged || deeper !== undefined ? [{ relation, deeper }] : [];
+    });
+    if (branches.length === 0) return rows;
+
+    return rows.map((row) => {
+      const out: Record<string, unknown> = { ...row };
+      for (const { relation, deeper } of branches) {
+        const held = row[relation.name];
+        const target = relation.targetModel;
+        if (Array.isArray(held)) {
+          out[relation.name] = this.#without(
+            target,
+            held as readonly Row[],
+            deeper,
+            deleted,
+          );
+        } else if (held !== null && typeof held === "object") {
+          out[relation.name] = this.#wanted(target, held as Row, deleted)
+            ? this.#without(target, [held as Row], deeper, deleted)[0]
+            : null;
+        }
+      }
+      return out;
+    });
+  }
+
+  /**
    * The include map, with the same liveness clause at every depth.
    *
    * A page that filters its own rows and loads a relation that does not has
@@ -427,7 +488,10 @@ export class PrismaDataAdapter implements DataAdapter {
       const target = relation?.targetModel;
       // A relation the IR does not carry is the boot's to complain about; here
       // it is loaded plainly rather than filtered against a model nobody found.
-      const where = target === undefined ? {} : this.#liveness(target, deleted);
+      const where =
+        relation === undefined || !this.#filters(relation, deleted)
+          ? {}
+          : this.#liveness(relation.targetModel, deleted);
       const inner =
         target === undefined
           ? undefined

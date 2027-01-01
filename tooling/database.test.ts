@@ -93,6 +93,7 @@ beforeAll(async () => {
   await adapter.forceDelete("Comment", await ids("Comment"));
   await adapter.forceDelete("Post", await ids("Post"));
   await adapter.forceDelete("Author", await ids("Author"));
+  await adapter.forceDelete("Port", await ids("Port"));
   await adapter.forceDelete("Country", await ids("Country"));
 }, 120_000);
 
@@ -552,6 +553,37 @@ withDatabase("writing, against a real database", () => {
     expect(await adapter.findOne("Country", id, { deleted: "with" })).toMatchObject({
       name: "Atlantis",
     });
+  });
+
+  it("reads the rows that require it, and leaves it out of them", async () => {
+    const live = await adapter.create("Country", { set: { name: "Iceland" } });
+    const marked = await adapter.create("Country", { set: { name: "Thule" } });
+    for (const [name, country] of [
+      ["Reykjavik", live],
+      ["Ultima", marked],
+    ] as const) {
+      await adapter.create("Port", {
+        set: { name },
+        relations: { country: { connect: [country["id"] as Id] } },
+      });
+    }
+    await adapter.delete("Country", [marked["id"] as Id]);
+
+    const query = {
+      model: "Port",
+      include: { country: true },
+      sort: [{ path: "name", direction: "asc" }],
+    } as const;
+    const [page, sent] = await count(() =>
+      adapter.findMany({ ...query, count: false }),
+    );
+    const all = await adapter.findMany({ ...query, deleted: "with" });
+
+    expect(page.rows[0]?.["country"]).toMatchObject({ name: "Iceland" });
+    expect(page.rows[1]?.["country"]).toBeNull();
+    expect(all.rows[1]?.["country"]).toMatchObject({ name: "Thule" });
+    // The rows and their countries, however many there are.
+    expect(sent).toBeLessThanOrEqual(2);
   });
 
   it("brings a marked row back, and answers what it lifted", async () => {
