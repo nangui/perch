@@ -1,0 +1,10 @@
+# What a build makes for itself, and what belongs to this machine: a local
+# `node_modules` holds another system's binaries, and an `.env` holds a password.
+.git
+**/node_modules
+**/dist
+**/.turbo
+**/.tsbuild
+**/.env
+**/.env.*
+examples/*/src/generated/client

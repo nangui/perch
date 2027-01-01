@@ -30,8 +30,7 @@ regret: the trashed filter finds it and **Restore** brings it back.
 ```bash
 export DATABASE_URL="postgresql://user:password@localhost:5432/demo"
 pnpm install
-pnpm --filter @perchjs/example-demo generate
-pnpm --filter "@perchjs/*" build
+pnpm --filter "@perchjs/example-demo..." build
 pnpm --filter @perchjs/example-demo exec prisma db push
 pnpm --filter @perchjs/example-demo start
 ```
