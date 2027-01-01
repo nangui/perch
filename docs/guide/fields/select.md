@@ -82,6 +82,10 @@ A save looks for the row that was picked. If somebody deleted it while the form 
 the field says so and nothing is written. `.validationMessages({ exists: "…" })` puts it in
 your own words.
 
+A record may also point at a row that was deleted after it was saved. The field then shows
+"Deleted record" and saving keeps it, until somebody picks another. The name is not shown,
+because the `viewDeleted` policy decides who may see deleted rows.
+
 ## Searching
 
 ```ts

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DataAdapter, Ir, Query, Row } from "@perchjs/core";
-import { Schema, Select, resolveSchema, serialise } from "@perchjs/core";
+import { Repeater, Schema, Select, resolveSchema, serialise } from "@perchjs/core";
 import { optionLoader, withOptions } from "./relationship-options.js";
 
 const IR: Ir = {
@@ -462,6 +462,107 @@ describe("a value the cap left outside the window", () => {
 
     const options = serialise(resolved).schema.children?.[0]?.options ?? [];
     expect(options.map((option) => option.value)).toContain(999);
+  });
+});
+
+describe("a row that was deleted since the record chose it", () => {
+  const AUTHORS: readonly Row[] = [{ id: 2, name: "Ada" }];
+
+  /** Answers as a database leaving the deleted row out does. */
+  function without(rows: readonly Row[]): { data: DataAdapter; queries: Query[] } {
+    const queries: Query[] = [];
+    const data = {
+      ir: () => IR,
+      findMany: (query: Query) => {
+        queries.push(query);
+        const clause = query.clauses?.[0];
+        const found =
+          clause === undefined
+            ? rows
+            : rows.filter((row) =>
+                clause.operator === "in"
+                  ? (clause.value as unknown[]).includes(row["id"])
+                  : row["id"] === clause.value,
+              );
+        return Promise.resolve({ rows: found, total: found.length });
+      },
+    } as unknown as DataAdapter;
+    return { data, queries };
+  }
+
+  const AUTHOR = Select.make("authorId").relationship("author", "name");
+  const edited = async (
+    data: DataAdapter,
+    state: Record<string, unknown>,
+    record: Row,
+    schema = Schema.make([AUTHOR]),
+    model = "Post",
+  ) =>
+    await resolveSchema(schema, state, {
+      operation: "edit",
+      record,
+      ...withOptions(data, model),
+    });
+  const optionsAt = (
+    resolved: Awaited<ReturnType<typeof edited>>,
+    path: string,
+  ): readonly unknown[] | undefined =>
+    resolved.nodes.find((node) => node.path === path)?.options;
+
+  it("is said to be deleted, where nothing was shown", async () => {
+    const { data, queries } = without([]);
+    const resolved = await edited(data, { authorId: 7 }, { id: 1, authorId: 7 });
+
+    expect(optionsAt(resolved, "authorId")).toEqual([
+      { value: 7, label: "Deleted record" },
+    ]);
+    expect(resolved.errors).toEqual({});
+    // The window, and the row it left out. Saying so reads nothing more.
+    expect(queries).toHaveLength(2);
+  });
+
+  it("stands before the rows that can still be chosen", async () => {
+    const { data } = without(AUTHORS);
+    const resolved = await edited(data, { authorId: "7" }, { id: 1, authorId: 7 });
+
+    expect(optionsAt(resolved, "authorId")).toEqual([
+      { value: 7, label: "Deleted record" },
+      { value: 2, label: "Ada" },
+    ]);
+  });
+
+  it("is not said of a key the record does not hold", async () => {
+    // The form's value is the client's to set.
+    const { data } = without(AUTHORS);
+    const resolved = await edited(data, { authorId: 8 }, { id: 1, authorId: 7 });
+
+    expect(optionsAt(resolved, "authorId")).toEqual([{ value: 2, label: "Ada" }]);
+    expect(resolved.errors).toHaveProperty("authorId");
+  });
+
+  it("is not said of a row that is there", async () => {
+    const { data } = without(AUTHORS);
+    const resolved = await edited(data, { authorId: 2 }, { id: 1, authorId: 2 });
+
+    expect(optionsAt(resolved, "authorId")).toEqual([{ value: 2, label: "Ada" }]);
+  });
+
+  it("is said in the row of a repeater that holds it, and in no other", async () => {
+    const { data } = without(AUTHORS);
+    const resolved = await edited(
+      data,
+      { posts: ["1", "new"], "posts.1.authorId": 7, "posts.new.authorId": 7 },
+      { id: 1, authorId: 7, posts: [{ id: 1, authorId: 7 }] },
+      Schema.make([Repeater.make("posts").relationship("posts").schema([AUTHOR])]),
+    );
+
+    expect(optionsAt(resolved, "posts.1.authorId")).toEqual([
+      { value: 7, label: "Deleted record" },
+      { value: 2, label: "Ada" },
+    ]);
+    expect(optionsAt(resolved, "posts.new.authorId")).toEqual([
+      { value: 2, label: "Ada" },
+    ]);
   });
 });
 

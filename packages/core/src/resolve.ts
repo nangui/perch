@@ -390,6 +390,7 @@ export async function resolveSchema(
     if (paths === undefined) rowsOf.set(component, [path]);
     else paths.push(path);
   }
+  const storedKeys = keysStored(tree, options.record);
 
   const full = options.dirtyPath === undefined || options.previous === undefined;
   let changed = new Set<string>(
@@ -429,6 +430,7 @@ export async function resolveSchema(
       counter,
       held,
       rowsOf,
+      storedKeys,
     });
 
     if (touched.size === 0) break;
@@ -957,7 +959,10 @@ function isEmptyRow(data: WriteTree): boolean {
  * A layout has no path, so it is read off its id, which the walk builds from
  * the same key: `items/r1/0`.
  */
-function rowKeyOf(parent: ResolvedNode, child: ResolvedNode): string | undefined {
+function rowKeyOf(
+  parent: Pick<ResolvedNode, "id" | "path">,
+  child: Pick<ResolvedNode, "id" | "path">,
+): string | undefined {
   return child.path === ""
     ? segmentAfter(`${parent.id}/`, child.id, "/")
     : segmentAfter(`${parent.path}.`, child.path, ".");
@@ -1237,6 +1242,8 @@ interface PassContext {
   readonly held: ReadonlySet<string>;
   /** Where each select of a repeater holds its value, one path per row. */
   readonly rowsOf: ReadonlyMap<Component, readonly string[]>;
+  /** The key each select over a relation has in the record, by its path. */
+  readonly storedKeys: ReadonlyMap<string, string | number>;
 }
 
 /**
@@ -1448,6 +1455,7 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
       limit: component.state.optionsLimit,
       ...(selected === undefined || selected === null ? {} : { selected }),
     });
+    options = withDeleted(options, selected, ctx.storedKeys.get(node.path));
   }
 
   if (ctx.counter.calls > before) ctx.trace.set(node.id, reads);
@@ -1542,6 +1550,53 @@ async function validate(
     }
   }
   return errors;
+}
+
+/** What the record has for each select over a relation, its rows' included. */
+function keysStored(
+  node: WalkedNode,
+  record: Row | undefined,
+  into = new Map<string, string | number>(),
+): ReadonlyMap<string, string | number> {
+  const { component: field, path } = node;
+  if (record === undefined) return into;
+  if (field instanceof Select && field.choosesRow) {
+    const key = record[field.name];
+    if (typeof key === "string" || typeof key === "number") into.set(path, key);
+  }
+  const rows = field instanceof Repeater ? loadedRows(record, field) : undefined;
+  for (const child of node.children) {
+    // A row just added has none, and the record it is under is not its own.
+    const own = rows === undefined ? record : rows.get(rowKeyOf(node, child) ?? "");
+    keysStored(child, own, into);
+  }
+  return into;
+}
+
+/**
+ * The options again, with the record's own choice where its row was deleted.
+ *
+ * The loader was asked for that row and did not find it. Left out, the field
+ * reads as one where nothing was chosen. Its name is not given: who may see
+ * deleted rows is a policy of their own resource, and nobody asked it here.
+ *
+ * Only for the key the record has. The one in the form is the client's to set.
+ */
+function withDeleted(
+  options: readonly Option[],
+  selected: unknown,
+  stored: string | number | undefined,
+): readonly Option[] {
+  if (stored === undefined || stored === "") return options;
+  const key = String(stored);
+  if (
+    (typeof selected !== "string" && typeof selected !== "number") ||
+    String(selected) !== key ||
+    options.some((option) => String(option.value) === key)
+  ) {
+    return options;
+  }
+  return [{ value: stored, label: "Deleted record" }, ...options];
 }
 
 /**
