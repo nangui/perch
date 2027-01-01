@@ -25,9 +25,11 @@ import {
   DetachAction,
   actsOn,
   ForceDeleteAction,
+  Notification,
   ReplicateAction,
   RestoreAction,
   SOFT_DELETE_FIELD,
+  StillUsedError,
   admittedRecords,
   declaredActions,
   runAction,
@@ -265,7 +267,7 @@ export async function carryAction(options: {
   /** Rows that went, told about once the write has settled and not before. */
   const deleted: Row[] = [];
 
-  const answer = await data.transaction(async (tx) => {
+  const carried = data.transaction(async (tx): Promise<ActionAnswer> => {
     // The three the framework carries out itself. Each is still asked of every
     // record — the guard decides which rows it may touch — and each is one
     // statement for fifty rows rather than fifty.
@@ -339,6 +341,21 @@ export async function carryAction(options: {
     return { ...outcome, refused: outcome.refused + refusedAlready };
   });
 
+  let answer: ActionAnswer;
+  try {
+    answer = await carried;
+  } catch (error) {
+    // Caught out here, once the transaction has undone the rest. Only where the
+    // panel was the one deleting: what an author's own callback had done by the
+    // time it raised is not something this can speak for.
+    if (!(error instanceof StillUsedError) || !destroys(action)) throw error;
+    return {
+      processed: 0,
+      refused: refusedAlready + rows.length,
+      notification: stillUsed(rows.length),
+    };
+  }
+
   for (const resource of watching) {
     for (const record of deleted) await resource.afterDelete?.(record);
   }
@@ -383,6 +400,26 @@ function withoutIdentity(
   return Object.fromEntries(
     Object.entries(row).filter(([column]) => !dropped.has(column)),
   );
+}
+
+/** Whether this is one of the deletes the framework carries out itself. */
+function destroys(action: Action): boolean {
+  const port = builtIn(action);
+  return port === "delete" || port === "forceDelete";
+}
+
+/**
+ * Said without naming what uses them: a reader who may delete a product may have
+ * no right to know that there are orders.
+ */
+function stillUsed(asked: number): NotificationState {
+  return Notification.make()
+    .title(
+      asked === 1
+        ? "Not deleted: other records still use it."
+        : "None was deleted: other records still use at least one of them.",
+    )
+    .danger().state;
 }
 
 /** Which port method carries this action out, where the framework does. */

@@ -19,6 +19,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { SCHEMAS } from "./schemas.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DataAdapter, Id, Ir, Row } from "@perchjs/core";
+import { StillUsedError } from "@perchjs/core";
 import { PrismaDataAdapter } from "@perchjs/prisma";
 
 const DATABASE_URL = process.env["DATABASE_URL"];
@@ -603,6 +604,23 @@ withDatabase("writing, against a real database", () => {
 
     expect(await adapter.forceDelete("Country", [id])).toBe(1);
     expect(await adapter.findOne("Country", id, { deleted: "with" })).toBeNull();
+  });
+
+  it("keeps one that others require, and says that is why", async () => {
+    const country = await adapter.create("Country", { set: { name: "Norway" } });
+    const id = country["id"] as Id;
+    await adapter.create("Port", {
+      set: { name: "Bergen" },
+      relations: { country: { connect: [id] } },
+    });
+
+    await expect(adapter.forceDelete("Country", [id])).rejects.toBeInstanceOf(
+      StillUsedError,
+    );
+    await expect(
+      adapter.transaction((tx) => tx.forceDelete("Country", [id])),
+    ).rejects.toBeInstanceOf(StillUsedError);
+    expect(await adapter.findOne("Country", id)).toMatchObject({ name: "Norway" });
   });
 
   it("leaves a marked row out of a page and out of its total", async () => {

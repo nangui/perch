@@ -27,6 +27,7 @@ import {
   TextColumn,
   TextInput,
   TextInputColumn,
+  StillUsedError,
 } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
@@ -57,6 +58,9 @@ let failCommit = false;
 
 /** Every announcement, in order, so a test can say when it was made. */
 const told: string[] = [];
+
+/** Rows the database would not let go of, because others point at them. */
+const used = new Set<Id>();
 
 /** What a hook was handed, so a test can say what the panel offered it. */
 const offered: { create?: WriteTree; update?: [Row, WriteTree] } = {};
@@ -108,11 +112,13 @@ class MemoryAdapter implements DataAdapter {
   }
   delete(_model: string, ids: readonly Id[]): Promise<number> {
     touched.push("delete");
+    if (ids.some((id) => used.has(id))) return Promise.reject(new StillUsedError());
     if (ids.includes(3)) return Promise.reject(new Error("the database said no"));
     return Promise.resolve(ids.length);
   }
   forceDelete(_model: string, ids: readonly Id[]): Promise<number> {
     touched.push("forceDelete");
+    if (ids.some((id) => used.has(id))) return Promise.reject(new StillUsedError());
     return Promise.resolve(ids.length);
   }
   restore(_model: string, ids: readonly Id[]): Promise<number> {
@@ -409,6 +415,41 @@ describe("a resource told a row was deleted", () => {
 
     expect(told).toEqual(["beforeDelete:1", "afterDelete:1"]);
   });
+
+  it.each(["DeleteAction", "ForceDeleteAction"])(
+    "is not told one went that other records still use (%s)",
+    async (name) => {
+      used.add(1);
+      try {
+        const url = await serve();
+        const one = await act(url, "/admin/api/handled", name, { ids: [1] });
+        const two = await act(url, "/admin/api/handled", name, { ids: [1, 2] });
+
+        // An answer rather than a failure: the reader did nothing wrong, and
+        // can do something about it.
+        expect([one.status, two.status]).toEqual([200, 200]);
+        expect(await one.json()).toEqual({
+          processed: 0,
+          refused: 1,
+          notification: {
+            title: "Not deleted: other records still use it.",
+            tone: "danger",
+          },
+        });
+        expect(await two.json()).toEqual({
+          processed: 0,
+          refused: 2,
+          notification: {
+            title: "None was deleted: other records still use at least one of them.",
+            tone: "danger",
+          },
+        });
+        expect(told.filter((one) => one.startsWith("after"))).toEqual([]);
+      } finally {
+        used.clear();
+      }
+    },
+  );
 
   it("says nothing about a restore, which is not a delete", async () => {
     const url = await serve();

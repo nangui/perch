@@ -300,6 +300,21 @@ export interface RelationWrite {
   readonly delete?: readonly Id[];
 }
 
+/**
+ * A row that could not be destroyed, because others point at it.
+ *
+ * Thrown by an adapter in place of whatever its database said, which is the one
+ * part of a failed delete a reader can do something about. Anything else that
+ * goes wrong stays what it was.
+ */
+export class StillUsedError extends Error {
+  override readonly name = "StillUsedError";
+
+  constructor(options?: ErrorOptions) {
+    super("Other records still use one of these.", options);
+  }
+}
+
 export interface DataAdapter {
   /** Resolved once at bootstrap and cached; never called on a hot path. */
   ir(): Ir;
@@ -358,6 +373,9 @@ export interface DataAdapter {
    *
    * Where a cascade happens: the database follows its own, because this one is
    * a real delete. Nothing follows a mark.
+   *
+   * Throws a `StillUsedError` where the database keeps a row that others point
+   * at, and destroys none of them.
    */
   forceDelete(model: string, ids: readonly Id[]): Promise<number>;
   /**

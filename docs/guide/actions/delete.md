@@ -38,6 +38,16 @@ twice.
 
 For the operation nothing undoes, see [`ForceDeleteAction`](./force-delete).
 
+## A row others still use stays
+
+Where the database keeps a row because others point at it, a product an order holds for
+instance, the reader is told so and nothing is deleted. Of several rows selected, one that
+is still used keeps them all. The message does not say what uses them: somebody who may
+delete a product may have no right to see the orders.
+
+What happens to those others is the `onDelete` of the relation in your Prisma schema.
+`Cascade` deletes them too and `SetNull` leaves them without it.
+
 ## It asks the `delete` policy
 
 Not `edit`. Every other built-in that runs asks its own question too, and a custom action

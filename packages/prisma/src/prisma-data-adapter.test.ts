@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { Ir, Row } from "@perchjs/core";
+import { StillUsedError } from "@perchjs/core";
 import type { PrismaClientLike, PrismaDelegate } from "./prisma-data-adapter.js";
 import { delegateName, PrismaDataAdapter } from "./prisma-data-adapter.js";
 import { FIXTURE_IR } from "./__fixtures__/ir.js";
@@ -604,6 +605,24 @@ describe("writing", () => {
 
     expect(argsOf(calls.deleteMany)).toEqual({ where: { id: { in: [4] } } });
     expect(calls.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("says a row is still used where the database would not let it go", async () => {
+    const { adapter, calls } = recorder();
+    const refusal = Object.assign(new Error("Foreign key"), { code: "P2003" });
+    calls.deleteMany.mockRejectedValue(refusal);
+
+    const failed = adapter.delete("User", [4]);
+    await expect(failed).rejects.toBeInstanceOf(StillUsedError);
+    await expect(failed).rejects.toMatchObject({ cause: refusal });
+  });
+
+  it("leaves every other failure as it was", async () => {
+    const { adapter, calls } = recorder();
+    const down = Object.assign(new Error("gone away"), { code: "P1017" });
+    calls.deleteMany.mockRejectedValue(down);
+
+    await expect(adapter.forceDelete("User", [4])).rejects.toBe(down);
   });
 
   it("clears the mark on a restore, and only where there is one", async () => {

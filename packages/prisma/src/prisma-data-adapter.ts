@@ -41,6 +41,7 @@ import {
   findModel,
   findRelation,
   SOFT_DELETE_FIELD,
+  StillUsedError,
 } from "@perchjs/core";
 
 export interface PrismaDelegate {
@@ -353,10 +354,14 @@ export class PrismaDataAdapter implements DataAdapter {
 
   async forceDelete(model: string, ids: readonly Id[]): Promise<number> {
     const key = this.meta(model).primaryKey.name;
-    const { count } = await this.#delegate(model).deleteMany({
-      where: { [key]: { in: [...ids] } },
-    });
-    return count;
+    try {
+      const { count } = await this.#delegate(model).deleteMany({
+        where: { [key]: { in: [...ids] } },
+      });
+      return count;
+    } catch (cause) {
+      throw codeOf(cause) === FOREIGN_KEY ? new StillUsedError({ cause }) : cause;
+    }
   }
 
   async restore(model: string, ids: readonly Id[]): Promise<number> {
@@ -737,6 +742,16 @@ function typed(type: ScalarType | null | undefined, value: unknown): unknown {
   if (type === "Decimal") return /^-?\d+(\.\d+)?$/.test(text) ? text : amount;
   if (/^-?\d+$/.test(text)) return BigInt(text);
   return Number.isInteger(amount) ? BigInt(amount) : value;
+}
+
+/** What Prisma calls a row others point at, when asked to destroy it. */
+const FOREIGN_KEY = "P2003";
+
+/** Read off the error's shape: its class comes from a client this never imports. */
+function codeOf(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "code" in error
+    ? error.code
+    : undefined;
 }
 
 /** Prisma names each function by underscoring it. */
