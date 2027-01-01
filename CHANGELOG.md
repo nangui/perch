@@ -6,6 +6,12 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.5 — 2027-01-01
+
+### Fixed
+
+- **core** — A `Select` over a relation says "Deleted record" where the record it chose was deleted since. It said "No options available", or showed the bare key, as if nothing had been chosen. The name is not given, because who may see deleted records is decided by the `viewDeleted` policy. Saving keeps the choice until somebody picks another.
+
 ## 0.8.4 — 2027-01-01
 
 ### Fixed
