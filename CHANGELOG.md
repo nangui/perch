@@ -6,6 +6,14 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.1 — 2027-01-01
+
+### Fixed
+
+- **core, nest** — A `Select.relationship()` inside a repeater reads the relation of the row. It looked for it on the record the form edits: the form failed with a 500, or, where that record had a relation of the same name, offered the rows of the wrong table. The choices of all the rows are read together.
+- **core** — Saving a `Select.relationship()` on a row that no longer exists is a message on the field. The request used to fail with a 500, which is what somebody met when the row was deleted while their form was open. `validationMessages({ exists })` words it.
+- **core, nest, prisma** — A number typed in a form is saved. The browser sends it as text, which Prisma refuses for a column of numbers, so a save that changed one failed with a 500. It is now written as its column types it, an emptied box as `null`, and a number the column cannot hold is a message on its field.
+
 ## 0.8.0 — 2027-01-01
 
 ### Added

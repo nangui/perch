@@ -1,5 +1,10 @@
 # @perchjs/cli
 
+## 0.8.1
+
+The `@perchjs/*` packages are released together and share one changelog.
+What changed is in the [root CHANGELOG](../../CHANGELOG.md).
+
 ## 0.8.0
 
 The `@perchjs/*` packages are released together and share one changelog.
