@@ -15,9 +15,7 @@ this is that idea for Node.
 
 **[Read the documentation](https://nangui.github.io/perch/)**
 
-<a href="https://nangui.github.io/perch/#video">
-  <img alt="Watch the video: from an existing NestJS project to an admin panel, in a minute" src="docs/images/video.webp">
-</a>
+https://github.com/user-attachments/assets/4dd83aba-cf73-4894-8443-8c56a6f3fbed
 
 ## What you write
 

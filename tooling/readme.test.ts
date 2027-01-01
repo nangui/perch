@@ -41,15 +41,10 @@ describe("the front page", () => {
     expect(shown).toContain("docs/images/dashboard-dark.webp");
   });
 
-  it("leads to the film, which GitHub does not play from a file of the repository", () => {
+  it("plays the film, which GitHub does only for an address alone on its line", () => {
     expect(page).toMatch(
-      /<a href="https:\/\/nangui\.github\.io\/perch\/#video">\s*<img [^>]*src="docs\/images\/video\.webp"/,
+      /\n\nhttps:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]{36}\n\n/,
     );
-    const landing = readFileSync(
-      join(ROOT, "docs/.vitepress/theme/Landing.vue"),
-      "utf8",
-    );
-    expect(landing).toContain('id="video"');
   });
 
   it("leaves no picture in the folder that nothing shows", () => {
