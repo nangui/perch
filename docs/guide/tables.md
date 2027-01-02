@@ -104,6 +104,8 @@ decision rather than a convenience: a match on a column nobody displays answers 
 about it, one letter at a time. So the paths are named here rather than left to the
 adapter.
 
+The list searches as the reader types, once they pause, and at once on Enter.
+
 It takes a column of text. A search looks for letters, which a database refuses to do in a
 number, a date, an enum or a list, so one of those stops the boot. Narrow by it with a
 filter instead.

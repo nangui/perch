@@ -16,6 +16,7 @@ import { appliedFilters } from "./applied-filters.js";
 import { ListSelect } from "./ListSelect.js";
 import type { FilterOptions } from "./RelationFilter.js";
 import { RelationFilter } from "./RelationFilter.js";
+import { DEBOUNCE_MS } from "./field-state.js";
 import { IconMark } from "./icons.js";
 import { ColumnMenu, hiddenAtFirst } from "./ColumnMenu.js";
 import { Notice } from "./notice.js";
@@ -252,6 +253,11 @@ export function PanelList({
    * and the reader had just used the one control they were pointed at.
    */
   const [typed, setTyped] = useState(initial.search ?? "");
+  /**
+   * The term this list last asked for, which is what tells an answer that
+   * changed it from one that is merely older than what is in the box.
+   */
+  const [wanted, setWanted] = useState(initial.search ?? "");
   const [entered, setEntered] = useState<Readonly<Record<string, string>>>(
     asEntered(initial),
   );
@@ -263,8 +269,15 @@ export function PanelList({
   const filterButton = useRef<HTMLButtonElement>(null);
   if (stamp(page) !== reconciled) {
     setReconciled(stamp(page));
-    setTyped(page.search ?? "");
-    setEntered(asEntered(page));
+    const applied = page.search ?? "";
+    // Only where the server changed the term. An answer naming what was asked
+    // can be behind the box, and following it takes back letters just typed.
+    if (applied !== wanted) {
+      setWanted(applied);
+      setTyped(applied);
+    }
+    // Nor under an open panel, where somebody is filling them in.
+    if (!filtering) setEntered(asEntered(page));
   }
 
   /**
@@ -295,6 +308,9 @@ export function PanelList({
       : (request: PageRequest, keepNotice = false, rescue = false) => {
           const sequence = (latest.current += 1);
           setFailed(false);
+          // Every request and not only a search: a sort pressed while a term is
+          // on its way replaces it, and the box has to know it was not asked.
+          setWanted(request.search ?? "");
           // A reader who sorts or turns a page has moved on: a notice still
           // reading "Done" would describe rows that are no longer on screen.
           // The refresh an action asks for keeps it, because it is what the
@@ -368,6 +384,25 @@ export function PanelList({
             perPage: page.perPage,
           });
         };
+
+  // The box asks by itself once the reader pauses, like a text field of a form.
+  // Enter and the button still ask at once, and then there is nothing left to
+  // wait for: what was asked is what is typed.
+  useEffect(() => {
+    const term = typed.trim();
+    if (find === undefined || term === wanted) return;
+    const waiting = setTimeout(() => {
+      // The filters already applied. What is being entered in an open panel is
+      // sent by its own button and not by the box beside it.
+      find(term, trimmed(asEntered(page)));
+    }, DEBOUNCE_MS.text);
+    return () => {
+      clearTimeout(waiting);
+    };
+    // Not `find`, which is new on every draw: naming it would start the wait
+    // again each time the list redrew for a reason of its own.
+  }, [typed, wanted, page]);
+
   const turn =
     ask === undefined
       ? undefined

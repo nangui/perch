@@ -1,10 +1,17 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerBuiltInColumns, resetColumnRegistry } from "./index.js";
-import type { RecordsPage } from "./PanelList.js";
+import type { PageRequest, RecordsPage } from "./PanelList.js";
 import { PanelList } from "./PanelList.js";
 
 const PAGE: RecordsPage = {
@@ -570,6 +577,154 @@ describe("searching", () => {
       page: 1,
       perPage: 25,
       sort: { path: "title", direction: "asc" },
+    });
+  });
+
+  describe("without being told to", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const type = (value: string): void => {
+      fireEvent.change(screen.getByLabelText("Search"), { target: { value } });
+    };
+    const wait = async (ms: number): Promise<void> => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    };
+    const box = (): string => screen.getByLabelText<HTMLInputElement>("Search").value;
+    /** Answers the term it was asked, the way the server names it back. */
+    const echo = () =>
+      vi.fn(({ search }: PageRequest) =>
+        Promise.resolve(searchable(search === undefined ? {} : { search })),
+      );
+
+    it("asks once the reader stops typing, and once", async () => {
+      const fetchPage = echo();
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("a");
+      await wait(200);
+      type("ada");
+      await wait(399);
+      expect(fetchPage).not.toHaveBeenCalled();
+
+      await wait(1000);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      expect(fetchPage).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, search: "ada" }),
+      );
+    });
+
+    it("says nothing on arrival, whatever the address was searching", async () => {
+      const fetchPage = echo();
+      render(
+        <PanelList
+          initial={searchable({ search: "ada" })}
+          title="Posts"
+          fetchPage={fetchPage}
+        />,
+      );
+
+      await wait(1000);
+      expect(fetchPage).not.toHaveBeenCalled();
+    });
+
+    it("does not ask again for what Enter already asked", async () => {
+      const fetchPage = echo();
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("ada");
+      fireEvent.submit(screen.getByRole("search"));
+      await wait(1000);
+
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+    });
+
+    it("puts every row back when the box is emptied", async () => {
+      const fetchPage = echo();
+      render(
+        <PanelList
+          initial={searchable({ search: "ada" })}
+          title="Posts"
+          fetchPage={fetchPage}
+        />,
+      );
+
+      type("");
+      await wait(1000);
+
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      expect(fetchPage.mock.calls[0]?.[0]).not.toHaveProperty("search");
+    });
+
+    it("leaves alone what was typed while an answer was on its way", async () => {
+      // The answer names "ada" and the reader has gone on to "ada l". Following
+      // it would take letters out from under their fingers.
+      const answers: (() => void)[] = [];
+      const fetchPage = vi.fn(
+        ({ search }: PageRequest) =>
+          new Promise<RecordsPage>((resolve) => {
+            answers.push(() => {
+              resolve(searchable({ search: search ?? "" }));
+            });
+          }),
+      );
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("ada ");
+      await wait(400);
+      type("ada l");
+      answers[0]?.();
+      await wait(0);
+      expect(box()).toBe("ada l");
+
+      await wait(400);
+      expect(fetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "ada l" }),
+      );
+    });
+
+    it("follows a term the server changed, and does not argue with it", async () => {
+      const fetchPage = vi.fn(() => Promise.resolve(searchable({ search: "ad" })));
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("adamant");
+      await wait(3000);
+
+      expect(box()).toBe("ad");
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+    });
+
+    it("still asks when a sort went out over it", async () => {
+      // The sort is asked with the term on screen, so it takes the place of the
+      // search and answers without it.
+      const fetchPage = echo();
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("ada");
+      fireEvent.submit(screen.getByRole("search"));
+      fireEvent.click(screen.getByRole("button", { name: /Headline/ }));
+      await wait(1000);
+
+      expect(box()).toBe("ada");
+      expect(fetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "ada" }),
+      );
+    });
+
+    it("does not ask again by itself after a failure", async () => {
+      const fetchPage = vi.fn(() => Promise.reject(new Error("offline")));
+      render(<PanelList initial={searchable()} title="Posts" fetchPage={fetchPage} />);
+
+      type("ada");
+      await wait(5000);
+
+      expect(fetchPage).toHaveBeenCalledTimes(1);
     });
   });
 
