@@ -44,3 +44,14 @@ describe("a set of tabs beside a form's sections", () => {
     expect(declared(TABS)).toContain("border: 1px solid var(--perch-border)");
   });
 });
+
+describe("a box with nothing in it", () => {
+  it("is drawn on the surface of one that holds something", () => {
+    // On the grey of a field nobody may use, with a dashed edge besides, an
+    // empty colour read as one that could not be picked.
+    const empty = declared('.perch-control[data-empty="true"]');
+
+    expect(empty).toContain("color:");
+    expect(empty).not.toMatch(/background|border/);
+  });
+});

@@ -43,8 +43,7 @@
   }
 
   .perch-control[data-empty="true"] {
-    @apply bg-surface-muted text-content-subtle;
-    border-style: dashed;
+    @apply text-content-subtle;
   }
 
   .perch-control--mono .perch-control__input {

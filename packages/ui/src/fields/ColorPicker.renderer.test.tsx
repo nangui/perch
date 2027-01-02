@@ -150,7 +150,7 @@ describe("typing a colour", () => {
 });
 
 describe("a column with no colour in it", () => {
-  it("wears the frame every other empty control wears", () => {
+  it("says so on the frame, which the well is drawn from", () => {
     // A colour control has a value whatever happens, so it cannot show this
     // for itself.
     const { container } = draw();

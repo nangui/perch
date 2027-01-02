@@ -69,9 +69,8 @@ export function ColorPicker({
   return (
     <div
       className="perch-control perch-color"
-      // The one thing a colour control cannot show is no colour: it has a
-      // value whatever happens. So the frame says it instead — the same dashed
-      // frame every other empty control on the page wears.
+      // A colour control has a value whatever happens, so it cannot show that
+      // there is none. What does is the well below, which reads this.
       data-empty={shown === null ? "true" : "false"}
       {...statusAttributes(status)}
     >
