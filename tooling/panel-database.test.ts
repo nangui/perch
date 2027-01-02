@@ -541,6 +541,59 @@ withDatabase("the panel over the real adapter", () => {
   });
 });
 
+/**
+ * PostgreSQL keeps no null character in a text, and raises on one wherever it
+ * arrives. A paste out of a PDF or a terminal carries them unseen, and a scanner
+ * sends them on purpose: each was a 500 with a stack trace behind it.
+ */
+withDatabase("a null character", () => {
+  const NUL = "\u0000";
+  const post = (path: string, body: object, method = "POST"): Promise<Response> =>
+    fetch(`${url}/admin/api/${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  beforeAll(clear);
+  afterAll(clear);
+
+  it("is left out of what a form saves", async () => {
+    const answer = await post("authors", {
+      state: { name: `A${NUL}da`, email: `${NUL}${READER}` },
+    });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).not.toHaveProperty("errors");
+
+    const { rows } = await adapter.findMany({
+      model: "Author",
+      clauses: [{ path: "email", operator: "equals", value: READER }],
+    });
+    expect(rows).toMatchObject([{ name: "Ada", email: READER }]);
+
+    const edited = await post(
+      `authors/${String(rows[0]?.["id"])}`,
+      { state: { name: `Gr${NUL}ace` } },
+      "PATCH",
+    );
+    expect(edited.status).toBe(200);
+  });
+
+  it.each([
+    "api/authors/records?search=a%00da",
+    "api/authors/records?filter.email=a%00da",
+    "api/search?search=a%00da",
+    "api/chosen/filters/countryId/options?term=a%00da",
+    "authors?search=a%00da",
+  ])("is left out of what an address asks: %s", async (path) => {
+    expect((await fetch(`${url}/admin/${path}`)).status).toBe(200);
+  });
+
+  it("is no part of a key, so the address names no record", async () => {
+    expect((await fetch(`${url}/admin/authors/1%00/edit`)).status).toBe(404);
+  });
+});
+
 withDatabase("a link that names a row of another table", () => {
   const NAME = "Panel Atlantis";
   const EMAIL = "plato.panel@example.com";

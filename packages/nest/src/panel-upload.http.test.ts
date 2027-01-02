@@ -309,6 +309,12 @@ describe("a field the form only shows sometimes", () => {
     expect(status).toBe(200);
   });
 
+  it("reads that state without the null characters the save leaves out", async () => {
+    const { status } = await send("proof", SMALL, "posts", { kind: "ima\u0000ge" });
+
+    expect(status).toBe(200);
+  });
+
   it("is not reachable when that same state hides it", async () => {
     const { status } = await send("proof", SMALL, "posts", { kind: "text" });
 

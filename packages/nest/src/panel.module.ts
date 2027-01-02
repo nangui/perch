@@ -14,6 +14,7 @@ import { CrossSiteGuard } from "./cross-site.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import type { PanelDisks } from "./storage.token.js";
 import { PANEL_STORAGE } from "./storage.token.js";
+import { NullCharacterInterceptor } from "./null-characters.js";
 import type { SchemaHook } from "./schema-hook.js";
 import { PANEL_SCHEMA_HOOKS } from "./schema-hook.js";
 import { PanelUploadSweep } from "./upload-sweep.js";
@@ -321,7 +322,7 @@ function personal<T extends Type<object>>(
   guards: readonly Type<CanActivate>[],
 ): T {
   const scoped = guarded(controller, guards);
-  UseInterceptors(PrincipalInterceptor)(scoped);
+  UseInterceptors(NullCharacterInterceptor, PrincipalInterceptor)(scoped);
   return scoped;
 }
 

@@ -80,3 +80,10 @@ describe("a fractional key", () => {
     expect(forType("Decimal", "1.5")).toBe(1.5);
   });
 });
+
+describe("a key that is text", () => {
+  it("is refused with a null character in it, which no column holds", () => {
+    expect(forType("String", "ab")).toBe("ab");
+    expect(forType("String", "a\u0000b")).toBeNull();
+  });
+});

@@ -37,7 +37,8 @@ export function recordId(
 export function heldKey(type: ScalarType, raw: string | number): Id | null {
   if (type !== "Int" && type !== "BigInt" && !FRACTIONAL.has(type)) {
     const key = String(raw);
-    return key === "" ? null : key;
+    // A null character is one no column holds, and asking for it raises.
+    return key === "" || key.includes("\u0000") ? null : key;
   }
 
   // `Number("")` and `Number(" ")` are 0, which would quietly look up row zero.

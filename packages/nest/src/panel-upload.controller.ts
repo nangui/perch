@@ -41,6 +41,7 @@ import { FileUpload } from "@perchjs/core";
 import { admit } from "./admission.js";
 import { authorize } from "./authorization.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
+import { withoutNulls } from "./null-characters.js";
 import { recordId } from "./record-id.js";
 import { childOf, reachManager } from "./relation-reach.js";
 import { ResourceRegistry } from "./resource-registry.js";
@@ -307,7 +308,8 @@ interface UploadBody {
  * request rather than about the file.
  */
 function readBody(request: unknown): UploadBody {
-  const body = (request as { body?: unknown }).body;
+  // Read after the panel's interceptor, which ran before this was parsed.
+  const body = withoutNulls((request as { body?: unknown }).body);
   if (typeof body !== "object" || body === null) throw new NotFoundException();
 
   const { path, id, state } = body as Record<string, unknown>;
@@ -326,7 +328,7 @@ function readBody(request: unknown): UploadBody {
 function readState(raw: unknown): FormState {
   if (typeof raw !== "string" || raw === "") return {};
   try {
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = withoutNulls(JSON.parse(raw));
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
       ? (parsed as FormState)
       : {};
