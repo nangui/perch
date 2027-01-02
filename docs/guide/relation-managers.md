@@ -131,7 +131,8 @@ the customer's resource are not called: no customer was written.
   change it. A service that writes the row itself should keep the one it is given.
 - **The policies stay those of the tab**, as above.
 
-`ReplicateAction` writes its copy itself, in a tab as in a list, and calls none of these.
+A [copy](./actions/replicate#through-your-service) is written the same way, except that the
+hooks that shape a form are not called for it.
 
 ### Two resources for one model
 

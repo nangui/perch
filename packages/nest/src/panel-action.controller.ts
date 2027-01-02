@@ -38,6 +38,7 @@ import { authorize } from "./authorization.js";
 import { reachManager } from "./relation-reach.js";
 import { withOptions } from "./relationship-options.js";
 import { permissionFor } from "./authorization.js";
+import { childHooks } from "./child-hooks.js";
 import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import { recordId } from "./record-id.js";
 import { ResourceRegistry } from "./resource-registry.js";
@@ -160,6 +161,7 @@ export class PanelActionController {
       collected: collected.accepted,
       // Whose rows these are, which is not always whose screen they were on.
       watching: watching.map((one) => one.instance),
+      hooks: target.hooks,
       uploads: {
         forms: [
           ...watching.map((one) => this.#registry.formFor(one)),
@@ -185,6 +187,8 @@ export class PanelActionController {
     return {
       data,
       model: resource.metadata.model,
+      // Its own, as on its Create page.
+      hooks: { writer: resource, others: [] },
       ...(table === undefined ? {} : { table }),
       ...(resource.instance.can === undefined ? {} : { can: resource.instance.can }),
     };
@@ -212,7 +216,7 @@ export class PanelActionController {
     // The parent's own model and key: a join is written from the side that
     // names the relation, and that side is this one.
     const resource = this.#registry.get(slug);
-    const { data, scope, owner } = await reachManager({
+    const { data, manager, scope, owner } = await reachManager({
       data: this.#data,
       resource,
       parentId: id,
@@ -238,6 +242,7 @@ export class PanelActionController {
     return {
       data,
       model: scope.model,
+      hooks: childHooks(this.#registry.forModel(scope.model), manager.state.writer),
       action: declared,
       ...(form === undefined ? {} : { form }),
       // Both shapes a relation has. A join carries no column, so what narrows

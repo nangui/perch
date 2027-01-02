@@ -56,6 +56,20 @@ Table.make()
 For what a copy cannot simply carry: a title that should say it is a copy, a status that
 should start over.
 
+## Through your service
+
+A copy is a row added, so the resource for its model is asked and told as it is for any other:
+[`handleRecordCreation`](../resources#writing-the-row-yourself) writes it where you have one,
+and `beforeCreate` and `afterCreate` run around it. In a
+[tab](../relation-managers#writing-through-your-service) too.
+
+- **What arrives is the whole row**, less what you excluded, and not the fields of a form.
+- **`mutateFormDataBeforeCreate` is not called.** It shapes what somebody typed, and a copy was
+  not typed: a hook that hashes a password would hash the stored hash, and the copy would have
+  a password nobody knows. `.beforeReplicaSaved()` is the place to change a copy.
+- **Fifty copies are one transaction, unless a service writes them.** The panel then opens none:
+  if the third fails, the first two are there.
+
 ## It asks `create`, not `edit`
 
 It makes a row. A reader allowed to change what is already there is not thereby allowed

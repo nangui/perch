@@ -7,12 +7,13 @@
  * usable where the database is the model, which is not where most applications
  * with anything to administer are.
  *
- * Here rather than at each write, because there are four of them: a create, a
- * save, a cell written from a table, and a row written from a tab. A hook
- * honoured at three of the four is worse than none, since the one that slipped through writes to a database the
+ * Here rather than at each write, because there are several of them: a create,
+ * a save, a cell written from a table, a row written from a tab, a copy, and an
+ * option made from inside a select. A hook honoured at all but one is worse than none, since the one that slipped through writes to a database the
  * application said it does not use, and says nothing.
  */
 import type { DataAdapter, Id, Row, WriteTree } from "@perchjs/core";
+import type { ChildHooks } from "./child-hooks.js";
 import type { RegisteredResource } from "./resource-registry.js";
 
 /**
@@ -99,8 +100,8 @@ export async function updateRecord(
  * throws; an `afterCreate` raising inside that would delete the files of a row
  * that exists. So the announcement waits until there is nothing left to undo.
  *
- * Which means it is called at each of the four sites rather than in one, and
- * each of the four has a test saying it was.
+ * Which means it is called at each of those sites rather than in one, and
+ * each of them has a test saying it was.
  */
 export async function announce(
   resource: RegisteredResource,
@@ -108,4 +109,44 @@ export async function announce(
   record: Row,
 ): Promise<void> {
   await resource.instance[moment]?.(record);
+}
+
+/**
+ * A row written from a screen that is not its resource's own.
+ *
+ * Every resource for its model is told, and one writes it. Its `beforeCreate`
+ * is asked by `createRecord`, like a page's.
+ */
+export async function createThrough(
+  hooks: ChildHooks<RegisteredResource>,
+  data: DataAdapter,
+  model: string,
+  write: WriteTree,
+): Promise<Row> {
+  for (const one of hooks.others) await one.instance.beforeCreate?.(write);
+  return hooks.writer === undefined
+    ? await data.transaction(async (tx) => tx.create(model, write))
+    : await createRecord(hooks.writer, data, write);
+}
+
+/** The same, inside a transaction already open, which no service could join. */
+export async function createWithin(
+  hooks: ChildHooks<RegisteredResource>,
+  tx: DataAdapter,
+  model: string,
+  write: WriteTree,
+): Promise<Row> {
+  for (const one of hooks.others) await one.instance.beforeCreate?.(write);
+  await hooks.writer?.instance.beforeCreate?.(write);
+  return await tx.create(model, write);
+}
+
+/** Said to each of them, and last to the one that wrote it. */
+export async function announceAll(
+  hooks: ChildHooks<RegisteredResource>,
+  moment: "afterCreate" | "afterSave",
+  record: Row,
+): Promise<void> {
+  for (const one of hooks.others) await announce(one, moment, record);
+  if (hooks.writer !== undefined) await announce(hooks.writer, moment, record);
 }

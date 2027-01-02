@@ -64,6 +64,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0050](0050-what-an-export-writes.md) | An export is one read of what the list shows, ten thousand rows at most, refused past that and never cut; values and not their presentation, as CSV | accepted |
 | [0051](0051-what-a-filter-by-a-relation-asks.md) | A filter by a relation reads its choices when it is opened, fifty at most; a link naming a row that is gone still narrows, and the declaration decides who sees the names | accepted |
 | [0052](0052-whose-hooks-write-a-row-in-a-tab.md) | A row added or edited in a tab goes through the hooks of the resource for its model; the tab keeps its own policy, and names one where two would write | accepted |
+| [0053](0053-which-hooks-a-copy-calls.md) | A copy is written by the resource's service and announced, and not shaped as something typed; an option made in a select calls every hook of a create | accepted |
 
 ## Format
 

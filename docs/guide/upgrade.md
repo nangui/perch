@@ -34,7 +34,19 @@ list does: `mutateFormData…`, `handleRecordCreation`, `handleRecordUpdate`, an
 - **A hook that hashes a password** now runs there too. A tab whose form has a password field
   stored it as it was typed until now: those passwords need a reset.
 - **Two resources for one model** that both shape or write its rows stop the boot, where a tab
-  with a form holds such rows. Add `.writtenBy(OrdersResource)` to the tab.
+  with a form or a `ReplicateAction` holds such rows. Add `.writtenBy(OrdersResource)` to the tab.
+
+### So do they for a copy, and for an option made in a select
+
+Both were written straight to the database as well.
+
+- **`ReplicateAction`** calls `handleRecordCreation`, `beforeCreate` and `afterCreate`. What
+  arrives is the whole row and not a form. `mutateFormDataBeforeCreate` is not called: change a
+  copy in `.beforeReplicaSaved()`.
+- **`.createOptionForm()`** calls every hook of a create, of the resource the option belongs to.
+  Its dialog may hold fewer fields than the form of that resource.
+- **Code that made up for it**, in `.beforeReplicaSaved()` for instance, would now do the work
+  twice. Take it out.
 
 ## 0.6 to 0.7
 

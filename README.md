@@ -176,7 +176,7 @@ PostgreSQL, Prisma and Express are the only ones supported today.
 
 - **[The guide](https://nangui.github.io/perch/introduction)**, one page a subject.
 - **[The examples](examples/README.md)**. `examples/basic` runs without a database.
-- **[Why it is like this](docs/adr/README.md)**: 52 records in [`docs/adr/`](docs/adr/README.md),
+- **[Why it is like this](docs/adr/README.md)**: 53 records in [`docs/adr/`](docs/adr/README.md),
   each with the rule that would reopen it.
 - **[Contributing](CONTRIBUTING.md)**, under the [Contributor Covenant](CODE_OF_CONDUCT.md).
 

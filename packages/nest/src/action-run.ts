@@ -40,7 +40,10 @@ import { loadSelection, readSelection } from "./action-selection.js";
 import type { Authorization } from "./authorization.js";
 import type { DeletedUploads } from "./deleted-uploads.js";
 import { dropDeleted } from "./deleted-uploads.js";
+import type { ChildHooks } from "./child-hooks.js";
+import { announceAll, createThrough, createWithin } from "./handle-record.js";
 import type { PanelResource } from "./resource.js";
+import type { RegisteredResource } from "./resource-registry.js";
 import { authorize, permissionFor } from "./authorization.js";
 
 export interface ActionAnswer {
@@ -115,6 +118,8 @@ export interface ActionTarget {
   readonly form?: Schema;
   /** Asked per record, where a record is what decides it. */
   readonly can?: Authorization;
+  /** Whose hooks a copy of one of these rows is written through. */
+  readonly hooks: ChildHooks<RegisteredResource>;
   /**
    * Rows outside it are not this caller's to act on.
    *
@@ -253,6 +258,8 @@ export async function carryAction(options: {
    * is live and another for what is archived, and each of them is told.
    */
   readonly watching?: readonly PanelResource[];
+  /** And for the ones around a copy, which is a row added. */
+  readonly hooks: ChildHooks<RegisteredResource>;
   /** Where these rows keep their files, for a delete to take them along. */
   readonly uploads: Pick<DeletedUploads, "forms" | "disks">;
 }): Promise<ActionAnswer> {
@@ -266,6 +273,7 @@ export async function carryAction(options: {
     collected,
     scope,
     watching = [],
+    hooks,
     uploads,
   } = options;
   // Read once, not once per row. `meta` is documented as resolved at bootstrap
@@ -276,7 +284,17 @@ export async function carryAction(options: {
   /** Rows that went, told about once the write has settled and not before. */
   const deleted: Row[] = [];
 
-  const carried = data.transaction(async (tx): Promise<ActionAnswer> => {
+  /** Copies written, told about then too. */
+  const copied: Row[] = [];
+
+  // A resource that writes its own rows writes its copies as well, and there
+  // is nothing here to hold a transaction open for: each copy is a write of
+  // its own, and a failure partway leaves the ones before it.
+  const handled =
+    action instanceof ReplicateAction &&
+    hooks.writer?.instance.handleRecordCreation !== undefined;
+
+  const carry = async (tx: DataAdapter): Promise<ActionAnswer> => {
     // The three the framework carries out itself. Each is still asked of every
     // record — the guard decides which rows it may touch — and each is one
     // statement for fifty rows rather than fifty.
@@ -319,8 +337,9 @@ export async function carryAction(options: {
       return { processed: admitted.length, refused };
     }
 
-    // Written one at a time, and inside the same transaction: fifty copies
-    // either all land or none do, the same promise a batch delete makes.
+    // Written one at a time, and where the panel is what writes them, inside
+    // the same transaction: fifty copies either all land or none do, the same
+    // promise a batch delete makes.
     if (action instanceof ReplicateAction) {
       const admitted = await admittedRecords(action, rows, user);
       const refused = refusedAlready + (rows.length - admitted.length);
@@ -338,7 +357,13 @@ export async function carryAction(options: {
           action.state.excludeAttributes,
           primaryKey,
         );
-        await tx.create(model, { set: settled });
+        // Not through `mutateFormDataBeforeCreate`, which shapes what somebody
+        // typed. These columns come from the table, and hashing a stored hash
+        // makes a password nobody has.
+        const write = handled ? createThrough : createWithin;
+        const copy = await write(hooks, tx, model, { set: settled });
+        if (handled) await announceAll(hooks, "afterCreate", copy);
+        else copied.push(copy);
         processed += 1;
       }
       return { processed, refused };
@@ -348,7 +373,8 @@ export async function carryAction(options: {
     // body carried. An action with no form hands it an empty object.
     const outcome = await runAction({ action, records: rows, user, data: collected });
     return { ...outcome, refused: outcome.refused + refusedAlready };
-  });
+  };
+  const carried = handled ? carry(data) : data.transaction(carry);
 
   let answer: ActionAnswer;
   try {
@@ -362,6 +388,7 @@ export async function carryAction(options: {
     return { processed: 0, refused: refusedAlready + rows.length, notification };
   }
 
+  for (const copy of copied) await announceAll(hooks, "afterCreate", copy);
   for (const resource of watching) {
     for (const record of deleted) await resource.afterDelete?.(record);
   }

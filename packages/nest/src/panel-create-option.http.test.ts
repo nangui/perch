@@ -169,6 +169,31 @@ class AuthorResource {
   }
 }
 
+let told: unknown[] = [];
+
+/** Writes its rows through a service, and answers with the key it gave. */
+@PanelResource({ model: "Author", slug: "served-authors" })
+class ServedAuthorResource {
+  form(): Schema {
+    return Schema.make([TextInput.make("name").required()]);
+  }
+  mutateFormDataBeforeCreate(data: Record<string, unknown>): Record<string, unknown> {
+    return { ...data, name: `Dr ${String(data["name"])}` };
+  }
+  beforeCreate(): void {
+    told.push("beforeCreate");
+  }
+  handleRecordCreation(data: WriteTree): Row {
+    told.push(data.set);
+    const row: Row = { id: 40, ...data.set };
+    authors.push(row);
+    return row;
+  }
+  afterCreate(record: Row): void {
+    told.push(`afterCreate ${String(record["id"])}`);
+  }
+}
+
 /** The one the dialog writes into, for a reader who may not write into it. */
 @PanelResource({ model: "Author", slug: "shut-authors" })
 class ShutAuthorResource {
@@ -263,6 +288,7 @@ beforeEach(() => {
     { id: 7, name: "Grace" },
   ];
   written = [];
+  told = [];
 });
 
 afterEach(async () => {
@@ -532,5 +558,23 @@ describe("a select called what one in a row is", () => {
 
     expect(dialog.status).toBe(200);
     expect((search.body as { options: unknown[] }).options).not.toEqual([]);
+  });
+});
+
+describe("an option of a resource with hooks", () => {
+  it("is written through them, and chosen in the form that asked", async () => {
+    await boot([PostResource, ServedAuthorResource]);
+    const { body } = await post("options/create", asking({ name: "Hopper" }));
+
+    expect(told).toEqual(["beforeCreate", { name: "Dr Hopper" }, "afterCreate 40"]);
+    expect(written).toEqual([]);
+    expect(body).toMatchObject({ option: { value: 40, label: "Dr Hopper" } });
+  });
+
+  it("calls none of them for a form that is refused", async () => {
+    await boot([PostResource, ServedAuthorResource]);
+    await post("options/create", asking({ name: "" }));
+
+    expect(told).toEqual([]);
   });
 });

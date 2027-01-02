@@ -427,7 +427,8 @@ do not use, on whichever route was forgotten.
 
 The same goes for a row added or edited in a
 [tab](./relation-managers#writing-through-your-service) under another record: it is still a row
-of this model.
+of this model. And for a [copy](./actions/replicate#through-your-service), and for an option made
+from inside a [select](./fields/select).
 
 ### Nothing wraps it in a transaction
 

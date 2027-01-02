@@ -44,12 +44,14 @@ import { PANEL_STORAGE } from "./storage.token.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
 import { filled } from "./filled.js";
+import { announce, createRecord } from "./handle-record.js";
 import { rowsFor } from "./form-plan.js";
 // The same cap the list search uses: a term is a term, and two constants that
 // mean one thing drift.
 import { MAX_TERM } from "./records-query.js";
 import type { OptionLoader } from "./relationship-options.js";
 import { optionLoader, optionTarget, withOptions } from "./relationship-options.js";
+import type { RegisteredResource } from "./resource-registry.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
 import { unfilled, withColumns } from "./column-fit.js";
@@ -200,7 +202,7 @@ export class PanelOptionsController {
     @Body() body: unknown,
     @Req() request: unknown,
   ): Promise<CreatedOption> {
-    const { form, target, select, load, host } = await this.#reachCreator(
+    const { form, target, owner, select, load, host } = await this.#reachCreator(
       slug,
       body,
       request,
@@ -228,22 +230,34 @@ export class PanelOptionsController {
 
     const blanks: BlankField[] = [];
     const written = dehydrate(tree, { operation: "create", user }, blanks);
-    const errors = unfilled(data, target.model, blanks);
-    if (Object.keys(errors).length > 0) {
-      return { errors, payload: serialise({ ...tree, errors }) };
+    const set =
+      (await owner.instance.mutateFormDataBeforeCreate?.({ ...written.set })) ??
+      written.set;
+    // A resource that writes the record itself knows what it can leave out.
+    if (owner.instance.handleRecordCreation === undefined) {
+      const errors = unfilled(data, target.model, blanks, { set });
+      if (Object.keys(errors).length > 0) {
+        return { errors, payload: serialise({ ...tree, errors }) };
+      }
     }
     // Files first, the row last: a failure between them leaves a file nobody
     // points at rather than a row pointing at nothing.
-    const { write, committed } = await commitUploads(form, written, null, this.#disks);
+    const { write, committed } = await commitUploads(
+      form,
+      { ...written, set },
+      null,
+      this.#disks,
+    );
 
     let saved: Row;
     try {
-      saved = await data.transaction(async (tx) => tx.create(target.model, write));
+      saved = await createRecord(owner, data, write);
     } catch (error) {
       await undoCommitted(committed, this.#disks);
       throw error;
     }
     await dropReplaced(committed, { data, model: target.model, disks: this.#disks });
+    await announce(owner, "afterCreate", saved);
 
     // Asked for by the key just written, through the loader every other option
     // comes from. A row outside the window is fetched by that path, which is
@@ -358,6 +372,7 @@ export class PanelOptionsController {
     return {
       form: dialog,
       target,
+      owner,
       select,
       load: optionLoader(this.#data, resource.metadata.model),
       host: {
@@ -376,6 +391,8 @@ export class PanelOptionsController {
 interface Creator {
   readonly form: Schema;
   readonly target: { readonly model: string; readonly valueField: string };
+  /** The one resource for that model, whose policy and hooks these are. */
+  readonly owner: RegisteredResource;
   readonly select: Select;
   readonly load: OptionLoader | undefined;
   /** What the host form was resolved from, to resolve it again with the choice. */

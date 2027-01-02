@@ -156,3 +156,7 @@ The dialog's form goes through the same boundary and the same validation as any 
 What it writes lands in a table the browser has only a window onto, so what the field now
 holds and what its list now shows are both answered by the server rather than guessed at
 by the page.
+
+It is a create on the other model, so the resource for that model decides. Its policy says who
+may, and its hooks run as they do on its own Create page, `mutateFormDataBeforeCreate` and
+[`handleRecordCreation`](../resources#writing-the-row-yourself) included.

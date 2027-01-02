@@ -16,7 +16,7 @@ import { resolveSchema, serialise } from "@perchjs/core";
 import type { ChildHooks } from "./child-hooks.js";
 import { childHooks } from "./child-hooks.js";
 import { filled } from "./filled.js";
-import { announce, createRecord, updateRecord } from "./handle-record.js";
+import { announceAll, createThrough, updateRecord } from "./handle-record.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
 import { rowsFor } from "./form-plan.js";
@@ -120,7 +120,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     const settled = owned(write, scope, owner);
     saved =
       found === null
-        ? await createChild(hooks, data, scope.model, settled)
+        ? await createThrough(hooks, data, scope.model, settled)
         : await updateChild(hooks, data, scope.model, found, settled);
   } catch (error) {
     await undoCommitted(committed, request.disks);
@@ -129,9 +129,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     throw error;
   }
   await dropReplaced(committed, { data, model: scope.model, disks: request.disks });
-  for (const one of told(hooks)) {
-    await announce(one, found === null ? "afterCreate" : "afterSave", saved);
-  }
+  await announceAll(hooks, found === null ? "afterCreate" : "afterSave", saved);
 
   // The key alone, for the reason every other write answers with the key
   // alone: the row carries columns nothing on the client reads, and one of
@@ -154,24 +152,6 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
       tone: "success",
     },
   };
-}
-
-/** Everybody standing for the row's model, and last the one that writes it. */
-function told(hooks: ChildHooks<RegisteredResource>): readonly RegisteredResource[] {
-  return hooks.writer === undefined ? hooks.others : [...hooks.others, hooks.writer];
-}
-
-/** The writer's own `beforeCreate` is asked by `createRecord`, like a page's. */
-async function createChild(
-  hooks: ChildHooks<RegisteredResource>,
-  data: DataAdapter,
-  model: string,
-  write: WriteTree,
-): Promise<Row> {
-  for (const one of hooks.others) await one.instance.beforeCreate?.(write);
-  return hooks.writer === undefined
-    ? await data.transaction(async (tx) => tx.create(model, write))
-    : await createRecord(hooks.writer, data, write);
 }
 
 async function updateChild(

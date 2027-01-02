@@ -1,5 +1,5 @@
 /**
- * A row written from a tab, and the resource that stands for its model.
+ * A row written from a tab or by a copy, and the resource that stands for it.
  *
  * An application that writes its comments through a service says so on the
  * resource for comments. A tab under a post is another door onto the same
@@ -11,8 +11,16 @@ import { join } from "node:path";
 import type { INestApplication, Type } from "@nestjs/common";
 import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import type { DataAdapter, Id, Ir, ModelMeta, Row, WriteTree } from "@perchjs/core";
-import { Schema, TextColumn, TextInput } from "@perchjs/core";
+import type {
+  DataAdapter,
+  Id,
+  Ir,
+  ModelMeta,
+  Query,
+  Row,
+  WriteTree,
+} from "@perchjs/core";
+import { ReplicateAction, Schema, Table, TextColumn, TextInput } from "@perchjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PanelModule } from "./panel.module.js";
 import { RelationManager } from "./relation-manager.js";
@@ -57,6 +65,8 @@ const POST: ModelMeta = model({
 /** What the adapter wrote, and what the hooks were told, in order. */
 let written: unknown[] = [];
 let told: unknown[] = [];
+/** How many transactions the panel opened. */
+let opened = 0;
 const stored = (): Row => ({ id: 10, body: "stored", postId: 1 });
 const unused = (): never => {
   throw new Error("not needed here");
@@ -66,7 +76,11 @@ const unused = (): never => {
 class MemoryAdapter implements DataAdapter {
   ir = (): Ir => ({ models: [POST, COMMENT] });
   meta = (name: string): ModelMeta => (name === "Comment" ? COMMENT : POST);
-  findMany = unused;
+  findMany = (query: Query): Promise<{ rows: readonly Row[]; total: number }> => {
+    const keys = query.clauses?.[0]?.value as readonly Id[];
+    const rows = keys.map((id) => ({ ...stored(), id }));
+    return Promise.resolve({ rows, total: rows.length });
+  };
   findOne = (name: string): Promise<Row | null> =>
     Promise.resolve(name === "Comment" ? stored() : { id: 1, title: "First" });
   create = (_: string, data: WriteTree): Promise<Row> => {
@@ -84,7 +98,10 @@ class MemoryAdapter implements DataAdapter {
   detach = unused;
   aggregate = unused;
   groupBy = unused;
-  transaction = <T>(fn: (tx: DataAdapter) => Promise<T>): Promise<T> => fn(this);
+  transaction = async <T>(fn: (tx: DataAdapter) => Promise<T>): Promise<T> => {
+    opened += 1;
+    return await fn(this);
+  };
 }
 
 const comments = (): RelationManager =>
@@ -103,11 +120,16 @@ class PostResource {
 }
 
 const form = (): Schema => Schema.make([TextInput.make("body")]);
+const table = (): Table =>
+  Table.make()
+    .columns([TextColumn.make("body")])
+    .actions([ReplicateAction.make()]);
 
 /** Writes through a service. */
 @PanelResource({ model: "Comment", slug: "served" })
 class ServedResource {
   form = form;
+  table = table;
   handleRecordCreation = (data: WriteTree): Row => {
     told.push({ create: data.set });
     return { id: 50, ...data.set };
@@ -122,6 +144,7 @@ class ServedResource {
 @PanelResource({ model: "Comment", slug: "shaped" })
 class ShapedResource {
   form = form;
+  table = table;
   mutateFormDataBeforeCreate = (data: Record<string, unknown>) => ({
     ...data,
     body: `new ${String(data["body"])}`,
@@ -142,6 +165,7 @@ class ShapedResource {
 @PanelResource({ model: "Comment", slug: "archive" })
 class ListeningResource {
   form = form;
+  table = table;
   beforeCreate = (): void => void told.push("beforeCreate");
   afterCreate = (record: Row): void =>
     void told.push(`afterCreate ${String(record["id"])}`);
@@ -153,6 +177,7 @@ class ListeningResource {
 @PanelResource({ model: "Comment", slug: "strict" })
 class RefusingResource {
   form = form;
+  table = table;
   beforeCreate = (): void => {
     throw new Error("not today");
   };
@@ -163,6 +188,7 @@ let app: INestApplication | undefined;
 beforeEach(() => {
   written = [];
   told = [];
+  opened = 0;
   manager = comments;
 });
 
@@ -354,4 +380,76 @@ it("writes as it always has where no resource stands for the rows", async () => 
     { body: "Hello", postId: 1 },
     { body: "Hello", postId: 1 },
   ]);
+});
+
+describe("a copy", () => {
+  const copying = (): RelationManager =>
+    RelationManager.make("comments").table((one) =>
+      one.columns([TextColumn.make("body")]).actions([ReplicateAction.make()]),
+    );
+  const copy = (at: string, ids: readonly number[] = [10]) =>
+    send(`${at}/actions/ReplicateAction`, "POST", { ids });
+  /** The list of a resource, from the address of the tab. */
+  const list = (at: string, slug: string): string =>
+    at.replace("posts/1/relations/comments", slug);
+
+  it("is made by the resource that writes its own rows", async () => {
+    const at = await serve(ServedResource);
+
+    expect((await copy(list(at, "served"))).body["processed"]).toBe(1);
+    expect(told).toEqual([{ create: { body: "stored", postId: 1 } }]);
+    expect(written).toEqual([]);
+    // What the service writes is not the panel's to roll back, and a
+    // transaction held open around it would be one nothing is written in.
+    expect(opened).toBe(0);
+  });
+
+  it("is announced like any row added", async () => {
+    const at = await serve(ListeningResource);
+    await copy(list(at, "archive"), [10, 12]);
+
+    // Said once both are in, since the second failing would undo the first.
+    expect(told).toEqual([
+      "beforeCreate",
+      "beforeCreate",
+      "afterCreate 11",
+      "afterCreate 11",
+    ]);
+    expect(written).toHaveLength(2);
+    expect(opened).toBe(1);
+  });
+
+  it("is not shaped as something typed, which a stored hash is not", async () => {
+    const at = await serve(ShapedResource);
+    await copy(list(at, "shaped"));
+
+    expect(written).toEqual([{ body: "stored", postId: 1 }]);
+  });
+
+  it("is stopped by a hook that raises", async () => {
+    const at = await serve(RefusingResource);
+
+    expect((await copy(list(at, "strict"))).status).toBe(500);
+    expect(written).toEqual([]);
+  });
+
+  it("goes through the resource for its model in a tab too", async () => {
+    manager = copying;
+    await copy(await serve(ServedResource, ListeningResource));
+
+    expect(told).toEqual([
+      "beforeCreate",
+      { create: { body: "stored", postId: 1 } },
+      "afterCreate 50",
+    ]);
+  });
+
+  it("asks a tab without a form which of two resources makes it", async () => {
+    manager = copying;
+    await expect(serve(ServedResource, ShapedResource)).rejects.toThrow(/writtenBy/);
+
+    manager = () => copying().writtenBy(ServedResource);
+    await copy(await serve(ServedResource, ShapedResource));
+    expect(told).toHaveLength(1);
+  });
 });

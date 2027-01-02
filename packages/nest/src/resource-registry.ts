@@ -465,7 +465,7 @@ export class ResourceRegistry implements OnModuleInit {
     const ir = this.#data.ir();
 
     return managers.flatMap((manager) => {
-      const { relation: field, writer, form } = manager.state;
+      const { relation: field, writer, form, table } = manager.state;
       const target = findModel(ir, model)?.relations.find(
         (one) => one.name === field,
       )?.targetModel;
@@ -486,13 +486,16 @@ export class ResourceRegistry implements OnModuleInit {
       }
 
       const writers = writersAmong(standing);
-      if (form === undefined || writers.length < 2) return [];
+      const copies = [...declaredActions(table).values()].some(
+        (one) => one instanceof ReplicateAction,
+      );
+      if ((form === undefined && !copies) || writers.length < 2) return [];
       const slugs = writers.map((one) => `\`${one.metadata.slug}\``).join(" and ");
       return [
         {
           field,
           problem:
-            `has a form, and the resources ${slugs} each have hooks that shape or ` +
+            `writes its rows, and the resources ${slugs} each have hooks that shape or ` +
             `write a \`${target}\`. Say which one writes the rows of this tab, ` +
             "with `.writtenBy()`",
         },
