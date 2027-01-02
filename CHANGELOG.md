@@ -6,6 +6,12 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.10 — 2027-01-02
+
+### Fixed
+
+- **ui** — The seven packages are published together again. npm took `@perchjs/ui` 0.8.9 and did not serve it, and `@perchjs/nest` asks for that exact version, so 0.8.9 could not be installed. Nothing else changes: what 0.8.9 lists is in this one.
+
 ## 0.8.9 — 2027-01-02
 
 ### Fixed
