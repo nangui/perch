@@ -1,6 +1,6 @@
 {
   "name": "@perchjs/nest",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "description": "Perch NestJS adapter: PanelModule, routing, guards, navigation.",
   "homepage": "https://github.com/nangui/perch/tree/main/packages/nest#readme",
   "keywords": [

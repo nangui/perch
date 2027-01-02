@@ -6,6 +6,14 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.9 — 2027-01-02
+
+### Fixed
+
+- **ui** — The list of a `Select`, and of a filter, stays in the window and scrolls. With more choices than the screen had room for, it ran off the top, where the first ones could neither be seen nor clicked.
+- **core, nest, ui** — A list no longer draws the buttons its reader is refused. Create, Edit, Delete, Restore, Replicate and the rest follow the policies of the resource, and Edit follows `update` row by row. The tabs of a record do the same for Add, Edit, Attach and Detach. Every route still asks again when a button is pressed. `update` is now asked for each row a list shows, so keep queries out of it.
+- **core, nest** — Two actions or two filters under one name stop the application with the name of the resource they are on, and of the tab where it is one. The message named only the action, which in a large panel is in most tables.
+
 ## 0.8.8 — 2027-01-02
 
 ### Fixed
