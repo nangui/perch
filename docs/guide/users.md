@@ -115,6 +115,14 @@ Neither alone is a protection. A hidden link with an open route is a URL somebod
 closed route with a visible link is a button that fails. The same rule governs actions: a
 policy that hides a button is asked again when the action runs, per record.
 
+A list is sent without the buttons its reader is refused: `create`, `delete`, `restore` and
+`forceDelete` once for the page, and `update` **once for each row on it**. Compare what the
+row holds in that one, and keep queries out of it: a query there is a query a row. A
+policy that raises while the page is drawn leaves its button, and the press is refused.
+
+An action's own `.authorize()` is asked when it runs and not before, so its button is drawn
+for everybody.
+
 ## Saying who is signed in
 
 ```ts

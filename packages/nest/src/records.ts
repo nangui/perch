@@ -41,8 +41,15 @@ import {
   SOFT_DELETE_FIELD,
   WritableColumn,
 } from "@perchjs/core";
-import type { Authorization } from "./authorization.js";
+import type { Authorization, Verdict } from "./authorization.js";
 import { authorize, mayReach } from "./authorization.js";
+import type { Asked } from "./offered-actions.js";
+import {
+  askedEarly,
+  lockedRows,
+  offeredActions,
+  onlyUpdate,
+} from "./offered-actions.js";
 import { sameOrigin } from "./panel-root.js";
 import type { RawQuery } from "./records-query.js";
 import type { FilterChoice } from "./relationship-options.js";
@@ -79,6 +86,13 @@ export interface RecordsResponse {
    * Absent on a model with nothing to mark.
    */
   readonly deleted?: readonly Id[];
+  /**
+   * Which of the rows above this reader may not change, by key.
+   *
+   * Only where the answer turns on the row. Whoever may change none of them is
+   * not sent the button in the first place.
+   */
+  readonly locked?: readonly Id[];
   /**
    * The order actually applied, which is not always the one that was asked for
    * — an undeclared column is dropped in silence. The client draws its sort
@@ -186,6 +200,8 @@ export async function listRecords(
     // that wants one answers `needs-record`, and the cell is offered: the write
     // itself asks again with the row, which is where the answer is real.
     mayWrite: (await authorize(can, "edit", user)) !== "denied",
+    asked: (permission) => askedEarly(can, permission, user),
+    mayChange: (row) => askedEarly(onlyUpdate(can), "edit", user, row),
     form: resource.instance.form(),
     user,
     ...pathOrNothing(resourcePath(root, resource.metadata.slug)),
@@ -225,6 +241,10 @@ export interface ListOptions {
    * has not thought about it offers no control, which is the safe way round.
    */
   readonly mayWrite?: boolean;
+  /** What each button is held to. Absent where there is no policy to ask. */
+  readonly asked?: Asked;
+  /** Whether this reader may change one row, where that turns on which. */
+  readonly mayChange?: (row: Row) => Promise<Verdict>;
   /** The form that owns the fields a writable column writes through. */
   readonly form?: Component;
   /**
@@ -357,6 +377,27 @@ export async function listOf(options: ListOptions): Promise<RecordsResponse> {
           .map((row) => row[key] as Id)
       : [];
 
+  const columns =
+    table === undefined
+      ? { columns: [], filters: [], actions: [], headerActions: [], bulkActions: [] }
+      : offered(
+          serialiseTable(table),
+          table,
+          options.form,
+          mayReadDeleted,
+          options.mayWrite === true,
+          forms,
+          names,
+        );
+  const drawn =
+    table === undefined || options.asked === undefined
+      ? columns
+      : await offeredActions(columns, table, options.asked);
+  const locked =
+    options.mayChange === undefined
+      ? []
+      : await lockedRows(drawn.actions, found.rows, key, options.mayChange);
+
   return {
     // Computed before projected: a resolver reads the row the database gave,
     // and what is kept afterwards is what it returned.
@@ -370,22 +411,12 @@ export async function listOf(options: ListOptions): Promise<RecordsResponse> {
     total: found.total,
     page: Math.floor((query.skip ?? 0) / perPage) + 1,
     perPage,
-    columns:
-      table === undefined
-        ? { columns: [], filters: [], actions: [], headerActions: [], bulkActions: [] }
-        : offered(
-            serialiseTable(table),
-            table,
-            options.form,
-            mayReadDeleted,
-            options.mayWrite === true,
-            forms,
-            names,
-          ),
+    columns: drawn,
     recordKey: key,
     ...(summaries === undefined ? {} : { summaries }),
     ...(groups === undefined || groups.length === 0 ? {} : { groups }),
     ...(marked.length === 0 ? {} : { deleted: marked }),
+    ...(locked.length === 0 ? {} : { locked }),
     ...(options.resourcePath === undefined
       ? {}
       : { resourcePath: options.resourcePath }),

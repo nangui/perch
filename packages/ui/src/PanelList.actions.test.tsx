@@ -1539,3 +1539,45 @@ describe("where the focus goes once an action has taken its row away", () => {
     );
   });
 });
+
+describe("a row this reader may not change", () => {
+  const EDIT = {
+    type: "EditAction",
+    name: "EditAction",
+    trigger: "link",
+    page: "edit",
+    changes: true,
+  } as const;
+  const two = (actions: RecordsPage["columns"]["actions"]): RecordsPage => ({
+    ...page(actions),
+    rows: [
+      { id: 1, title: "Ada" },
+      { id: 2, title: "Grace" },
+    ],
+    total: 2,
+    locked: [1],
+  });
+
+  it("keeps what does not change it, and loses what does", () => {
+    render(
+      <PanelList
+        initial={two([
+          REMOVE,
+          { type: "ActionGroup", name: "More", trigger: "group", children: [EDIT] },
+        ])}
+        title="People"
+        runAction={vi.fn().mockResolvedValue(ANSWER)}
+      />,
+    );
+
+    expect(rowItem("Delete", 0)).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
+  });
+
+  it("leaves the other rows alone, and draws no empty menu", () => {
+    render(<PanelList initial={two([EDIT])} title="People" />);
+
+    expect(screen.getAllByRole("button", { name: "Actions" })).toHaveLength(1);
+    expect(rowItem("Edit").getAttribute("href")).toBe("/admin/people/2/edit");
+  });
+});

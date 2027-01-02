@@ -473,6 +473,15 @@ describe("who may read them", () => {
     expect(managed.status).toBe(invented.status);
   });
 
+  it("are listed without the actions the manager refuses", async () => {
+    // Asked about the parent, which is what the route asks about.
+    tagsPolicy = { detach: () => false };
+
+    const { body } = await children("/admin/api/posts/1/relations/tags/records");
+
+    expect((body["columns"] as { actions: unknown[] }).actions).toEqual([]);
+  });
+
   it("is refused by the manager's own policy, with the parent allowed", async () => {
     // Its own, never the child resource's: the same model is managed
     // differently under different parents.
@@ -505,6 +514,22 @@ describe("the page the managers are drawn on", () => {
     await html("/admin/posts/1/edit");
 
     expect(asked.some((one) => one.model === "Comment")).toBe(false);
+  });
+
+  it("says which of a tab's own buttons this reader is refused", async () => {
+    // "Add" and "Attach" stand outside the table, so the table's own answer
+    // about its actions comes too late for them.
+    managerPolicy = { create: () => false, update: (_, post) => post === POSTS[1] };
+    tagsPolicy = { attach: () => false };
+
+    const first = (await html("/admin/posts/1/edit")).body;
+    expect(first).toContain(
+      "&quot;refuses&quot;:[&quot;create&quot;,&quot;edit&quot;]",
+    );
+    expect(first).toContain("&quot;refuses&quot;:[&quot;attach&quot;]");
+
+    const second = (await html("/admin/posts/2/edit")).body;
+    expect(second).toContain("&quot;refuses&quot;:[&quot;create&quot;]");
   });
 
   it("names none on the create page, which has no record to hang them off", async () => {

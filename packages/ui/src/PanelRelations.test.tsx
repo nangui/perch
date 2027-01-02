@@ -803,3 +803,63 @@ describe("a tab over a join", () => {
     expect(screen.queryByRole("button", { name: /detach/i })).toBeNull();
   });
 });
+
+describe("a tab whose own buttons the manager refuses", () => {
+  const draw = async (
+    relation: Parameters<typeof PanelRelations>[0]["relations"][number],
+  ): Promise<void> => {
+    render(
+      <PanelRelations
+        relations={[relation]}
+        fetchPage={vi.fn().mockResolvedValue({
+          ...page("First"),
+          columns: { ...page("First").columns, actions: [] },
+        })}
+        {...nothing}
+        {...writing()}
+        candidates={vi.fn()}
+        attachChild={vi.fn()}
+        detachChild={vi.fn()}
+      />,
+    );
+    await screen.findByText("First");
+  };
+  const menus = (): number =>
+    screen.queryAllByRole("button", { name: "Actions" }).length;
+
+  it("draws no Add and no Edit", async () => {
+    await draw({
+      relation: "comments",
+      label: "Comments",
+      writable: true,
+      refuses: ["create", "edit"],
+    });
+
+    expect(screen.queryByRole("button", { name: "Add to Comments" })).toBeNull();
+    expect(menus()).toBe(0);
+  });
+
+  it("draws the one that is left", async () => {
+    await draw({
+      relation: "comments",
+      label: "Comments",
+      writable: true,
+      refuses: ["create"],
+    });
+
+    expect(screen.queryByRole("button", { name: "Add to Comments" })).toBeNull();
+    expect(menus()).toBe(1);
+  });
+
+  it("draws no Attach and no Detach", async () => {
+    await draw({
+      relation: "tags",
+      label: "Tags",
+      joined: true,
+      refuses: ["attach", "detach"],
+    });
+
+    expect(screen.queryByRole("button", { name: "Attach to Tags" })).toBeNull();
+    expect(menus()).toBe(0);
+  });
+});

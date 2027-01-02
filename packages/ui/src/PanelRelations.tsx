@@ -38,6 +38,8 @@ export interface ManagedRelation {
    * belongs to this parent to change.
    */
   readonly joined?: true;
+  /** Which of the tab's own buttons this reader is refused, where any is. */
+  readonly refuses?: readonly ("create" | "edit" | "attach" | "detach")[];
 }
 
 /**
@@ -327,7 +329,9 @@ export function PanelRelations({
           at={at}
           choose={setAt}
         />
-        {open.writable === true && childForm !== undefined ? (
+        {open.writable === true &&
+        childForm !== undefined &&
+        open.refuses?.includes("create") !== true ? (
           <button
             type="button"
             className="perch-button perch-button--primary"
@@ -343,7 +347,8 @@ export function PanelRelations({
         ) : null}
         {open.joined === true &&
         candidates !== undefined &&
-        attachChild !== undefined ? (
+        attachChild !== undefined &&
+        open.refuses?.includes("attach") !== true ? (
           <button
             type="button"
             className="perch-button perch-button--primary"
@@ -500,7 +505,10 @@ export function PanelRelations({
         </p>
       );
     }
-    const writable = one.writable === true && childForm !== undefined;
+    const writable =
+      one.writable === true &&
+      childForm !== undefined &&
+      one.refuses?.includes("edit") !== true;
     // A joined tab offers detaching instead, and never an edit: the two are
     // exclusive because a row is either this record's to change or somebody
     // else's to let go of.
@@ -513,7 +521,10 @@ export function PanelRelations({
       (action) => action.type === "DetachAction",
     );
     const detachable =
-      one.joined === true && detachChild !== undefined && !declaresDetach;
+      one.joined === true &&
+      detachChild !== undefined &&
+      !declaresDetach &&
+      one.refuses?.includes("detach") !== true;
 
     return (
       <PanelList

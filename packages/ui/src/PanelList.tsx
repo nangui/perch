@@ -69,6 +69,8 @@ export interface RecordsPage {
   readonly recordKey: string;
   /** Which of the rows above are marked deleted, by key. */
   readonly deleted?: readonly (string | number)[];
+  /** Which of them this reader may not change, by key. */
+  readonly locked?: readonly (string | number)[];
   /** Absent when the server would not vouch for the address. */
   readonly resourcePath?: string;
 }
@@ -1661,14 +1663,17 @@ function PageButton({
  */
 function offered(page: RecordsPage, row: Row): readonly ActionNode[] {
   const key = row[page.recordKey];
-  const marked =
-    (key === undefined ? false : page.deleted?.some((one) => one === key)) === true;
+  const among = (keys: readonly (string | number)[] | undefined): boolean =>
+    key !== undefined && keys?.some((one) => one === key) === true;
+  const marked = among(page.deleted);
+  const locked = among(page.locked);
 
   // The server says which rows each action means anything on. This used to be
   // a list of two kept here, which is a list that goes wrong on the third
   // action to need it — and being wrong means drawing a button that the route
   // refuses when it is pressed.
   const suits = (action: ActionNode): boolean => {
+    if (action.changes === true && locked) return false;
     if (action.actsOn === "marked") return marked;
     if (action.actsOn === "live") return !marked;
     return true;

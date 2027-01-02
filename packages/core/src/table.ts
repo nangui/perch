@@ -210,6 +210,11 @@ export interface ActionNode {
    */
   readonly actsOn?: ActsOn;
   /**
+   * Whether this reader may change the row is asked of each, and a page says
+   * which ones they may not. Absent where the answer is the same for them all.
+   */
+  readonly changes?: true;
+  /**
    * What a group holds, where this node is one.
    *
    * The one place the grouping survives. Everywhere else — the allowlist, the

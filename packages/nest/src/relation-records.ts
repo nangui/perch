@@ -6,8 +6,9 @@
  * themselves would look wrong.
  */
 import { NotFoundException } from "@nestjs/common";
-import type { DataAdapter, Ir } from "@perchjs/core";
+import type { DataAdapter, Ir, Row } from "@perchjs/core";
 import { authorize } from "./authorization.js";
+import { askedEarly } from "./offered-actions.js";
 import type { RawQuery } from "./records-query.js";
 import type { RelationManager } from "./relation-manager.js";
 import { relationScope } from "./relation-scope.js";
@@ -68,6 +69,10 @@ export async function listChildren(options: {
     mayReadDeleted:
       (await authorize(manager.state.can, "viewDeleted", options.user, parent)) ===
       "allowed",
+    // Of the parent, as the route that runs one asks, so no answer here turns
+    // on the row.
+    asked: (permission) =>
+      askedEarly(manager.state.can, permission, options.user, parent),
     // Read off the parent rather than off the address: the column a relation
     // points at is not always the primary key, and the row is already in hand.
     // A join has no such column, so it narrows by the relation back instead.
@@ -90,11 +95,32 @@ export async function listChildren(options: {
  * Names and labels only: the rows behind a tab are fetched when it is opened,
  * so a record with six managers costs one page rather than seven.
  */
-export function managedRelations(
+export async function managedRelations(
   managers: readonly RelationManager[],
-  shape?: { readonly ir: Ir; readonly model: string },
-): readonly ManagedRelation[] {
-  return managers.map((manager) => ({
+  shape: { readonly ir: Ir; readonly model: string },
+  reader: { readonly user: unknown; readonly parent: Row },
+): Promise<readonly ManagedRelation[]> {
+  return await Promise.all(managers.map((manager) => tab(manager, shape, reader)));
+}
+
+async function tab(
+  manager: RelationManager,
+  shape: { readonly ir: Ir; readonly model: string },
+  reader: { readonly user: unknown; readonly parent: Row },
+): Promise<ManagedRelation> {
+  const joined = joins(shape, manager.state.relation);
+  // The buttons this tab would draw beside its table, and no others.
+  const own = joined
+    ? (["attach", "detach"] as const)
+    : manager.state.form === undefined
+      ? []
+      : (["create", "edit"] as const);
+  const verdicts = await Promise.all(
+    own.map((one) => askedEarly(manager.state.can, one, reader.user, reader.parent)),
+  );
+  const refuses = own.filter((_, at) => verdicts[at] !== "allowed");
+
+  return {
     relation: manager.state.relation,
     label: manager.state.label ?? manager.state.relation,
     // A manager with no form neither creates nor edits, so the tab offers
@@ -103,16 +129,16 @@ export function managedRelations(
     // And one over a join has different verbs rather than fewer: its rows are
     // attached and detached. The tab draws those instead of an edit, so it has
     // to be told which kind of relation it is looking at.
-    ...(joins(shape, manager.state.relation) ? { joined: true as const } : {}),
-  }));
+    ...(joined ? { joined: true as const } : {}),
+    ...(refuses.length === 0 ? {} : { refuses }),
+  };
 }
 
 /** Whether the relation is one no column narrows, or nothing that can be known. */
 function joins(
-  shape: { readonly ir: Ir; readonly model: string } | undefined,
+  shape: { readonly ir: Ir; readonly model: string },
   relation: string,
 ): boolean {
-  if (shape === undefined) return false;
   try {
     return relationScope(shape.ir, shape.model, relation).kind === "joined";
   } catch {
@@ -135,4 +161,6 @@ export interface ManagedRelation {
    * a row that belongs to this parent to change.
    */
   readonly joined?: true;
+  /** Which of the tab's own buttons this reader is refused, where any is. */
+  readonly refuses?: readonly ("create" | "edit" | "attach" | "detach")[];
 }
