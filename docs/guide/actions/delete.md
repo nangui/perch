@@ -53,6 +53,11 @@ delete a product may have no right to see the orders.
 What happens to those others is the `onDelete` of the relation in your Prisma schema.
 `Cascade` deletes them too and `SetNull` leaves them without it.
 
+## Its files go with it
+
+What a [`FileUpload`](../fields/file-upload#when-the-record-is-deleted) put in your store is
+removed once the row is gone, and kept while the row is only marked.
+
 ## It asks the `delete` policy
 
 Not `edit`. Every other built-in that runs asks its own question too, and a custom action

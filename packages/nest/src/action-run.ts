@@ -17,6 +17,7 @@ import type {
   JoinNarrowing,
   NotificationState,
   Row,
+  Schema,
   SchemaPayload,
   Table,
 } from "@perchjs/core";
@@ -37,6 +38,8 @@ import {
 } from "@perchjs/core";
 import { loadSelection, readSelection } from "./action-selection.js";
 import type { Authorization } from "./authorization.js";
+import type { DeletedUploads } from "./deleted-uploads.js";
+import { dropDeleted } from "./deleted-uploads.js";
 import type { PanelResource } from "./resource.js";
 import { authorize, permissionFor } from "./authorization.js";
 
@@ -108,6 +111,8 @@ export interface ActionTarget {
   readonly action?: Action;
   /** Whose rows are acted on. */
   readonly model: string;
+  /** The manager's own form, which may declare fields no resource does. */
+  readonly form?: Schema;
   /** Asked per record, where a record is what decides it. */
   readonly can?: Authorization;
   /**
@@ -248,6 +253,8 @@ export async function carryAction(options: {
    * is live and another for what is archived, and each of them is told.
    */
   readonly watching?: readonly PanelResource[];
+  /** Where these rows keep their files, for a delete to take them along. */
+  readonly uploads: Pick<DeletedUploads, "forms" | "disks">;
 }): Promise<ActionAnswer> {
   const {
     data,
@@ -259,6 +266,7 @@ export async function carryAction(options: {
     collected,
     scope,
     watching = [],
+    uploads,
   } = options;
   // Read once, not once per row. `meta` is documented as resolved at bootstrap
   // and never called on a hot path, and five hundred rows is one.
@@ -357,6 +365,8 @@ export async function carryAction(options: {
   for (const resource of watching) {
     for (const record of deleted) await resource.afterDelete?.(record);
   }
+  // After the hooks: one of them may be keeping a copy of what it was told of.
+  await dropDeleted({ data, model, ...uploads }, deleted);
   return answer;
 }
 

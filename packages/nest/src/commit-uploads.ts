@@ -198,7 +198,7 @@ export async function dropReplaced(
   committed: Committed,
   disks: PanelDisks,
 ): Promise<void> {
-  await remove(committed.replaced, disks);
+  await removeKeys(committed.replaced, disks);
 }
 
 /**
@@ -212,13 +212,14 @@ export async function undoCommitted(
   disks: PanelDisks,
 ): Promise<void> {
   try {
-    await remove(committed.fresh, disks);
+    await removeKeys(committed.fresh, disks);
   } catch {
     // Swallowed on purpose: see above.
   }
 }
 
-async function remove(
+/** One call a disk, whatever number of fields named it. */
+export async function removeKeys(
   entries: readonly { disk: string; key: string }[],
   disks: PanelDisks,
 ): Promise<void> {
@@ -244,7 +245,7 @@ function atLevel(component: Component): readonly Component[] {
   );
 }
 
-function uploadsOf(component: Component): readonly FileUpload[] {
+export function uploadsOf(component: Component): readonly FileUpload[] {
   return atLevel(component).filter(
     (node): node is FileUpload => node instanceof FileUpload,
   );

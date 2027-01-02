@@ -20,7 +20,13 @@ import {
   Post,
   Req,
 } from "@nestjs/common";
-import type { Action, DataAdapter, FormState, SchemaPayload } from "@perchjs/core";
+import type {
+  Action,
+  DataAdapter,
+  FormState,
+  Schema,
+  SchemaPayload,
+} from "@perchjs/core";
 import { declaredActions, resolveSchema, serialise } from "@perchjs/core";
 import type { ActionAnswer, ActionTarget } from "./action-run.js";
 import { carryAction, reachAction } from "./action-run.js";
@@ -36,12 +42,15 @@ import { PANEL_DATA_ADAPTER } from "./data-adapter.token.js";
 import { recordId } from "./record-id.js";
 import { ResourceRegistry } from "./resource-registry.js";
 import { PanelPrincipals } from "./principal.js";
+import type { PanelDisks } from "./storage.token.js";
+import { PANEL_STORAGE } from "./storage.token.js";
 
 @Controller("api/:resource")
 export class PanelActionController {
   readonly #registry: ResourceRegistry;
   readonly #principals: PanelPrincipals;
   readonly #data: DataAdapter | null;
+  readonly #disks: PanelDisks;
   /**
    * One per panel, because a replay is a replay whichever resource it names.
    * The key is the caller's; what it maps to is what this route already said.
@@ -52,10 +61,12 @@ export class PanelActionController {
     registry: ResourceRegistry,
     @Inject(PanelPrincipals) principals: PanelPrincipals,
     @Inject(PANEL_DATA_ADAPTER) data: DataAdapter | null,
+    @Inject(PANEL_STORAGE) disks: PanelDisks,
   ) {
     this.#registry = registry;
     this.#principals = principals;
     this.#data = data;
+    this.#disks = disks;
   }
 
   @Post("actions/:action")
@@ -138,6 +149,7 @@ export class PanelActionController {
       return { ...collected.refused, processed: 0, refused };
     }
 
+    const watching = this.#registry.forModel(target.model);
     const answer = await carryAction({
       data: target.data,
       model: target.model,
@@ -147,7 +159,14 @@ export class PanelActionController {
       refusedAlready: refused,
       collected: collected.accepted,
       // Whose rows these are, which is not always whose screen they were on.
-      watching: this.#registry.forModel(target.model).map((one) => one.instance),
+      watching: watching.map((one) => one.instance),
+      uploads: {
+        forms: [
+          ...watching.map((one) => this.#registry.formFor(one)),
+          ...(target.form === undefined ? [] : [target.form]),
+        ],
+        disks: this.#disks,
+      },
       ...(target.scope === undefined ? {} : { scope: target.scope }),
     });
     if (scoped !== undefined) this.#replays.remember(scoped, answer, now);
@@ -189,6 +208,7 @@ export class PanelActionController {
     // Resolved on the way past, so the allowlist is read once: the permission
     // to ask and the action to run are the same lookup.
     let declared: Action | undefined;
+    let form: Schema | undefined;
     // The parent's own model and key: a join is written from the side that
     // names the relation, and that side is this one.
     const resource = this.#registry.get(slug);
@@ -200,6 +220,7 @@ export class PanelActionController {
       user,
       needs: (one) => {
         declared = declaredActions(one.state.table).get(name);
+        form = one.state.form;
         // Deleting a child asks about deleting, not about editing.
         return declared === undefined ? undefined : permissionFor(declared);
       },
@@ -218,6 +239,7 @@ export class PanelActionController {
       data,
       model: scope.model,
       action: declared,
+      ...(form === undefined ? {} : { form }),
       // Both shapes a relation has. A join carries no column, so what narrows
       // the selection is the join itself — asked of the database rather than
       // compared against rows in hand, because nothing on such a row says whose
