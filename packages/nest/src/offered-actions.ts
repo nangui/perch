@@ -97,6 +97,27 @@ export async function offeredActions(
 }
 
 /**
+ * The table with the buttons that end a row saying so.
+ *
+ * A delete is one of them only where the model has no mark to put on the row.
+ */
+export function saidFinal(columns: ColumnTree, marks: boolean): ColumnTree {
+  const said = (node: ActionNode): ActionNode => {
+    if (node.children !== undefined) {
+      return { ...node, children: node.children.map(said) };
+    }
+    const ends =
+      node.type === "ForceDeleteAction" || (node.type === "DeleteAction" && !marks);
+    return ends ? { ...node, final: true } : node;
+  };
+  return {
+    ...columns,
+    actions: columns.actions.map(said),
+    bulkActions: columns.bulkActions.map(said),
+  };
+}
+
+/**
  * The rows of this page the reader may not change, by key.
  *
  * Asked only where a button turns on it, and of `update` alone: who may reach

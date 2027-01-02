@@ -105,3 +105,27 @@ describe("words the action declared", () => {
     });
   });
 });
+
+describe("an action nothing brings back", () => {
+  const FINAL: ActionNode = { ...DELETE, final: true };
+
+  it("says so, under what it would take", () => {
+    expect(asking(FINAL, [OWL], COLUMNS)).toMatchObject({
+      description: "Barn Owl, Ashdown Ridge",
+      warning: "This cannot be undone.",
+    });
+    expect(asking(FINAL, [OWL, OWL], COLUMNS).warning).toBe("This cannot be undone.");
+  });
+
+  it("leaves a description or a heading somebody wrote as it is", () => {
+    const wrote = (confirmation: NonNullable<ActionNode["confirmation"]>) =>
+      asking({ ...FINAL, confirmation }, [OWL], COLUMNS).warning;
+
+    expect(wrote({ description: "Gone for good." })).toBeUndefined();
+    expect(wrote({ heading: "Delete this owl?" })).toBeUndefined();
+  });
+
+  it("is not said of a delete that can be restored", () => {
+    expect(asking(DELETE, [OWL], COLUMNS).warning).toBeUndefined();
+  });
+});

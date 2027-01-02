@@ -48,6 +48,7 @@ import {
   askedEarly,
   lockedRows,
   offeredActions,
+  saidFinal,
   onlyUpdate,
 } from "./offered-actions.js";
 import { sameOrigin } from "./panel-root.js";
@@ -370,18 +371,18 @@ export async function listOf(options: ListOptions): Promise<RecordsResponse> {
   const perPage = query.take ?? DEFAULT_PER_PAGE;
 
   const key = data.meta(model).primaryKey.name;
-  const marked =
-    findModel(ir, model)?.hasSoftDelete === true
-      ? found.rows
-          .filter((row) => row[SOFT_DELETE_FIELD] != null)
-          .map((row) => row[key] as Id)
-      : [];
+  const marks = findModel(ir, model)?.hasSoftDelete === true;
+  const marked = marks
+    ? found.rows
+        .filter((row) => row[SOFT_DELETE_FIELD] != null)
+        .map((row) => row[key] as Id)
+    : [];
 
   const columns =
     table === undefined
       ? { columns: [], filters: [], actions: [], headerActions: [], bulkActions: [] }
       : offered(
-          serialiseTable(table),
+          saidFinal(serialiseTable(table), marks),
           table,
           options.form,
           mayReadDeleted,

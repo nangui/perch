@@ -69,9 +69,13 @@ const TABLE = Table.make()
   .headerActions([CreateAction.make(), ExportAction.make()])
   .bulkActions([remove]);
 
-const list = (can?: Authorization, table = TABLE): Promise<RecordsResponse> =>
+const list = (
+  can?: Authorization,
+  table = TABLE,
+  data: DataAdapter = adapter,
+): Promise<RecordsResponse> =>
   listRecords(
-    adapter,
+    data,
     {
       metadata: {
         model: "Post",
@@ -231,5 +235,32 @@ describe("the guard an action carries of its own", () => {
 
     expect(asked).toBe(0);
     expect(names(columns.headerActions)).toEqual(["ExportAction"]);
+  });
+});
+
+describe("a button whose work nothing brings back", () => {
+  const finals = (nodes: readonly ActionNode[]): readonly string[] =>
+    nodes.flatMap((one) => [
+      ...(one.final === true ? [one.type] : []),
+      ...finals(one.children ?? []),
+    ]);
+
+  it("is every delete, where the model keeps nothing", async () => {
+    const { columns } = await list();
+
+    expect(finals(columns.actions)).toEqual(["DeleteAction", "ForceDeleteAction"]);
+    expect(finals(columns.bulkActions)).toEqual(["DeleteAction"]);
+  });
+
+  it("is only the permanent one, where a delete is a mark", async () => {
+    const kept = model({ hasSoftDelete: true });
+    const { columns } = await list(undefined, TABLE, {
+      ...adapter,
+      ir: () => ({ models: [kept] }),
+      meta: () => kept,
+    });
+
+    expect(finals(columns.actions)).toEqual(["ForceDeleteAction"]);
+    expect(finals(columns.bulkActions)).toEqual([]);
   });
 });

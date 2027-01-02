@@ -31,9 +31,10 @@ asked before anything happens. You do not add `.requiresConfirmation()` or `.dan
 this one, and you would have to say so explicitly to take either off.
 
 The question names what would go: "Delete this record?" over the first two words the table
-shows of the row, or "Delete 3 records?" over a selection. To ask it in your own words, give
+shows of the row, or "Delete 3 records?" over a selection. Where nothing in the panel brings
+the row back, it adds "This cannot be undone." To ask it in your own words, give
 `.requiresConfirmation()` a `heading`, a `description` or a `confirmLabel`. What you write
-is used as it is.
+is used as it is, and a `heading` or a `description` of yours replaces that warning too.
 
 ## What it does depends on the model
 

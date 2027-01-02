@@ -215,6 +215,13 @@ export interface ActionNode {
    */
   readonly changes?: true;
   /**
+   * What it does to a row, nothing in the panel brings back.
+   *
+   * A delete on one model is a mark and on another is the end of the row, and
+   * only the server knows which this is.
+   */
+  readonly final?: true;
+  /**
    * What a group holds, where this node is one.
    *
    * The one place the grouping survives. Everywhere else — the allowlist, the

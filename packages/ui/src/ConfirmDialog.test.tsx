@@ -106,3 +106,27 @@ describe("what a question does either way", () => {
     expect(screen.getByText("Delete it?")).toBeTruthy();
   });
 });
+
+describe("what a screen reader is told when it opens", () => {
+  it("is the question, and everything said under it", () => {
+    const { dialog } = ask({
+      confirmation: {
+        heading: "Delete this record?",
+        description: "Barn Owl",
+        warning: "This cannot be undone.",
+      },
+    });
+    const said = (attribute: string): string =>
+      (dialog?.getAttribute(attribute) ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+
+    expect(said("aria-labelledby")).toBe("Delete this record?");
+    expect(said("aria-describedby")).toBe("Barn Owl This cannot be undone.");
+  });
+
+  it("points at no description where there is none", () => {
+    expect(ask().dialog?.hasAttribute("aria-describedby")).toBe(false);
+  });
+});

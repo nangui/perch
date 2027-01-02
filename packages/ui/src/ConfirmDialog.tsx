@@ -11,12 +11,14 @@
  * an action that asked to confirm without saying what to say.
  */
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ModalWidth } from "@perchjs/core";
 
 export interface Confirmation {
   readonly heading?: string;
   readonly description?: string;
+  /** What cannot be taken back, said under the rest. Never the action's own words. */
+  readonly warning?: string;
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
 }
@@ -83,6 +85,11 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps): ReactNode {
   const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const described = [
+    ...(confirmation.description === undefined ? [] : [`${id}-description`]),
+    ...(confirmation.warning === undefined ? [] : [`${id}-warning`]),
+  ].join(" ");
 
   useEffect(() => {
     const element = dialog.current;
@@ -98,6 +105,10 @@ export function ConfirmDialog({
     <dialog
       ref={dialog}
       className="perch-modal"
+      // The name a screen reader says on the way in. Without it the dialog
+      // opens as "dialog", and the first thing heard is a button.
+      aria-labelledby={`${id}-heading`}
+      {...(described === "" ? {} : { "aria-describedby": described })}
       data-danger={danger}
       // A question and a form want different widths, and the dialog is the only
       // thing that knows which it is holding.
@@ -131,7 +142,7 @@ export function ConfirmDialog({
         }}
       >
         <div className="perch-modal__bar">
-          <h2 className="perch-modal__heading">
+          <h2 className="perch-modal__heading" id={`${id}-heading`}>
             {confirmation.heading ?? "Are you sure?"}
           </h2>
           {/* The pointer's way out, and only where there is none otherwise: a
@@ -152,7 +163,14 @@ export function ConfirmDialog({
           )}
         </div>
         {confirmation.description === undefined ? null : (
-          <p className="perch-modal__description">{confirmation.description}</p>
+          <p className="perch-modal__description" id={`${id}-description`}>
+            {confirmation.description}
+          </p>
+        )}
+        {confirmation.warning === undefined ? null : (
+          <p className="perch-modal__description" id={`${id}-warning`}>
+            {confirmation.warning}
+          </p>
         )}
         {children}
         {children !== undefined ? null : (

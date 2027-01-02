@@ -85,6 +85,10 @@ export function asking(
   return {
     heading: question(action, rows.length),
     ...(counted === "" ? {} : { description: counted }),
+    // Not under a description somebody wrote, which says what they meant to.
+    ...(action.final === true && declared.description === undefined
+      ? { warning: "This cannot be undone." }
+      : {}),
     confirmLabel,
     ...declared,
   };
