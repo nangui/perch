@@ -6,6 +6,17 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.9.0 — 2027-01-02
+
+### Breaking
+
+- **nest** — `ReplicateAction` writes its copies through `handleRecordCreation`, with `beforeCreate` and `afterCreate` around each, and an option made with `.createOptionForm()` goes through every hook of a create. Both were written straight to the database, past the service of the resource.
+- **nest** — A row added or edited in a tab goes through the hooks of the resource for its own model. An order edited under its customer was written straight to the database, past the service that `handleRecordUpdate` calls and past a hook that hashes a password.
+
+### Added
+
+- **nest** — `.writtenBy()` on a relation manager names the resource that writes the rows of its tab, where two resources for one model would.
+
 ## 0.8.10 — 2027-01-02
 
 ### Fixed
