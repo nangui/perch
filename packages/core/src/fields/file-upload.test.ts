@@ -174,6 +174,28 @@ describe("where a stored file can be looked at", () => {
     expect(await shown(ROW, { cover: KEY }, () => undefined)).toBeUndefined();
   });
 
+  it("is absent where the field takes no picture, rather than a broken one", async () => {
+    const address = async (field: FileUpload): Promise<unknown> =>
+      serialise(
+        await resolveSchema(
+          Schema.make([field]),
+          { cover: KEY },
+          {
+            operation: "edit",
+            record: ROW,
+            fileUrl: (_, key) => key,
+          },
+        ),
+      ).schema.children?.[0]?.props?.["previewUrl"];
+    const field = FileUpload.make("cover");
+
+    expect(await address(field.acceptedFileTypes(["application/pdf"]))).toBeUndefined();
+    expect(await address(field.acceptedFileTypes(["application/pdf", "image/*"]))).toBe(
+      KEY,
+    );
+    expect(await address(field.image())).toBe(KEY);
+  });
+
   it("is never minted for a key the form was handed rather than the row", async () => {
     // The whole reason it is resolved from the row. An adapter that signs URLs
     // would otherwise sign one for wherever this page said to look.

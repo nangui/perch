@@ -255,6 +255,31 @@ describe("the picture of what is attached", () => {
     expect(image()).toBeNull();
   });
 
+  it("goes when the address is not a picture, and comes back for one that is", async () => {
+    // A field that names no type may hold a PDF, and only asking for it says so.
+    draw("avatars/1.pdf", () => Promise.resolve(STAGED), {
+      previewUrl: "https://cdn/avatars/1.pdf",
+    });
+    const url = globalThis.URL as unknown as {
+      createObjectURL: (blob: Blob) => string;
+      revokeObjectURL: (value: string) => void;
+    };
+    url.createObjectURL = () => "blob:fresh";
+    url.revokeObjectURL = () => undefined;
+
+    const broken = image();
+    if (broken === null) throw new Error("nothing was drawn to fail");
+    fireEvent.error(broken);
+
+    expect(image()).toBeNull();
+    expect(screen.getByText("A file is attached")).toBeDefined();
+
+    pick();
+    await waitFor(() => {
+      expect(image()?.getAttribute("src")).toBe("blob:fresh");
+    });
+  });
+
   it("goes when the file goes, rather than outliving what it pictured", async () => {
     draw("avatars/1.png", () => Promise.resolve(STAGED), {
       previewUrl: "https://cdn/avatars/1.png",

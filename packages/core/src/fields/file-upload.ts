@@ -91,6 +91,17 @@ export class FileUpload extends Field {
     return typeof value === "string" ? undefined : "wrong-shape";
   }
 
+  /**
+   * Whether what it holds may be a picture at all.
+   *
+   * A field for invoices has no thumbnail to draw, and an address handed to
+   * one is a download started for a broken image.
+   */
+  holdsPictures(): boolean {
+    const allowed = this.state.acceptedFileTypes;
+    return allowed === undefined || allowed.some((one) => one.startsWith("image/"));
+  }
+
   /** Whether a reported media type is one this field said it would take. */
   accepts(type: string): boolean {
     const allowed = this.state.acceptedFileTypes;

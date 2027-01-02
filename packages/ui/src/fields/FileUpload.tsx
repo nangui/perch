@@ -70,6 +70,9 @@ export function FileUpload({
   const [chosen, setChosen] = useState<{ url: string; key: string } | undefined>(
     undefined,
   );
+  // The address that turned out not to be a picture. The address and not a flag,
+  // so the next one is tried on its own account.
+  const [unseen, setUnseen] = useState<string | undefined>(undefined);
   const [refused, setRefused] = useState<string | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
 
@@ -128,7 +131,7 @@ export function FileUpload({
       {/* Whichever of the two is about the file the field is holding right now:
           the local one while it is a fresh choice, the server's once the row has
           it. Keyed on the value so neither outlives what it is a picture of. */}
-      {picture === undefined ? null : (
+      {picture === undefined || picture === unseen ? null : (
         <img
           className="perch-upload__preview"
           src={picture}
@@ -136,6 +139,9 @@ export function FileUpload({
           // Decorative: the file's name is already read out below, and a second
           // reading of it adds nothing to somebody who cannot see the picture.
           aria-hidden="true"
+          onError={() => {
+            setUnseen(picture);
+          }}
         />
       )}
 

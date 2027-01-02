@@ -1400,6 +1400,7 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
     component instanceof FileUpload ? ctx.options.record?.[node.path] : undefined;
   const previewUrl =
     component instanceof FileUpload &&
+    component.holdsPictures() &&
     ctx.options.fileUrl !== undefined &&
     typeof stored === "string" &&
     stored !== "" &&
