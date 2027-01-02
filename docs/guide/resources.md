@@ -506,14 +506,15 @@ One for each searchable column: where one of them has none, every row is read ag
 
 ## What else a resource can carry
 
-- **Relation managers** (`relations()`): children edited beside a record rather than
-  inside its form, each with its own table and its own actions. A repeater writes its
-  rows with the parent in one transaction; these work one operation at a time.
+- **[Relation managers](./relation-managers)** (`relations()`): children edited beside a
+  record rather than inside its form, each with its own table and its own actions. A
+  repeater writes its rows with the parent in one transaction; these work one operation at
+  a time.
 - **Pages of its own** (`pages` on the decorator): statistics for this order, an audit
   trail for this post. A page under the record's address, reached from a strip of links
   the record carries.
 
-Both have pages of their own coming.
+The second has a page of its own coming.
 
 ## What a resource is not
 

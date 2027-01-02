@@ -41,6 +41,66 @@ On a soft-deleting model it puts a mark on the row and [`RestoreAction`](./resto
 it. On any other it is gone. The route knows which, so the resource does not declare it
 twice.
 
+## Keeping what is deleted
+
+A model soft-deletes as soon as it has a `deletedAt` date:
+
+```prisma
+model Post {
+  id        Int       @id @default(autoincrement())
+  title     String
+  deletedAt DateTime?
+}
+```
+
+Migrate, and run `prisma generate`. Nothing is declared on the resource: a deleted row leaves
+every list of the panel and stays in the table with its date. To see those rows and bring
+them back, give the table a `TrashedFilter` and the two actions that go with it:
+
+```ts
+import {
+  DeleteAction,
+  ForceDeleteAction,
+  RestoreAction,
+  Schema,
+  Table,
+  TextColumn,
+  TextInput,
+  TrashedFilter,
+} from "@perchjs/core";
+import { PanelResource } from "@perchjs/nest";
+
+@PanelResource({ model: "Post" })
+export class PostsResource implements PanelResource {
+  form() {
+    return Schema.make([TextInput.make("title")]);
+  }
+
+  table() {
+    return Table.make()
+      .columns([TextColumn.make("title")])
+      .filters([TrashedFilter.make()])
+      .actions([DeleteAction.make(), RestoreAction.make(), ForceDeleteAction.make()]);
+  }
+}
+```
+
+Restore is drawn on a deleted row and Delete on the others. The `viewDeleted` policy says who
+may look at the deleted ones, and whoever it refuses is not shown the filter.
+
+**Your own queries still see them.** The panel leaves these rows out of what it reads, and
+your services read through your own client: add `deletedAt: null` to their `where`.
+
+Where a model has a `deletedAt` that means something else, name it in the generator block of
+your Prisma schema:
+
+```prisma
+generator perch {
+  provider     = "perch-prisma-generator"
+  noSoftDelete = ["Post"]
+}
+```
+
 For the operation nothing undoes, see [`ForceDeleteAction`](./force-delete).
 
 ## A row others still use stays

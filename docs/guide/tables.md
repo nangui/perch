@@ -273,7 +273,8 @@ export class PostsResource implements PanelResource {
 ```
 
 The filters are `SelectFilter`, `TextFilter`, `TernaryFilter`, `DateRangeFilter`,
-`NumberRangeFilter`, `TrashedFilter` and `SchemaFilter`.
+`NumberRangeFilter`, `TrashedFilter` and `SchemaFilter`. `TrashedFilter` shows the
+[deleted rows](./actions/delete#keeping-what-is-deleted) of a model that keeps them.
 
 A filter the table did not declare is dropped in silence when it arrives. That is the
 boundary working, and it is why a test that filters should assert on what came back

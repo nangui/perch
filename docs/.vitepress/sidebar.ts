@@ -62,6 +62,7 @@ export const SIDEBAR: readonly SidebarSection[] = [
       { text: "Forms", link: "/forms" },
       { text: "Tables", link: "/tables" },
       { text: "Infolists", link: "/infolists" },
+      { text: "Relation managers", link: "/relation-managers" },
       { text: "Widgets", link: "/widgets" },
       { text: "Configuration", link: "/configuration" },
       { text: "Styling", link: "/styling" },

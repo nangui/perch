@@ -4,7 +4,8 @@ title: RestoreAction
 
 # RestoreAction
 
-Lifts the mark a delete put on a row.
+Lifts the mark a delete put on a row. It needs a model that
+[keeps what is deleted](./delete#keeping-what-is-deleted).
 
 ```ts
 import { RestoreAction, Schema, Table, TextColumn, TextInput } from "@perchjs/core";
