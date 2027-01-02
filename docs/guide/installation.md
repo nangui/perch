@@ -49,6 +49,21 @@ generator client {
 }
 ```
 
+`prisma init` also leaves a configuration file at the root, and **an application made with
+NestJS 11 compiles it** along with yours. The entry point moves to `dist/src/main.js`, and
+`npm run start:prod` fails on `Cannot find module dist/main`. Tell the build where your
+code is, in `tsconfig.build.json`:
+
+```json
+{
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
+}
+```
+
+NestJS 12 writes that line for you.
+
 Then give the application its client, as `src/prisma.service.ts`:
 
 ```ts no-check
@@ -95,7 +110,7 @@ under `src/admin`, and registers the module. The second writes what the panel kn
 your models. The third reads one of them and writes a resource whose form and table match
 its columns: a file that compiles, passes your lint and runs without editing. A model with
 a password is the exception: the file refuses to save one until you write the hash, in the
-two hooks it leaves for it.
+two hooks it leaves for it. Where your project has Prettier, the files follow its settings.
 
 Create your tables if they are not there yet, with `npx prisma migrate dev`, and start the
 application. The panel is at `/admin`, after your global prefix where you set one. Opening

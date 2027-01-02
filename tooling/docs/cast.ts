@@ -16,9 +16,29 @@
  * These are shapes, not proof that the surrounding code is right, and adding a
  * name here is a decision to let examples lean on it.
  */
-import type { DataAdapter, Ir, Schema } from "@perchjs/core";
+import type {
+  DataAdapter,
+  IncomingFile,
+  Ir,
+  Schema,
+  StagedFile,
+  StorageAdapter,
+} from "@perchjs/core";
 import type { PrismaClientLike } from "@perchjs/prisma";
 import type { registerComponent, registerRenderHook } from "@perchjs/ui";
+
+/** The application's own root module, which a guide starts and never writes. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a Nest module is a token
+export declare class AppModule {}
+
+/** The store the `FileUpload` page writes out in full. */
+export declare class FolderDisk implements StorageAdapter {
+  stage(file: IncomingFile): Promise<StagedFile>;
+  commit(key: string, directory: string): Promise<string>;
+  remove(keys: readonly string[]): Promise<void>;
+  url(key: string): string;
+  sweepStaged(olderThan: Date): Promise<number>;
+}
 
 /** A resource class, as a reader's own would be. */
 export declare class UserResource {

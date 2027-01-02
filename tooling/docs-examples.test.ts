@@ -108,9 +108,11 @@ function blocks(): readonly Block[] {
 const PRELUDE = [
   "AdminModule",
   "AppDataAdapter",
+  "AppModule",
   "AuditIndicator",
   "BillingModule",
   "CityModule",
+  "FolderDisk",
   "StarRatingRenderer",
   "SparklineRenderer",
   "IR",
@@ -205,7 +207,10 @@ describe("the examples in the documentation", () => {
           allowImportingTsExtensions: true,
           experimentalDecorators: true,
           emitDecoratorMetadata: true,
-          types: [],
+          // A reader's application has Node's types, and a store that writes to a
+          // folder is an example that needs them.
+          types: ["node"],
+          typeRoots: [join(ROOT, "node_modules/@types")],
           baseUrl: ROOT,
           paths: {
             "*": [join(ROOT, "tooling/node_modules/*"), join(ROOT, "node_modules/*")],
