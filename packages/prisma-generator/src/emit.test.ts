@@ -18,6 +18,11 @@ describe("what the generator writes", () => {
     expect(source).toContain("prisma generate");
   });
 
+  it("is left alone by the project's lint, which cannot fix it for long", () => {
+    // Corrected once, it comes back as it was at the next generate.
+    expect(source).toContain("\n/* eslint-disable */\n");
+  });
+
   it("indents, so a diff shows which field moved", () => {
     // One line would make the file unreviewable, and `labelField` is what
     // search reaches — a change to it has to be visible in a pull request.

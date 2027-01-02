@@ -16,6 +16,8 @@ export default defineConfig(
       "**/.generated/**",
       "**/.vitepress/cache/**",
       "**/generated/client/**",
+      // What `prisma generate` writes, and excuses from linting itself.
+      "**/generated/ir.ts",
     ],
   },
   ...tseslint.configs.strictTypeChecked,

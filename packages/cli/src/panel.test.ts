@@ -156,7 +156,7 @@ describe("what it writes", () => {
       "export class PanelData extends PrismaDataAdapter",
     );
     expect(data?.contents).toContain("constructor(client: PrismaService)");
-    expect(data?.contents).toContain("super({ client: client as never, ir: IR })");
+    expect(data?.contents).toContain("super({ client, ir: IR })");
     expect(data?.contents).toContain('import { IR } from "../../perch/ir.js"');
   });
 });

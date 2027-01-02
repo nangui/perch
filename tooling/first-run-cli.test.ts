@@ -12,12 +12,15 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { format } from "prettier";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -114,6 +117,70 @@ function application(schema: string, prisma = "7.10.1"): string {
   );
   return dir;
 }
+
+/** The same application, formatted the way a new Nest one is. */
+function styled(root: string): string {
+  const dir = application(CLIENT + REST);
+  put(
+    dir,
+    "package.json",
+    JSON.stringify({ devDependencies: { prisma: "*", prettier: "*" } }),
+  );
+  put(dir, ".prettierrc", JSON.stringify({ singleQuote: true, trailingComma: "all" }));
+  put(dir, "src/app.module.ts", root);
+  symlinkSync(
+    realpathSync(join(ROOT, "node_modules", "prettier")),
+    join(dir, "node_modules", "prettier"),
+  );
+  return dir;
+}
+
+describe("an application with a style of its own", () => {
+  const TIDY =
+    "import { Module } from '@nestjs/common';\n\n@Module({ imports: [] })\nexport class AppModule {}\n";
+
+  it("gets files written in it, the edited ones included", async () => {
+    const dir = styled(TIDY);
+
+    expect((await cli(dir, "panel", "--write")).code).toBe(0);
+    put(dir, "src/admin/.generated/ir.json", IR);
+    expect((await cli(dir, "resource", "Author")).code).toBe(0);
+
+    const written = [
+      "src/app.module.ts",
+      "src/admin/admin.module.ts",
+      "src/admin/panel-data.ts",
+      "src/admin/resources/author.resource.ts",
+    ];
+    for (const path of written) {
+      const text = read(dir, path);
+      expect(
+        await format(text, {
+          singleQuote: true,
+          trailingComma: "all",
+          filepath: path,
+        }),
+        path,
+      ).toBe(text);
+    }
+    expect(read(dir, "src/app.module.ts")).toContain("imports: [AdminModule]");
+  });
+
+  it("shows what it would write, in that style too", async () => {
+    const { out } = await cli(styled(TIDY), "panel");
+
+    expect(out).toContain("import { PanelModule } from '@perchjs/nest';");
+  });
+
+  it("keeps one line changed in a file nobody formats", async () => {
+    const untidy = TIDY.replace("{ imports: [] }", "{   imports: []   }");
+    const dir = styled(untidy);
+
+    await cli(dir, "panel", "--write");
+
+    expect(read(dir, "src/app.module.ts")).toContain("{   imports: [AdminModule]   }");
+  });
+});
 
 describe("wiring a panel into an application that has never seen one", () => {
   it("adds the generator to the schema, writing where the panel will read", async () => {

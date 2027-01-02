@@ -19,6 +19,7 @@ import type { Finding, Project } from "./doctor.js";
 import type { SchemaReading } from "./schema-fingerprint.js";
 import type { GeneratedFile, Source } from "./panel.js";
 import { diagnose, prisma } from "./doctor.js";
+import { projectFormatter } from "./format.js";
 import { readSchema } from "./schema-fingerprint.js";
 import type { SchemaEdit, SchemaFile } from "./schema-block.js";
 import { addGenerator, firstModel, irDirectory } from "./schema-block.js";
@@ -129,8 +130,9 @@ export async function run(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
+  const { written } = await projectFormatter();
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, generated.contents, "utf8");
+  await writeFile(target, await written(generated.path, generated.contents), "utf8");
   process.stdout.write(`perch: wrote ${generated.path}\n`);
 
   await putOnThePanel(generated, src);
@@ -174,7 +176,8 @@ async function putOnThePanel(generated: ResourceSource, src: string): Promise<vo
     return;
   }
 
-  await writeFile(module, after, "utf8");
+  const { edited } = await projectFormatter();
+  await writeFile(module, await edited(path, before, after), "utf8");
   process.stdout.write(`perch: added ${entry.className} to ${path}\n`);
 }
 
@@ -222,10 +225,14 @@ async function panel(values: {
       : undefined;
   const ir =
     edit === undefined ? (values.ir ?? irPath(schema)) : `${edit.directory}/ir.json`;
-  const files = generatePanel(
+  const style = await projectFormatter();
+  const files: GeneratedFile[] = [];
+  for (const { path, contents } of generatePanel(
     { path: values.path, ir: relative(resolve("."), resolve(ir)), src },
     client,
-  );
+  )) {
+    files.push({ path, contents: await style.written(path, contents) });
+  }
   const address = `${globalPrefix(sources)}${values.path}`;
 
   const present = files.filter((file) => existsSync(resolve(file.path)));
@@ -261,8 +268,8 @@ async function panel(values: {
     process.stdout.write(`perch: wrote ${file.path}\n`);
   }
 
-  if (registration === "needed" && after !== undefined) {
-    await writeFile(appModule, after, "utf8");
+  if (registration === "needed" && before !== undefined && after !== undefined) {
+    await writeFile(appModule, await style.edited(appModule, before, after), "utf8");
     process.stdout.write(
       `perch: registered AdminModule in ${values.src}/app.module.ts\n`,
     );

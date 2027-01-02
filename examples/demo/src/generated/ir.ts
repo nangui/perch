@@ -4,6 +4,7 @@
 // it is the metadata the panel is built from, and a diff is how a change to it
 // gets reviewed.
 
+/* eslint-disable */
 import type { Ir } from "@perchjs/prisma";
 
 export const IR: Ir = {

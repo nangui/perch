@@ -227,9 +227,7 @@ import { ${client.className} } from "${client.importPath}";
 @Injectable()
 export class PanelData extends PrismaDataAdapter {
   constructor(client: ${client.className}) {
-    // The adapter names the six delegate methods it calls rather than importing
-    // Prisma's types, which only exist once the client has been generated.
-    super({ client: client as never, ir: IR });
+    super({ client, ir: IR });
   }
 }
 `;
