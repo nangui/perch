@@ -63,6 +63,7 @@ An ADR is not a living document. **It is never edited**, only replaced by a late
 | [0049](0049-what-a-search-across-the-panel-reads.md) | ⌘K searches the columns the lists already search, five rows a resource and no count, in one request, and only what its reader may list | accepted |
 | [0050](0050-what-an-export-writes.md) | An export is one read of what the list shows, ten thousand rows at most, refused past that and never cut; values and not their presentation, as CSV | accepted |
 | [0051](0051-what-a-filter-by-a-relation-asks.md) | A filter by a relation reads its choices when it is opened, fifty at most; a link naming a row that is gone still narrows, and the declaration decides who sees the names | accepted |
+| [0052](0052-whose-hooks-write-a-row-in-a-tab.md) | A row added or edited in a tab goes through the hooks of the resource for its model; the tab keeps its own policy, and names one where two would write | accepted |
 
 ## Format
 

@@ -29,7 +29,12 @@ export interface RelationManagerState {
   readonly form?: Schema;
   /** Its own, never the child resource's. */
   readonly can?: Authorization;
+  /** Whose hooks write the rows, where several resources would. */
+  readonly writer?: ResourceType;
 }
+
+/** A class carrying `@PanelResource`. Read for its address and never built. */
+export type ResourceType = new (...args: never[]) => object;
 
 export class RelationManager {
   readonly state: RelationManagerState;
@@ -89,5 +94,16 @@ export class RelationManager {
    */
   authorize(can: Authorization): RelationManager {
     return new RelationManager({ ...this.state, can });
+  }
+
+  /**
+   * Which resource's hooks write the rows of this tab.
+   *
+   * Said only where there is a choice. A row goes through the hooks of the
+   * resource for its own model, and two of them for one model that both shape
+   * or write their rows would leave the panel to pick.
+   */
+  writtenBy(resource: ResourceType): RelationManager {
+    return new RelationManager({ ...this.state, writer: resource });
   }
 }

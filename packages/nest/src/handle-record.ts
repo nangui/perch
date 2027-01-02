@@ -7,9 +7,9 @@
  * usable where the database is the model, which is not where most applications
  * with anything to administer are.
  *
- * Here rather than at each write, because there are three of them: a create, a
- * save, and a cell written from a table. A hook honoured at two of the three is
- * worse than none, since the one that slipped through writes to a database the
+ * Here rather than at each write, because there are four of them: a create, a
+ * save, a cell written from a table, and a row written from a tab. A hook
+ * honoured at three of the four is worse than none, since the one that slipped through writes to a database the
  * application said it does not use, and says nothing.
  */
 import type { DataAdapter, Id, Row, WriteTree } from "@perchjs/core";
@@ -99,8 +99,8 @@ export async function updateRecord(
  * throws; an `afterCreate` raising inside that would delete the files of a row
  * that exists. So the announcement waits until there is nothing left to undo.
  *
- * Which means it is called at each of the three sites rather than in one, and
- * each of the three has a test saying it was.
+ * Which means it is called at each of the four sites rather than in one, and
+ * each of the four has a test saying it was.
  */
 export async function announce(
   resource: RegisteredResource,

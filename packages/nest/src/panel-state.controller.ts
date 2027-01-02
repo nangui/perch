@@ -32,6 +32,7 @@ import type {
   SchemaPayload,
 } from "@perchjs/core";
 import { declaredActions } from "@perchjs/core";
+import { childHooks } from "./child-hooks.js";
 import { fileUrls } from "./file-urls.js";
 import { filled } from "./filled.js";
 import { rowsFor } from "./form-plan.js";
@@ -165,7 +166,7 @@ export class PanelStateController {
     const wanted = decoded.action;
 
     let schema: Schema | undefined;
-    const { data, scope, owner } = await reachManager({
+    const { data, manager, scope, owner } = await reachManager({
       data: this.#data,
       resource: this.#registry.get(slug),
       parentId: id,
@@ -201,6 +202,10 @@ export class PanelStateController {
     // Read against the child's model, which is whose columns these fields
     // declare. The parent's would offer a dropdown of the wrong table.
     const options = { ...withOptions(this.#data, scope.model), ...this.#urls };
+    const { writer } = childHooks(
+      this.#registry.forModel(scope.model),
+      manager.state.writer,
+    );
     return await answered(
       {
         schema,
@@ -210,7 +215,7 @@ export class PanelStateController {
         record,
         ...(record === null || decoded.operation !== "edit"
           ? {}
-          : { shown: () => Promise.resolve(record) }),
+          : { shown: () => filled(writer, record) }),
         ...options,
       },
       decoded.dirtyPath,

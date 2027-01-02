@@ -137,6 +137,7 @@ export class PanelRecordsController {
   ): Promise<SaveResponse> {
     return await saveChild({
       data: this.#data,
+      forModel: (model) => this.#registry.forModel(model),
       resource: this.#registry.get(slug),
       parentId: id,
       relation: name,
@@ -202,6 +203,7 @@ export class PanelRecordsController {
   ): Promise<SaveResponse> {
     return await saveChild({
       data: this.#data,
+      forModel: (model) => this.#registry.forModel(model),
       resource: this.#registry.get(slug),
       parentId: id,
       relation: name,
@@ -231,6 +233,7 @@ export class PanelRecordsController {
     const childId = (body as { childId?: unknown } | null)?.childId;
     return await childForm({
       data: this.#data,
+      forModel: (model) => this.#registry.forModel(model),
       resource: this.#registry.get(slug),
       parentId: id,
       relation: name,

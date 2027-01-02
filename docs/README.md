@@ -57,6 +57,7 @@ The structural decisions, with their context, the options set aside and **the ru
 | [0049](adr/0049-what-a-search-across-the-panel-reads.md) | ⌘K searches the columns the lists already search, five rows a resource and no count, in one request, and only what its reader may list |
 | [0050](adr/0050-what-an-export-writes.md) | An export is one read of what the list shows, ten thousand rows at most, refused past that and never cut; values and not their presentation, as CSV |
 | [0051](adr/0051-what-a-filter-by-a-relation-asks.md) | A filter by a relation reads its choices when it is opened, fifty at most; a link naming a row that is gone still narrows, and the declaration decides who sees the names |
+| [0052](adr/0052-whose-hooks-write-a-row-in-a-tab.md) | A row added or edited in a tab goes through the hooks of the resource for its model; the tab keeps its own policy, and names one where two would write |
 
 ## Perch — a UI framework for NestJS
 

@@ -118,7 +118,8 @@ export interface PanelResource {
    * The same, for a save — and it does not always receive the whole form.
    *
    * A cell written from the table is a save of one field, so this is handed the
-   * one key that was written. Adding to what arrives is safe; reading a field
+   * one key that was written, and a tab has a form of its own, which may hold
+   * fewer fields than this one. Adding to what arrives is safe; reading a field
    * that was not sent is not, and a hook that needs the whole row should read
    * it rather than expect it here.
    */
@@ -204,8 +205,8 @@ export interface PanelResource {
   /**
    * The same for a save, handed the row as it stands as well as the write.
    *
-   * It answers for every save, including a cell written from a table: a hook
-   * honoured on one route and not the other writes to a database the
+   * It answers for every save, including a cell written from a table and a row
+   * edited in another resource's tab: a hook honoured on one route and not the other writes to a database the
    * application said it does not use, on whichever route was forgotten.
    */
   handleRecordUpdate?: (record: Row, data: WriteTree) => Row | Promise<Row>;

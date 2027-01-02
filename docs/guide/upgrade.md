@@ -19,6 +19,23 @@ are collected at the boundary rather than dripped through patches.
 This page starts at `0.2`. Going from `0.1` to `0.2` added things and took nothing away,
 so there was nothing to do, and a section saying so would be a section about nothing.
 
+## 0.8 to 0.9
+
+### The hooks of a resource run for the rows of a tab
+
+A row added or edited in a [relation manager](./relation-managers) was written straight to the
+database. It now goes through the hooks of the resource for its own model, as a row of its
+list does: `mutateFormData…`, `handleRecordCreation`, `handleRecordUpdate`, and the
+`before…` and `after…` pairs.
+
+- **Nothing to do** where that resource has no hooks, or where no resource has that model.
+- **A hook that reads a field** now also receives the form of the tab, which may not hold it.
+  Ask `if ("minutes" in data)` before using `data["minutes"]`.
+- **A hook that hashes a password** now runs there too. A tab whose form has a password field
+  stored it as it was typed until now: those passwords need a reset.
+- **Two resources for one model** that both shape or write its rows stop the boot, where a tab
+  with a form holds such rows. Add `.writtenBy(OrdersResource)` to the tab.
+
 ## 0.6 to 0.7
 
 ### A time zone that does not exist stops the boot

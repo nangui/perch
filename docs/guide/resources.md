@@ -320,7 +320,9 @@ and everything else asking about the row go on seeing what the database holds. A
 not a way to put something on the page that the form does not carry, because only the
 paths the tree makes visible are serialised.
 
-It is asked on an Edit page and nowhere else. A create has no row to read.
+It is asked wherever a row opens in a form to be edited: the Edit page, and a
+[tab](./relation-managers#writing-through-your-service) under another record. A create has no
+row to read.
 
 ## Being told a row was written
 
@@ -355,8 +357,9 @@ there is nothing left to undo: a create commits its uploads before the row and u
 them if the write fails, and an announcement raising inside that window would delete the
 files of a row that exists.
 
-They are told about every save, a cell written from the table included. A cell is a save
-of one field, and a resource watching for saves is watching for that one too.
+They are told about every save, a cell written from the table and a row written from a
+[tab](./relation-managers#writing-through-your-service) included. A cell is a save of one
+field, and a resource watching for saves is watching for that one too.
 
 ### And around a delete
 
@@ -421,6 +424,10 @@ save that answers with nothing and a reader left on a form that has already been
 page. A cell is a save of one field and reaches the database by a path of its own, so a
 hook honoured on one route and not the other would write to the database you said you
 do not use, on whichever route was forgotten.
+
+The same goes for a row added or edited in a
+[tab](./relation-managers#writing-through-your-service) under another record: it is still a row
+of this model.
 
 ### Nothing wraps it in a transaction
 

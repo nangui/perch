@@ -11,8 +11,12 @@
  * type, so the row is read and checked rather than trusted.
  */
 import { NotFoundException } from "@nestjs/common";
-import type { DataAdapter, Row, SchemaPayload, WriteTree } from "@perchjs/core";
+import type { DataAdapter, Id, Row, SchemaPayload, WriteTree } from "@perchjs/core";
 import { resolveSchema, serialise } from "@perchjs/core";
+import type { ChildHooks } from "./child-hooks.js";
+import { childHooks } from "./child-hooks.js";
+import { filled } from "./filled.js";
+import { announce, createRecord, updateRecord } from "./handle-record.js";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
 import { fileUrls } from "./file-urls.js";
 import { rowsFor } from "./form-plan.js";
@@ -37,7 +41,11 @@ export interface ChildWrite {
   readonly body: unknown;
   readonly user: unknown;
   readonly disks: PanelDisks;
+  /** The resources standing for a model, whose hooks the row goes through. */
+  readonly forModel: ForModel;
 }
+
+type ForModel = (model: string) => readonly RegisteredResource[];
 
 export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
   const { data, manager, scope, owner } = await reachManager({
@@ -58,12 +66,15 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
       ? null
       : await childOf(data, scope, owner, request.childId, form);
   const record = found?.row ?? null;
+  const hooks = childHooks(request.forModel(scope.model), manager.state.writer);
+  const host = hooks.writer?.instance;
 
   const judged = await judgeSave({
     schema: form,
     body: request.body,
     user: request.user,
     record,
+    fill: (row) => filled(hooks.writer, row),
     // Both read against the child's model, which is whose columns this form
     // declares. The parent's would offer a dropdown of the wrong table.
     ...withOptions(data, scope.model),
@@ -74,30 +85,43 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
 
   // Before the write, not after: a form with errors touches nothing.
   if ("refused" in judged) return judged.refused;
-  const empty = unfilled(
-    data,
-    scope.model,
-    judged.blanks,
-    scope.kind === "owned" ? { given: scope.foreignKey } : {},
-  );
-  if (Object.keys(empty).length > 0) return judged.refuse(empty);
+  // Handed the parent's key as well: what shapes an order often has to know
+  // whose it is.
+  const given = owned(judged.write, scope, owner);
+  const set =
+    (await (found === null
+      ? host?.mutateFormDataBeforeCreate?.({ ...given.set })
+      : host?.mutateFormDataBeforeSave?.({ ...given.set }))) ??
+    given.set ??
+    {};
+  const handled =
+    found === null ? host?.handleRecordCreation : host?.handleRecordUpdate;
+  // A resource that writes the record itself knows what it can leave out.
+  if (handled === undefined) {
+    const empty = unfilled(data, scope.model, judged.blanks, {
+      set,
+      ...(scope.kind === "owned" ? { given: scope.foreignKey } : {}),
+    });
+    if (Object.keys(empty).length > 0) return judged.refuse(empty);
+  }
 
   // Files first, the row last: a failure between them leaves a file nobody
   // points at rather than a row pointing at nothing.
   const { write, committed } = await commitUploads(
     form,
-    judged.write,
+    { ...judged.write, set },
     record,
     request.disks,
   );
 
   let saved: Row;
   try {
-    saved = await data.transaction(async (tx) =>
+    // Put back over whatever a hook made of it.
+    const settled = owned(write, scope, owner);
+    saved =
       found === null
-        ? tx.create(scope.model, owned(write, scope, owner))
-        : tx.update(scope.model, found.key, owned(write, scope, owner)),
-    );
+        ? await createChild(hooks, data, scope.model, settled)
+        : await updateChild(hooks, data, scope.model, found, settled);
   } catch (error) {
     await undoCommitted(committed, request.disks);
     const kept = judged.kept(error);
@@ -105,6 +129,9 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     throw error;
   }
   await dropReplaced(committed, { data, model: scope.model, disks: request.disks });
+  for (const one of told(hooks)) {
+    await announce(one, found === null ? "afterCreate" : "afterSave", saved);
+  }
 
   // The key alone, for the reason every other write answers with the key
   // alone: the row carries columns nothing on the client reads, and one of
@@ -127,6 +154,37 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
       tone: "success",
     },
   };
+}
+
+/** Everybody standing for the row's model, and last the one that writes it. */
+function told(hooks: ChildHooks<RegisteredResource>): readonly RegisteredResource[] {
+  return hooks.writer === undefined ? hooks.others : [...hooks.others, hooks.writer];
+}
+
+/** The writer's own `beforeCreate` is asked by `createRecord`, like a page's. */
+async function createChild(
+  hooks: ChildHooks<RegisteredResource>,
+  data: DataAdapter,
+  model: string,
+  write: WriteTree,
+): Promise<Row> {
+  for (const one of hooks.others) await one.instance.beforeCreate?.(write);
+  return hooks.writer === undefined
+    ? await data.transaction(async (tx) => tx.create(model, write))
+    : await createRecord(hooks.writer, data, write);
+}
+
+async function updateChild(
+  hooks: ChildHooks<RegisteredResource>,
+  data: DataAdapter,
+  model: string,
+  found: { readonly row: Row; readonly key: Id },
+  write: WriteTree,
+): Promise<Row> {
+  for (const one of hooks.others) await one.instance.beforeSave?.(found.row, write);
+  return hooks.writer === undefined
+    ? await data.transaction(async (tx) => tx.update(model, found.key, write))
+    : await updateRecord(hooks.writer, data, found.key, found.row, write);
 }
 
 /**
@@ -167,6 +225,7 @@ export async function childForm(request: {
   readonly childId?: string;
   readonly user: unknown;
   readonly disks: PanelDisks;
+  readonly forModel: ForModel;
 }): Promise<SchemaPayload> {
   const { data, manager, scope, owner } = await reachManager({
     ...request,
@@ -188,7 +247,9 @@ export async function childForm(request: {
   //
   // `serialise` still narrows the answer to the paths the tree makes visible,
   // so a column the form does not carry never reaches the browser.
-  const tree = await resolveSchema(form, record ?? {}, {
+  const { writer } = childHooks(request.forModel(scope.model), manager.state.writer);
+  const shown = record === null ? {} : await filled(writer, record);
+  const tree = await resolveSchema(form, shown, {
     operation: record === null ? "create" : "edit",
     user: request.user,
     ...(record === null ? {} : { record }),

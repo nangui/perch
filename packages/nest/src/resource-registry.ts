@@ -14,6 +14,7 @@ import type { OnModuleInit } from "@nestjs/common";
 import { Inject, Injectable } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import type { Action, Complaint, Component, EntryRelation, Ir } from "@perchjs/core";
+import { namedAmong, writersAmong } from "./child-hooks.js";
 import type { RelationManager } from "./relation-manager.js";
 import { relationScope } from "./relation-scope.js";
 import type { DataAdapter, FieldMeta, Schema, Table } from "@perchjs/core";
@@ -295,6 +296,7 @@ export class ResourceRegistry implements OnModuleInit {
         ...(table === undefined ? [] : this.#collidingCopies(metadata.model, table)),
         ...this.#unscopableRelations(metadata.model, managers),
         ...this.#unmakeableChildren(metadata.model, managers),
+        ...this.#undecidedWriters(metadata.model, managers),
         ...this.#reassigningFields(metadata.model, managers),
         ...this.#unwritableChildren(metadata.model, managers),
         ...this.#unfollowableActions(managers),
@@ -446,6 +448,55 @@ export class ResourceRegistry implements OnModuleInit {
         });
       }
       return said;
+    });
+  }
+
+  /**
+   * A tab whose rows two resources would each write their own way.
+   *
+   * Picking one by the order they were registered in is a coin toss nobody
+   * sees land, and the other one's service would be skipped without a word.
+   */
+  #undecidedWriters(
+    model: string,
+    managers: readonly RelationManager[],
+  ): readonly { field: string; problem: string }[] {
+    if (this.#data === null) return [];
+    const ir = this.#data.ir();
+
+    return managers.flatMap((manager) => {
+      const { relation: field, writer, form } = manager.state;
+      const target = findModel(ir, model)?.relations.find(
+        (one) => one.name === field,
+      )?.targetModel;
+      // A relation the model does not have is already its own complaint.
+      if (target === undefined) return [];
+      const standing = this.forModel(target);
+
+      if (writer !== undefined) {
+        if (namedAmong(standing, writer) !== undefined) return [];
+        return [
+          {
+            field,
+            problem:
+              `is written by \`${writer.name}\`, which is not a resource of this ` +
+              `panel for \`${target}\`, the model of its rows`,
+          },
+        ];
+      }
+
+      const writers = writersAmong(standing);
+      if (form === undefined || writers.length < 2) return [];
+      const slugs = writers.map((one) => `\`${one.metadata.slug}\``).join(" and ");
+      return [
+        {
+          field,
+          problem:
+            `has a form, and the resources ${slugs} each have hooks that shape or ` +
+            `write a \`${target}\`. Say which one writes the rows of this tab, ` +
+            "with `.writtenBy()`",
+        },
+      ];
     });
   }
 

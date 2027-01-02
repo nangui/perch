@@ -8,9 +8,9 @@ import type { RegisteredResource } from "./resource-registry.js";
  * cannot reach the record the policies and the relation managers are reading.
  */
 export async function filled(
-  resource: RegisteredResource,
+  resource: RegisteredResource | undefined,
   record: Row,
 ): Promise<Record<string, unknown>> {
-  const fill = resource.instance.mutateFormDataBeforeFill?.bind(resource.instance);
+  const fill = resource?.instance.mutateFormDataBeforeFill?.bind(resource.instance);
   return fill === undefined ? record : await fill({ ...record });
 }

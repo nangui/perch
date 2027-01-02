@@ -93,15 +93,67 @@ export const orders = RelationManager.make("orders").authorize({
 
 `attach` and `detach` are asked for a joined relation.
 
-## The hooks of a resource do not run here
+## Writing through your service
 
-A tab writes its rows itself. `mutateFormDataBeforeSave`, `handleRecordUpdate` and the rest
-belong to the resource that declares them, and adding, editing or deleting a row in a tab
-calls none of them: neither the parent's nor those of the other model's resource.
+A row added or edited in a tab goes through the hooks of **the resource for its own model**.
+An order edited under its customer is still an order:
 
-Where a rule has to hold for every order, keep it out of reach of this. Leave `.form()` off
-the manager and declare no delete, so that orders are changed on their own page where the
-hooks run, or put the rule in the database.
+```ts
+import type { Row, WriteTree } from "@perchjs/core";
+import { Schema, TextInput } from "@perchjs/core";
+import { PanelResource } from "@perchjs/nest";
+
+@PanelResource({ model: "Order" })
+export class OrdersResource implements PanelResource {
+  form() {
+    return Schema.make([TextInput.make("reference")]);
+  }
+
+  async handleRecordCreation(data: WriteTree): Promise<Row> {
+    return await orders.place(data.set ?? {});
+  }
+
+  async handleRecordUpdate(record: Row, data: WriteTree): Promise<Row> {
+    return await orders.amend(record["id"], data.set ?? {});
+  }
+}
+```
+
+With this resource in the panel, the Orders tab of a customer writes through your service, and
+there is nothing to declare on the tab. It is the same for the hooks that
+[shape a row](./resources#shaping-what-is-written) and for those that
+[are told of one](./resources#being-told-a-row-was-written), a delete included. The hooks of
+the customer's resource are not called: no customer was written.
+
+- **What arrives is the form of the tab**, which may hold fewer fields than the one of the
+  resource. A hook that reads a field has to allow for its absence.
+- **The parent's key is in there too**, `customerId` here. The hooks that shape the data cannot
+  change it. A service that writes the row itself should keep the one it is given.
+- **The policies stay those of the tab**, as above.
+
+`ReplicateAction` writes its copy itself, in a tab as in a list, and calls none of these.
+
+### Two resources for one model
+
+One screen for the orders in progress and one for the archive is an ordinary arrangement. Both
+are told of a row, and only one can write it. Where both have hooks that shape or write, the
+application does not start until the tab names one:
+
+```ts
+import { Schema, TextInput } from "@perchjs/core";
+import { PanelResource, RelationManager } from "@perchjs/nest";
+
+@PanelResource({ model: "Order" })
+export class OrdersResource implements PanelResource {
+  form() {
+    return Schema.make([TextInput.make("reference")]);
+  }
+}
+
+export const tab = RelationManager.make("orders")
+  .form((schema) => schema.schema([TextInput.make("reference").required()]))
+  .writtenBy(OrdersResource);
+```
 
 ## A tab or a repeater
 
