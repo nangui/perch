@@ -39,15 +39,14 @@ describe("a null character", () => {
   });
 
   it("goes as deep as a body can, without a stack to run out of", () => {
-    const depth = 100_000;
-    const body = JSON.parse(
-      `${"[".repeat(5_000)}"a\\u0000"${"]".repeat(5_000)}`,
-    ) as unknown;
-    let deep: unknown[] = ["\u0000"];
-    for (let at = 0; at < depth; at += 1) deep = [deep];
+    let deep: unknown = ["a\u0000"];
+    for (let at = 0; at < 100_000; at += 1) deep = [deep];
 
-    expect(JSON.stringify(withoutNulls(body))).not.toContain("u0000");
-    expect(withoutNulls(deep)).toBe(deep);
+    // Walked down by hand: whatever prints or compares a value this deep runs
+    // out of the stack this is about, and how soon depends on the machine.
+    let left = withoutNulls(deep);
+    while (Array.isArray(left)) left = left[0] as unknown;
+    expect(left).toBe("a");
   });
 
   it("is cleaned off a value that is only a text, and leaves an absent one", () => {
