@@ -1,5 +1,10 @@
 # @perchjs/nest
 
+## 0.9.1
+
+The `@perchjs/*` packages are released together and share one changelog.
+What changed is in the [root CHANGELOG](../../CHANGELOG.md).
+
 ## 0.9.0
 
 The `@perchjs/*` packages are released together and share one changelog.
