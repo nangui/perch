@@ -126,7 +126,11 @@ export class PanelSaveController {
       await undoCommitted(committed, this.#disks);
       throw error;
     }
-    await dropReplaced(committed, this.#disks);
+    await dropReplaced(committed, {
+      data,
+      model: resource.metadata.model,
+      disks: this.#disks,
+    });
     // Only now: there is nothing left that a failure here would undo.
     await announce(resource, "afterCreate", record);
 
@@ -221,7 +225,7 @@ export class PanelSaveController {
     }
     // Only now: an attachment the row no longer points at, and only because it
     // has stopped pointing at it.
-    await dropReplaced(committed, this.#disks);
+    await dropReplaced(committed, { data, model, disks: this.#disks });
     await announce(resource, "afterSave", updated);
 
     // A row added to a repeater has a key now, and the page holds the one it

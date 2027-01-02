@@ -104,7 +104,7 @@ export async function saveChild(request: ChildWrite): Promise<SaveResponse> {
     if (kept !== undefined) return kept;
     throw error;
   }
-  await dropReplaced(committed, request.disks);
+  await dropReplaced(committed, { data, model: scope.model, disks: request.disks });
 
   // The key alone, for the reason every other write answers with the key
   // alone: the row carries columns nothing on the client reads, and one of

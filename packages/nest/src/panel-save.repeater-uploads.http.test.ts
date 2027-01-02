@@ -22,6 +22,7 @@ import type {
   Id,
   Ir,
   ModelMeta,
+  Query,
   RelationWrite,
   Row,
   Schema as SchemaTree,
@@ -115,6 +116,8 @@ interface Section extends Row {
 
 let posts: Row[] = [];
 let sections: Section[] = [];
+/** The rows of other records, which a save of this one never touches. */
+let elsewhere: Section[] = [];
 let nextSection = 1;
 
 /** Every move the disk was asked to make, in order. */
@@ -150,8 +153,21 @@ class MemoryAdapter implements DataAdapter {
   meta(): ModelMeta {
     return META;
   }
-  findMany(): Promise<{ rows: readonly Row[]; total: number }> {
-    return Promise.resolve({ rows: posts, total: posts.length });
+  findMany({ model, clauses = [] }: Query): Promise<{
+    rows: readonly Row[];
+    total: number;
+  }> {
+    const tables: Record<string, readonly Row[]> = {
+      Post: posts,
+      Section: [...sections, ...elsewhere],
+      Block: sections.flatMap((section) => section.blocks),
+    };
+    const rows = (tables[model] ?? []).filter((row) =>
+      clauses.every(({ path, value }) =>
+        (value as readonly unknown[]).includes(row[path]),
+      ),
+    );
+    return Promise.resolve({ rows, total: rows.length });
   }
   findOne(_model: string, id: Id): Promise<Row | null> {
     const post = posts.find((row) => row["id"] === id);
@@ -271,6 +287,7 @@ beforeEach(async () => {
       blocks: [{ id: 100, file: "blocks/old" }],
     },
   ];
+  elsewhere = [];
   nextSection = 11;
   events = [];
 
@@ -356,6 +373,13 @@ describe("a repeater row that was deleted", () => {
 
     expect(sections).toEqual([]);
     expect(events).toEqual(["remove blocks/old,files/old"]);
+  });
+
+  it("leaves one a row of another record still shows", async () => {
+    elsewhere = [{ id: 9, label: "Copied", file: "files/old", blocks: [] }];
+    await save({ title: "Post", items: [] });
+
+    expect(events).toEqual(["remove blocks/old"]);
   });
 
   it("takes the attachments of the rows inside it too", async () => {

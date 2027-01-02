@@ -21,17 +21,19 @@
 import type { Component, Id, RelationWrite, Row, WriteTree } from "@perchjs/core";
 import { DEFAULT_ROW_KEY, Field, FileUpload, Repeater } from "@perchjs/core";
 import type { PanelDisks } from "./storage.token.js";
+import type { LetGo, UploadsOf } from "./unheld-uploads.js";
+import { dropUnheld, removeKeys } from "./unheld-uploads.js";
 
 export interface Committed {
   /** Final keys written this save, to undo if the row never lands. */
   readonly fresh: readonly { disk: string; key: string }[];
   /** Old keys the save let go of, to drop once the row has landed. */
-  readonly replaced: readonly { disk: string; key: string }[];
+  readonly replaced: readonly LetGo[];
 }
 
 interface Moves {
   readonly fresh: { disk: string; key: string }[];
-  readonly replaced: { disk: string; key: string }[];
+  readonly replaced: LetGo[];
 }
 
 const NOTHING: Committed = { fresh: [], replaced: [] };
@@ -54,7 +56,7 @@ export async function commitUploads(
 
   const moves: Moves = { fresh: [], replaced: [] };
   try {
-    const out = await level(form, write, record ?? undefined, disks, moves);
+    const out = await level(form, write, record ?? undefined, disks, moves, []);
     return { write: out, committed: moves };
   } catch (error) {
     // A repeater turns one attachment into as many as it has rows, so failing
@@ -72,6 +74,7 @@ async function level(
   record: Row | undefined,
   disks: PanelDisks,
   moves: Moves,
+  through: readonly string[],
 ): Promise<WriteTree> {
   const set: Record<string, unknown> = { ...write.set };
 
@@ -90,7 +93,12 @@ async function level(
     // save that happened before this one.
     if (typeof chosen !== "string" || chosen === "" || chosen === before) {
       if (held !== undefined && chosen !== before) {
-        moves.replaced.push({ disk: upload.state.disk, key: held });
+        moves.replaced.push({
+          disk: upload.state.disk,
+          key: held,
+          column: path,
+          through,
+        });
       }
       continue;
     }
@@ -98,7 +106,14 @@ async function level(
     const key = await disk.commit(chosen, upload.state.directory);
     set[path] = key;
     moves.fresh.push({ disk: upload.state.disk, key });
-    if (held !== undefined) moves.replaced.push({ disk: upload.state.disk, key: held });
+    if (held !== undefined) {
+      moves.replaced.push({
+        disk: upload.state.disk,
+        key: held,
+        column: path,
+        through,
+      });
+    }
   }
 
   const relations: Record<string, RelationWrite> = { ...write.relations };
@@ -112,6 +127,7 @@ async function level(
       loaded(record, repeater),
       disks,
       moves,
+      [...through, name],
     );
   }
 
@@ -129,21 +145,22 @@ async function rows(
   held: ReadonlyMap<string, Row>,
   disks: PanelDisks,
   moves: Moves,
+  through: readonly string[],
 ): Promise<RelationWrite> {
   const created: WriteTree[] = [];
   for (const row of relation.create ?? []) {
-    created.push(await level(repeater, row, undefined, disks, moves));
+    created.push(await level(repeater, row, undefined, disks, moves, through));
   }
 
   const updated: { id: Id; data: WriteTree }[] = [];
   for (const { id, data } of relation.update ?? []) {
     const was = held.get(String(id));
-    updated.push({ id, data: await level(repeater, data, was, disks, moves) });
+    updated.push({ id, data: await level(repeater, data, was, disks, moves, through) });
   }
 
   for (const id of relation.delete ?? []) {
     const row = held.get(String(id));
-    if (row !== undefined) drop(repeater, row, moves);
+    if (row !== undefined) drop(repeater, row, moves, through);
   }
 
   return {
@@ -160,19 +177,30 @@ async function rows(
  * read is a row this cannot name, and guessing its key would delete a file on a
  * hunch. Those are the sweep's, which is what the sweep is for.
  */
-function drop(schema: Component, row: Row, moves: Moves): void {
+function drop(
+  schema: Component,
+  row: Row,
+  moves: Moves,
+  through: readonly string[],
+): void {
   for (const upload of uploadsOf(schema)) {
     const key = row[upload.name];
     if (typeof key === "string" && key !== "") {
-      moves.replaced.push({ disk: upload.state.disk, key });
+      moves.replaced.push({
+        disk: upload.state.disk,
+        key,
+        column: upload.name,
+        through,
+      });
     }
   }
   for (const repeater of repeatersOf(schema)) {
-    const nested = row[repeater.state.relationship ?? repeater.name];
+    const name = repeater.state.relationship ?? repeater.name;
+    const nested = row[name];
     if (!Array.isArray(nested)) continue;
     for (const child of nested) {
       if (typeof child === "object" && child !== null)
-        drop(repeater, child as Row, moves);
+        drop(repeater, child as Row, moves, [...through, name]);
     }
   }
 }
@@ -193,12 +221,9 @@ function loaded(record: Row | undefined, repeater: Repeater): ReadonlyMap<string
   return out;
 }
 
-/** After the row landed: the attachments it no longer points at. */
-export async function dropReplaced(
-  committed: Committed,
-  disks: PanelDisks,
-): Promise<void> {
-  await removeKeys(committed.replaced, disks);
+/** After the row landed: the attachments nothing points at any more. */
+export async function dropReplaced(committed: Committed, of: UploadsOf): Promise<void> {
+  await dropUnheld(of, committed.replaced);
 }
 
 /**
@@ -216,22 +241,6 @@ export async function undoCommitted(
   } catch {
     // Swallowed on purpose: see above.
   }
-}
-
-/** One call a disk, whatever number of fields named it. */
-export async function removeKeys(
-  entries: readonly { disk: string; key: string }[],
-  disks: PanelDisks,
-): Promise<void> {
-  const byDisk = new Map<string, string[]>();
-  for (const { disk, key } of entries) {
-    byDisk.set(disk, [...(byDisk.get(disk) ?? []), key]);
-  }
-  await Promise.all(
-    [...byDisk].map(async ([name, keys]) => {
-      await disks[name]?.remove(keys);
-    }),
-  );
 }
 
 /**

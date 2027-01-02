@@ -1,7 +1,12 @@
 /**
  * The order files are committed in, and what each failure leaves behind.
  */
-import type { IncomingFile, StagedFile, StorageAdapter } from "@perchjs/core";
+import type {
+  DataAdapter,
+  IncomingFile,
+  StagedFile,
+  StorageAdapter,
+} from "@perchjs/core";
 import { FileUpload, Repeater, Schema, TextInput } from "@perchjs/core";
 import { describe, expect, it } from "vitest";
 import { commitUploads, dropReplaced, undoCommitted } from "./commit-uploads.js";
@@ -10,6 +15,12 @@ let moved: { key: string; directory: string }[] = [];
 let dropped: string[] = [];
 /** Which move fails, counted from one. Nothing fails at zero. */
 let failAt = 0;
+
+/** A table where nothing else holds the key that is asked about. */
+const data = {
+  ir: () => ({ models: [] }),
+  findMany: () => Promise.resolve({ rows: [], total: 0 }),
+} as unknown as DataAdapter;
 
 class Disk implements StorageAdapter {
   stage(): Promise<StagedFile> {
@@ -112,9 +123,11 @@ describe("an attachment replaced by another", () => {
 
     // Nothing has been dropped yet: the row has not been written.
     expect(dropped).toEqual([]);
-    expect(committed.replaced).toEqual([{ disk: "default", key: "covers/7" }]);
+    expect(committed.replaced).toEqual([
+      { disk: "default", key: "covers/7", column: "cover", through: [] },
+    ]);
 
-    await dropReplaced(committed, disks);
+    await dropReplaced(committed, { data, model: "Post", disks });
     expect(dropped).toEqual(["covers/7"]);
   });
 
@@ -127,7 +140,7 @@ describe("an attachment replaced by another", () => {
       disks,
     );
 
-    await dropReplaced(committed, disks);
+    await dropReplaced(committed, { data, model: "Post", disks });
     expect(dropped).toEqual(["covers/7"]);
   });
 });

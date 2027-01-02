@@ -209,7 +209,7 @@ Three steps, and the middle one is the reason there are three.
    This happens before the row is written, so a failure here means no row at all rather
    than a row pointing at nothing.
 3. **A failed save removes what it staged**, and a replaced file's predecessor is dropped
-   once the new row is in.
+   once the new row is in, unless another record still shows it.
 
 A field that takes no picture, one for a PDF for instance, says that a file is attached
 and draws no preview.

@@ -243,7 +243,7 @@ export class PanelOptionsController {
       await undoCommitted(committed, this.#disks);
       throw error;
     }
-    await dropReplaced(committed, this.#disks);
+    await dropReplaced(committed, { data, model: target.model, disks: this.#disks });
 
     // Asked for by the key just written, through the loader every other option
     // comes from. A row outside the window is fetched by that path, which is

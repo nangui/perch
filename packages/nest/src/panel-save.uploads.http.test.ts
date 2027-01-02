@@ -15,6 +15,7 @@ import type {
   Id,
   Ir,
   ModelMeta,
+  Query,
   Row,
   Schema,
   StagedFile,
@@ -29,6 +30,8 @@ import { PanelResource } from "./resource.js";
 
 let events: string[] = [];
 let refuseWrite = false;
+/** Rows beside the one being saved, for the files two of them share. */
+let others: Row[] = [];
 
 class Disk implements StorageAdapter {
   stage(): Promise<StagedFile> {
@@ -64,8 +67,12 @@ class MemoryAdapter implements DataAdapter {
   meta(): ModelMeta {
     return POST;
   }
-  findMany(): Promise<{ rows: readonly Row[]; total: number }> {
-    return Promise.resolve({ rows: [], total: 0 });
+  findMany(query: Query): Promise<{ rows: readonly Row[]; total: number }> {
+    const clause = query.clauses?.[0];
+    const rows = others.filter((row) =>
+      (clause?.value as readonly unknown[]).includes(row[clause?.path ?? ""]),
+    );
+    return Promise.resolve({ rows, total: rows.length });
   }
   findOne(_model: string, id: Id): Promise<Row | null> {
     return Promise.resolve(id === 1 ? ROW : null);
@@ -145,6 +152,7 @@ let url: string;
 beforeEach(async () => {
   events = [];
   refuseWrite = false;
+  others = [];
   const moduleRef = await Test.createTestingModule({
     imports: [
       PanelModule.forRoot({
@@ -208,6 +216,16 @@ describe("replacing an attachment", () => {
     await save("/admin/api/posts/1", "PATCH", { title: "Ada", cover: "staging/9" });
 
     expect(events).toEqual(["commit staging/9", "wrote covers/9", "remove covers/old"]);
+  });
+
+  it("keeps the old one while a copy of the row still shows it", async () => {
+    // A replicate copies the column, so the two records name one file, and
+    // changing the picture of one is not a reason to take it from the other.
+    others = [{ id: 2, title: "Copy", cover: "covers/old" }];
+    await save("/admin/api/posts/1", "PATCH", { title: "Ada", cover: "staging/9" });
+    await save("/admin/api/posts/1", "PATCH", { title: "Ada", cover: "" });
+
+    expect(events.filter((event) => event.startsWith("remove"))).toEqual([]);
   });
 
   it("keeps the old one when the write failed", async () => {
