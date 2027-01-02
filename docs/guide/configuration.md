@@ -36,7 +36,7 @@ honest or absent, and an option that does nothing is not offered at all.
 | `guards` | yours, applied to every panel route |
 | `userResolver` | turns the request your guards let through into the `user` everything reads |
 | `disks` | the stores a [`FileUpload`](/fields/file-upload#writing-one) may name |
-| `brand` | the name at the head of the menu, and the logo beside it |
+| `brand` | the name at the head of the menu, and the logo beside it, which is the icon of the tab too |
 | `themeSwitch` | `false` takes away the button that turns the panel dark |
 | `navigationGroups` | the order the groups appear in |
 | `userMenu` | who is signed in, and what they can do about it |

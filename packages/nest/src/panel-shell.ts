@@ -111,7 +111,13 @@ export function renderShell(options: ShellOptions): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${text(options.title)}</title>
+<title>${text(options.title)}</title>${
+    // Only the logo it was given. Without one the browser asks the site for its
+    // own icon, which a line here would put out of reach.
+    options.brand?.logo === undefined
+      ? ""
+      : `\n<link rel="icon" href="${attribute(options.brand.logo)}">`
+  }
 <link rel="stylesheet" href="${attribute(`${options.root}/assets/${options.styleFile}`)}">
 ${(options.styles ?? [])
   .map((href) => `<link rel="stylesheet" href="${attribute(href)}">`)

@@ -3,6 +3,7 @@
  * a way out of that attribute.
  */
 import { describe, expect, it } from "vitest";
+import type { ResolvedBrand } from "./brand.js";
 import { renderShell } from "./panel-shell.js";
 
 function shell(payload: unknown, title = "New Person"): string {
@@ -216,5 +217,30 @@ describe("a stylesheet the host asked for", () => {
 describe("where the search is asked", () => {
   it("is the panel's own address, under whatever prefix the page came from", () => {
     expect(shell({})).toContain('data-search="/admin/api/search"');
+  });
+});
+
+describe("the icon of the tab", () => {
+  const shell = (brand?: ResolvedBrand): string =>
+    renderShell({
+      root: "/admin",
+      api: "/admin/api/people",
+      title: "People",
+      operation: "list",
+      payload: {},
+      scriptFile: "panel-a1b2c3d4.js",
+      styleFile: "panel-e5f6a7b8.css",
+      ...(brand === undefined ? {} : { brand }),
+    });
+
+  it("is the panel's own logo", () => {
+    const html = shell({ name: "Acme", href: "/admin", logo: '/logo.svg?a="b' });
+
+    expect(html).toContain('<link rel="icon" href="/logo.svg?a=&quot;b">');
+  });
+
+  it("is left to the browser where there is none, which asks the site for its own", () => {
+    expect(shell()).not.toContain('rel="icon"');
+    expect(shell({ name: "Acme", href: "/admin" })).not.toContain('rel="icon"');
   });
 });
