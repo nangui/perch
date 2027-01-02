@@ -6,6 +6,18 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.8.8 — 2027-01-02
+
+### Fixed
+
+- **nest** — Deleting a record removes the files its `FileUpload` fields held. They stayed in the store for good, with no row left to name them. A file is kept while any row of the model still holds its key, a record only marked as deleted included, and a store that does not answer is logged rather than reported as a failed delete. Files of rows the database deletes through a cascade are not followed.
+- **nest** — Replacing or clearing a file keeps it while another record still shows it. A copy made with `ReplicateAction` names the same file as its original, and changing the picture of one deleted it from the store for both. The same goes for a row removed from a `Repeater`. A store that fails to remove the old file is logged, where it used to answer an error for a save that had been written.
+- **nest** — An uploaded file keeps the accents in its name. "été.pdf" was shown, and handed to the storage adapter, as "Ã©tÃ©.pdf".
+- **ui** — A list searches as the reader types, once they pause, as the text fields of a form do. It waited for Enter and said so nowhere. Enter and the button still search at once.
+- **cli, prisma-generator** — `perch panel` and `perch resource` write in the style of the project, with the Prettier it already has. A new NestJS application uses single quotes, and its lint reported every generated file. A file of yours that was not formatted keeps its lines as they are. The generated `ir.ts` is excused from linting, so it changes by one line at the next `prisma generate`.
+- **nest** — A null character in a form, a search or a filter no longer answers a 500. PostgreSQL keeps none in a text, and one comes unseen with a paste out of a PDF. It is left out of what the panel receives, before a field, a rule or a query reads it.
+- **core, ui** — A `FileUpload` holding something other than a picture no longer draws a broken image. A field whose `.acceptedFileTypes()` name no image is sent no preview address, and an address that turns out not to be a picture is hidden.
+
 ## 0.8.7 — 2027-01-01
 
 ### Fixed
