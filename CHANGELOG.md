@@ -6,6 +6,16 @@ this version number — they are released together ([ADR 0008](docs/adr/0008-ver
 Up to 0.7.0, everything a minor brought is under **Breaking**, additions included. The
 [upgrade guide](docs/guide/upgrade.md) says what each of them asks of you.
 
+## 0.9.1 — 2027-01-02
+
+### Fixed
+
+- **core, nest, ui** — A delete that nothing brings back says "This cannot be undone." before it happens, and a screen reader is told what a dialog asks when it opens.
+- **core, ui** — A `FileUpload` that takes no picture has a Download button for the file the record holds.
+- **ui** — An empty `ColorPicker` no longer looks like one that cannot be used.
+- **nest** — The logo of the panel is the icon of the browser tab.
+- **ui** — Every page of the panel marks its main part, which a screen reader can jump to past the menu. Only the lists did.
+
 ## 0.9.0 — 2027-01-02
 
 ### Breaking
