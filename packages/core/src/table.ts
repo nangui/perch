@@ -684,8 +684,8 @@ export function declaredActions(table: Table): ReadonlyMap<string, Action> {
     if (already !== undefined && already !== action) {
       throw new Error(
         `two actions are named ${name}; one of them can never be reached. ` +
-          `Give one a different \`.name()\`, or declare the same one in both ` +
-          `lists.`,
+          `Give one a different \`.name()\`, or keep one in a constant and ` +
+          `put that in both lists.`,
       );
     }
     byName.set(name, action);

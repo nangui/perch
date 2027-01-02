@@ -5,10 +5,12 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import type { Type } from "@nestjs/common";
 import { Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { IconName, Table } from "@perchjs/core";
 import {
+  DeleteAction,
   Repeater,
   resolveSchema,
   Schema,
@@ -18,11 +20,13 @@ import {
   serialise,
   Table as TableBuilder,
   TextColumn,
+  TextFilter,
   TextInput,
 } from "@perchjs/core";
 import { describe, expect, it } from "vitest";
 import type { PanelAssets } from "./panel-assets.js";
 import { PanelModule } from "./panel.module.js";
+import { RelationManager } from "./relation-manager.js";
 import { PanelResource } from "./resource.js";
 import { ResourceRegistry } from "./resource-registry.js";
 
@@ -289,6 +293,73 @@ describe("a table that cannot work", () => {
         .compile()
         .then(async (moduleRef) => await moduleRef.init()),
     ).rejects.toThrow("`status` is a choice with nothing to choose from");
+  });
+});
+
+/**
+ * A panel has twenty tables, and the same `DeleteAction` in most of them. A
+ * message naming only the action sends somebody through all twenty.
+ */
+describe("two of a table's declarations under one name", () => {
+  const twice = (table: Table): Table =>
+    table
+      .columns([TextColumn.make("title")])
+      .actions([DeleteAction.make()])
+      .bulkActions([DeleteAction.make()]);
+  const form = (): Schema => Schema.make([TextInput.make("title")]);
+
+  @PanelResource({ model: "Post", slug: "doubled-action" })
+  class DoubledAction {
+    form = form;
+    table = (): Table => twice(TableBuilder.make());
+  }
+
+  @PanelResource({ model: "Post", slug: "doubled-filter" })
+  class DoubledFilter {
+    form = form;
+    table = (): Table =>
+      TableBuilder.make()
+        .columns([TextColumn.make("title")])
+        .filters([TextFilter.make("title"), TextFilter.make("title")]);
+  }
+
+  @PanelResource({ model: "Post", slug: "doubled-tab" })
+  class DoubledTab {
+    form = form;
+    relations = (): readonly RelationManager[] => [
+      RelationManager.make("comments").table(twice),
+    ];
+  }
+
+  const boot = async (resource: Type): Promise<unknown> => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        PanelModule.forRoot({
+          path: "/admin",
+          resources: [resource],
+          assets: assets(),
+        }),
+      ],
+    }).compile();
+    return await moduleRef.init();
+  };
+
+  it("names the resource an action is doubled on, and the way out", async () => {
+    await expect(boot(DoubledAction)).rejects.toThrow(
+      /Resource "doubled-action": two actions are named DeleteAction.*keep one in a constant/s,
+    );
+  });
+
+  it("names the resource a filter is doubled on", async () => {
+    await expect(boot(DoubledFilter)).rejects.toThrow(
+      'Resource "doubled-filter": two filters are named title',
+    );
+  });
+
+  it("names the tab, where that is where it is", async () => {
+    await expect(boot(DoubledTab)).rejects.toThrow(
+      'Resource "doubled-tab", relation "comments": two actions are named DeleteAction',
+    );
   });
 });
 

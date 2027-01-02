@@ -25,6 +25,7 @@ import {
   auditTable,
   loadedPaths,
   declaredActions,
+  declaredFilters,
   entryPaths,
   entryRelations,
   DateRangeFilter,
@@ -236,6 +237,15 @@ export class ResourceRegistry implements OnModuleInit {
       const { metadata, instance } = registered;
       const table = instance.table?.();
       const managers = instance.relations?.() ?? [];
+      // Before everything below, which reads the same names and could only say
+      // that two of them collide, and not in which table.
+      if (table !== undefined) namedOnce(`Resource "${metadata.slug}"`, table);
+      for (const { state } of managers) {
+        namedOnce(
+          `Resource "${metadata.slug}", relation "${state.relation}"`,
+          state.table,
+        );
+      }
       // Audited as it will be served: a field a hook adds is somebody's code
       // too, and one that cannot work should stop this boot rather than the
       // first reader.
@@ -1573,6 +1583,17 @@ function ownFields(nodes: readonly Component[]): readonly Field[] {
     if (node instanceof Field) return [node];
     return ownFields(node.children);
   });
+}
+
+/** Two actions or two filters under one name, said of the table they are in. */
+function namedOnce(where: string, table: Table): void {
+  try {
+    declaredFilters(table);
+    declaredActions(table);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw new Error(`${where}: ${error.message}`, { cause: error });
+  }
 }
 
 /** An action's form is handed to its own `run`, so the panel writes none of it. */
