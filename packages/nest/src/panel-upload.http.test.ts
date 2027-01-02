@@ -163,6 +163,15 @@ describe("a file the field accepts", () => {
     expect(staged[0]?.bytes.byteLength).toBe(10);
   });
 
+  it("keeps the accents in its name", async () => {
+    // A browser writes the name in UTF-8 and the parser reads Latin-1 unless
+    // it is told, which turns "été" into "Ã©tÃ©" on the reader's own screen.
+    const { body } = await send("cover", { ...SMALL, name: "Notice d'été 日本.png" });
+
+    expect(staged[0]?.name).toBe("Notice d'été 日本.png");
+    expect(body["file"]).toMatchObject({ name: "Notice d'été 日本.png" });
+  });
+
   it("takes any type where the field named none", async () => {
     const { status } = await send("brief", {
       name: "brief.pdf",

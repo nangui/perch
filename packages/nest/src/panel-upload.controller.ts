@@ -107,6 +107,14 @@ const UPLOAD_LIMITS = {
   fieldNestingDepth: 0,
 };
 
+/**
+ * A browser writes the file's name in UTF-8 and says so nowhere. The parser
+ * assumes Latin-1 where nothing is said, so "été" came back as "Ã©tÃ©".
+ *
+ * A binding for the reason above: the adapter's type does not list it.
+ */
+const NAMES_IN_UTF8 = { defParamCharset: "utf8" };
+
 export interface UploadAnswer {
   readonly file: StagedFile;
 }
@@ -135,7 +143,7 @@ export class PanelUploadController {
   // Memory, because the port takes bytes, and bounded twice: the parser stops
   // at the ceiling so nothing larger is ever held, and the field's own limit is
   // checked below.
-  @UseInterceptors(FileInterceptor("file", { limits: UPLOAD_LIMITS }))
+  @UseInterceptors(FileInterceptor("file", { limits: UPLOAD_LIMITS, ...NAMES_IN_UTF8 }))
   async upload(
     @Param("resource") slug: string,
     @UploadedFile() part: UploadedPart | undefined,
@@ -180,7 +188,7 @@ export class PanelUploadController {
    */
   @Post(":id/relations/:relation/upload")
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor("file", { limits: UPLOAD_LIMITS }))
+  @UseInterceptors(FileInterceptor("file", { limits: UPLOAD_LIMITS, ...NAMES_IN_UTF8 }))
   async uploadToChild(
     @Param("resource") slug: string,
     @Param("id") id: string,
