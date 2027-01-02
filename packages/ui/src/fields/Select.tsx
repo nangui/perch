@@ -19,6 +19,7 @@ import { ChevronDown } from "../marks.js";
 import type { FieldStatus } from "../field-state.js";
 import { isLocked, statusAttributes } from "../field-state.js";
 import type { ControlBinding } from "../FieldShell.js";
+import { SelectList } from "../SelectList.js";
 import { StatusMark } from "./TextInput.js";
 
 export interface SelectOption {
@@ -135,33 +136,24 @@ export function Select({
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
 
-      <RadixSelect.Portal>
-        <RadixSelect.Content
-          className="perch-popover"
-          position="popper"
-          sideOffset={4}
-          style={{ minWidth: "var(--radix-select-trigger-width)" }}
-        >
-          <RadixSelect.Viewport>
-            {options.map((option) => (
-              <RadixSelect.Item
-                key={option.value}
-                value={option.value}
-                disabled={option.disabled ?? false}
-                className="perch-option"
-              >
-                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-                {option.meta === undefined ? null : (
-                  <span className="perch-option__meta">{option.meta}</span>
-                )}
-                <span className="perch-option__check" aria-hidden="true">
-                  <RadixSelect.ItemIndicator>✓</RadixSelect.ItemIndicator>
-                </span>
-              </RadixSelect.Item>
-            ))}
-          </RadixSelect.Viewport>
-        </RadixSelect.Content>
-      </RadixSelect.Portal>
+      <SelectList>
+        {options.map((option) => (
+          <RadixSelect.Item
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled ?? false}
+            className="perch-option"
+          >
+            <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+            {option.meta === undefined ? null : (
+              <span className="perch-option__meta">{option.meta}</span>
+            )}
+            <span className="perch-option__check" aria-hidden="true">
+              <RadixSelect.ItemIndicator>✓</RadixSelect.ItemIndicator>
+            </span>
+          </RadixSelect.Item>
+        ))}
+      </SelectList>
     </RadixSelect.Root>
   );
 }

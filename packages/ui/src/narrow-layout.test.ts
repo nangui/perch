@@ -272,6 +272,18 @@ describe("the panel the filters are in", () => {
   });
 });
 
+describe("the list a choice opens", () => {
+  it("never outgrows the room beside its control", () => {
+    // Fifty products are taller than any window, and a list with no ceiling
+    // runs off the top of it, where nothing can be scrolled to or clicked.
+    const list = /\.perch-select__list\s*\{([^}]*)\}/.exec(STYLES)?.[1] ?? "";
+
+    expect(list).toMatch(
+      /max-height: min\([^;]*var\(--radix-select-content-available-height\)\)/,
+    );
+  });
+});
+
 describe("a column that says how much room it takes", () => {
   it("is aligned by a logical property, so it holds right to left", () => {
     // `text-align: right` pins a column of numbers to the wrong end of the row

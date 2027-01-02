@@ -14,6 +14,7 @@
 import type { ReactNode } from "react";
 import * as RadixSelect from "@radix-ui/react-select";
 import { ChevronDown } from "./marks.js";
+import { SelectList } from "./SelectList.js";
 
 export interface ListSelectOption {
   readonly value: string;
@@ -61,32 +62,23 @@ export function ListSelect({
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
 
-      <RadixSelect.Portal>
-        <RadixSelect.Content
-          className="perch-popover"
-          position="popper"
-          sideOffset={4}
-          style={{ minWidth: "var(--radix-select-trigger-width)" }}
-        >
-          <RadixSelect.Viewport>
-            {(none === undefined
-              ? options
-              : [{ value: NONE, label: none }, ...options]
-            ).map((option) => (
-              <RadixSelect.Item
-                key={option.value}
-                value={option.value}
-                className="perch-option"
-              >
-                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-                <span className="perch-option__check" aria-hidden="true">
-                  <RadixSelect.ItemIndicator>✓</RadixSelect.ItemIndicator>
-                </span>
-              </RadixSelect.Item>
-            ))}
-          </RadixSelect.Viewport>
-        </RadixSelect.Content>
-      </RadixSelect.Portal>
+      <SelectList>
+        {(none === undefined
+          ? options
+          : [{ value: NONE, label: none }, ...options]
+        ).map((option) => (
+          <RadixSelect.Item
+            key={option.value}
+            value={option.value}
+            className="perch-option"
+          >
+            <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+            <span className="perch-option__check" aria-hidden="true">
+              <RadixSelect.ItemIndicator>✓</RadixSelect.ItemIndicator>
+            </span>
+          </RadixSelect.Item>
+        ))}
+      </SelectList>
     </RadixSelect.Root>
   );
 }

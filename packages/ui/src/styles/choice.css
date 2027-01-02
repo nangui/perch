@@ -129,6 +129,21 @@
     line-height: 1;
   }
 
+  /* As tall as what it holds, up to a point, and never taller than the room
+     beside its control: past that the rows scroll. */
+  .perch-select__list {
+    max-height: min(24rem, var(--radix-select-content-available-height));
+  }
+
+  .perch-select__more {
+    @apply flex flex-none items-center justify-center h-[24px] text-content-muted
+      cursor-default;
+  }
+
+  .perch-select__more--up svg {
+    transform: rotate(180deg);
+  }
+
   /* A list that can be emptied, and the cross that empties it: over the
      control, between what it says and its chevron. */
   .perch-clearable {
