@@ -200,6 +200,7 @@ function node(resolved: ResolvedNode): SchemaNode | undefined {
   // Resolved rather than declared, so it rides with the extras rather than
   // beside them: one `props` on the wire, not two.
   if (resolved.previewUrl !== undefined) extras["previewUrl"] = resolved.previewUrl;
+  if (resolved.downloadUrl !== undefined) extras["downloadUrl"] = resolved.downloadUrl;
   if (resolved.createsOption !== undefined) {
     extras["createsOption"] = resolved.createsOption;
   }

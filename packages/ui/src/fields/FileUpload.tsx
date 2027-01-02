@@ -41,6 +41,8 @@ export interface FileUploadProps {
    * is the more honest of the two.
    */
   readonly previewUrl?: string;
+  /** Where a stored file that is not a picture can be fetched. */
+  readonly downloadUrl?: string;
 }
 
 export function FileUpload({
@@ -52,6 +54,7 @@ export function FileUpload({
   accept,
   maxSize,
   previewUrl,
+  downloadUrl,
 }: FileUploadProps): ReactNode {
   const noteId = useId();
   const [sending, setSending] = useState(false);
@@ -179,6 +182,15 @@ export function FileUpload({
                   ? "Uploading is not available here"
                   : describeLimit(maxSize)}
       </p>
+
+      {/* The stored file, and not one just chosen in its place. Saved rather than
+          opened: it came from somebody, and a page of theirs opened on this
+          site would run as the reader. */}
+      {downloadUrl === undefined || value === "" || held?.key === value ? null : (
+        <a className="perch-button" href={downloadUrl} download="">
+          Download
+        </a>
+      )}
 
       {value === "" ? null : (
         <button

@@ -196,6 +196,33 @@ describe("where a stored file can be looked at", () => {
     expect(await address(field.image())).toBe(KEY);
   });
 
+  it("is offered to download where there is no picture to show", async () => {
+    const props = async (
+      field: FileUpload,
+      state: string,
+      url: string,
+    ): Promise<unknown> =>
+      serialise(
+        await resolveSchema(
+          Schema.make([field]),
+          { cover: state },
+          { operation: "edit", record: ROW, fileUrl: () => url },
+        ),
+      ).schema.children?.[0]?.props?.["downloadUrl"];
+    const pdf = FileUpload.make("cover").acceptedFileTypes(["application/pdf"]);
+
+    expect(await props(pdf, KEY, "https://cdn/1.pdf")).toBe("https://cdn/1.pdf");
+    expect(await props(pdf, KEY, "/uploads/1.pdf")).toBe("/uploads/1.pdf");
+    // It lands in an `href`, where an address can be something to run.
+    expect(await props(pdf, KEY, "javascript:alert(1)")).toBeUndefined();
+    // A key the form was handed, and not the row's.
+    expect(await props(pdf, "invoices/other.pdf", "/uploads/2.pdf")).toBeUndefined();
+    // Shown already.
+    expect(
+      await props(FileUpload.make("cover"), KEY, "/uploads/1.png"),
+    ).toBeUndefined();
+  });
+
   it("is never minted for a key the form was handed rather than the row", async () => {
     // The whole reason it is resolved from the row. An adapter that signs URLs
     // would otherwise sign one for wherever this page said to look.

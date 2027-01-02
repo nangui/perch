@@ -1509,6 +1509,7 @@ function FileUploadRenderer({
   // Where the stored file can be fetched. The adapter decides what a key
   // resolves to, so the server is the only side that can say.
   const previewUrl = props["previewUrl"];
+  const downloadUrl = props["downloadUrl"];
 
   // Stable per path, so the control does not see a new function each render.
   const send = useCallback(
@@ -1544,6 +1545,7 @@ function FileUploadRenderer({
           {...(typeof previewUrl === "string" && previewUrl !== ""
             ? { previewUrl }
             : {})}
+          {...(typeof downloadUrl === "string" ? { downloadUrl } : {})}
         />
       )}
     </FieldShell>

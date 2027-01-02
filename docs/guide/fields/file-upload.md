@@ -211,8 +211,8 @@ Three steps, and the middle one is the reason there are three.
 3. **A failed save removes what it staged**, and a replaced file's predecessor is dropped
    once the new row is in, unless another record still shows it.
 
-A field that takes no picture, one for a PDF for instance, says that a file is attached
-and draws no preview.
+A field that takes no picture, one for a PDF for instance, draws no preview. Once the record
+is saved it has a Download button, which goes to the address your store's `url()` answers.
 
 ## When the record is deleted
 

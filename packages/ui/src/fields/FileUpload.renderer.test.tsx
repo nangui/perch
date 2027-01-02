@@ -324,3 +324,37 @@ describe("the picture of what is attached", () => {
 function image(): Element | null {
   return document.querySelector(".perch-upload__preview");
 }
+
+describe("a file that is not a picture", () => {
+  const link = (): HTMLElement | null =>
+    screen.queryByRole("link", { name: "Download" });
+
+  it("can be fetched from the address the server sent", () => {
+    draw("invoices/1.pdf", () => Promise.resolve(STAGED), {
+      downloadUrl: "/uploads/invoices/1.pdf",
+    });
+
+    expect(link()?.getAttribute("href")).toBe("/uploads/invoices/1.pdf");
+    // Saved and not opened: the file came from somebody, and a page of theirs
+    // opened on this site would run as the reader.
+    expect(link()?.hasAttribute("download")).toBe(true);
+  });
+
+  it("offers none without an address, or once it is taken off", () => {
+    draw("invoices/1.pdf", () => Promise.resolve(STAGED), {});
+    expect(link()).toBeNull();
+    cleanup();
+
+    draw("invoices/1.pdf", () => Promise.resolve(STAGED), { downloadUrl: "/a.pdf" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(link()).toBeNull();
+  });
+
+  it("offers none for another file chosen in its place", async () => {
+    draw("invoices/1.pdf", () => Promise.resolve(STAGED), { downloadUrl: "/a.pdf" });
+    pick();
+    await waitFor(() => {
+      expect(link()).toBeNull();
+    });
+  });
+});

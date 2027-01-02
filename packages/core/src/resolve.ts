@@ -259,6 +259,8 @@ export interface ResolvedNode {
   readonly href?: string;
   /** Where a `FileUpload`'s stored file can be fetched, if it has one. */
   readonly previewUrl?: string;
+  /** The same, for a field that takes no picture: there is nothing to draw. */
+  readonly downloadUrl?: string;
   /** Whether this select offers to make the row that is not in the list yet. */
   readonly createsOption?: boolean;
   /** What each of a repeater's rows is called, by row key. */
@@ -1398,15 +1400,18 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
   // already has in hand.
   const stored =
     component instanceof FileUpload ? ctx.options.record?.[node.path] : undefined;
-  const previewUrl =
+  const address =
     component instanceof FileUpload &&
-    component.holdsPictures() &&
     ctx.options.fileUrl !== undefined &&
     typeof stored === "string" &&
     stored !== "" &&
     ctx.state[node.path] === stored
       ? ctx.options.fileUrl(component.state.disk, stored)
       : undefined;
+  const pictured = component instanceof FileUpload && component.holdsPictures();
+  const previewUrl = pictured ? address : undefined;
+  // This one is followed rather than drawn, so it is held to what a link is.
+  const downloadUrl = pictured ? undefined : safeHref(address);
 
   // Minted here and read here, from the row. A list becomes a list of
   // addresses and a key that no host can answer for drops out of it, so what
@@ -1500,6 +1505,7 @@ async function resolveNode(node: WalkedNode, ctx: PassContext): Promise<Resolved
     ...(pairs === undefined ? {} : { pairs }),
     ...(href === undefined ? {} : { href }),
     ...(previewUrl === undefined ? {} : { previewUrl }),
+    ...(downloadUrl === undefined ? {} : { downloadUrl }),
     ...(createsOption === undefined ? {} : { createsOption }),
     ...(itemLabels === undefined ? {} : { itemLabels }),
     ...(placeholder === undefined ? {} : { placeholder }),
