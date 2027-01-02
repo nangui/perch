@@ -975,3 +975,40 @@ describe("a shell that says too little", () => {
     }).toThrow(/data-api, data-operation and data-payload/);
   });
 });
+
+describe("the main part of a page", () => {
+  const PAGE = {
+    rows: [],
+    total: 0,
+    page: 1,
+    perPage: 25,
+    recordKey: "id",
+    columns: {
+      columns: [],
+      filters: [],
+      actions: [],
+      headerActions: [],
+      bulkActions: [],
+    },
+  };
+
+  it.each([
+    ["list", PAGE],
+    ["create", payload],
+    ["view", payload],
+  ])("is marked once on a %s", (operation, held) => {
+    act(() => {
+      mount(
+        element({
+          api: "/admin/api/people",
+          operation,
+          title: "People",
+          payload: JSON.stringify(held),
+        }),
+      );
+    });
+
+    // One, and only one: a reader jumps to it past the menu.
+    expect(screen.getByRole("main").textContent).toContain("People");
+  });
+});

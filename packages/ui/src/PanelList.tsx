@@ -730,10 +730,6 @@ export function PanelList({
     void open(action, [key]);
   }
 
-  // A tab under a form is not a landmark and does not name itself — the tab
-  // does, and a second `<h1>` under the page's own would say the record is
-  // called after its relation.
-  const Frame = within === true ? "section" : "main";
   const actions = headerActions(
     page,
     undefined,
@@ -749,9 +745,11 @@ export function PanelList({
   const applied = appliedFilters(page.columns.filters, page.filters ?? {});
 
   return (
-    <Frame className="perch-list" ref={frame}>
+    <section className="perch-list" ref={frame}>
       {within === true && actions === null ? null : (
         <div className="perch-list__header">
+          {/* A second `<h1>` under the page's own would say the record is called
+              after its relation: a tab names itself. */}
           {within === true ? null : (
             // Reachable by script, not by Tab: it is where the focus goes when
             // an action empties the table it was in.
@@ -1062,7 +1060,7 @@ export function PanelList({
         )}
         {pagination(page, turn)}
       </div>
-    </Frame>
+    </section>
   );
 }
 

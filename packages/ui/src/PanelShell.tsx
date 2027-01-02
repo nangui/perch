@@ -55,7 +55,8 @@ export function PanelShell({
                 }
               : {})}
           />
-          <div className="perch-shell__main">{children}</div>
+          {/* Where a screen reader jumps to past the menu, on every page. */}
+          <main className="perch-shell__main">{children}</main>
         </div>
       </div>
       <RenderHooks at="shell.end" />
